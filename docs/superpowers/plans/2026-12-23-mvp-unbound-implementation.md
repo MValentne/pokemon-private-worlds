@@ -1,20 +1,48 @@
 # MVP Unbound — Plan de implementación
 
-> **For agentic workers:** LEER también `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` y `docs/spec/Pokemon Private Worlds.md`. Usar `subagent-driven-development` o `executing-plans` para implementar tarea por tarea. Pasos con `- [ ]`.
+> **Estado:** En curso · **Actualizado:** 2026-12-23 · **Punto de entrada para agentes:** `AGENTS.md`  
+> **Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` · **Informe base:** `docs/spec/Pokemon Private Worlds.md`  
+> **Ejecución:** `executing-plans` (inline) o `subagent-driven-development`. TDD en cada tarea: test rojo → implementación → test verde → commit. Marcar `- [x]` al completar.
 
 **Goal:** Que dos jugadores en redes distintas se conecten a un servicio central, entren a una sala pública de Pokémon Unbound con el mismo SHA-256, chateen y se vean moverse en el mismo mapa, conservando partidas individuales.
 
 **Architecture:** Cliente C++/Qt 6 con libmgba embebido; servidor Go con WebSocket + SQLite; adaptador de Unbound que traduce memoria del core a un `GameState` común. El servidor nunca conoce direcciones de memoria.
 
-**Tech Stack:** C++17, Qt 6, libmgba (MPL-2.0), Go, WebSocket, SQLite, YAML, CMake, Go testing / Qt Test.
+**Tech Stack:** Go 1.24 (`gopkg.in/yaml.v3`, `modernc.org/sqlite`, `gorilla/websocket`), C++17, Qt 6, libmgba (MPL-2.0), CMake, `go test` / Qt Test.
 
-**Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md`
+## Estado actual
+
+| Tarea | Estado | Issue | Depende de |
+|---|---|---|---|
+| Fase 0 — investigación (hashes, memoria, licencias, hosting) | En curso (sin ROM aún) | #1 | — |
+| Task 1 — manifiesto y SHA-256 | Pendiente | #5 | — |
+| Task 2 — servicio central, salas y chat | Pendiente | #3, #4 | Task 1 |
+| Task 3 — cliente Qt 6 + libmgba | Pendiente | #2 | Task 1 |
+| Task 4 — adaptador Unbound | Pendiente | #1, #6 | Tasks 1, 3 y Fase 0 |
+| Task 5 — presencia y sprites remotos | Pendiente | #6 | Tasks 2, 4 |
+| Task 6 — guardados, backups y despliegue | Pendiente | #2, #3 | Tasks 2, 3 |
+
+**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones. **No hay código fuente ni hashes/direcciones de memoria confirmados.**
+
+## Preparación del entorno
+
+- Servidor: Go ≥ 1.24. Si no está instalado en el sistema, usar un toolchain portátil y anteponer su `bin` al `PATH`; no commitear binarios.
+- Cliente: CMake ≥ 3.16, compilador C++17, Qt 6 (`Core`, `Gui`, `Widgets`, `Test`) y libmgba compilada como biblioteca; primera validación en Linux x86-64.
+- El repo raíz contiene `go.mod` (`module github.com/MValentne/pokemon-private-worlds`). Comandos Go se ejecutan desde la raíz.
+- Ningún test usa ROMs comerciales ni parches: usar fixtures de bytes y ROMs homebrew propias.
+
+## Cómo retomar
+
+1. Leer `AGENTS.md` y la tabla de **Estado actual**.
+2. Elegir la primera tarea con dependencias satisfechas y estado `Pendiente`.
+3. Ejecutar sus pasos en orden, con TDD; registrar cada `Ruling:` (desviación del plan) en **Registro de avances**.
+4. Al terminar, actualizar la tabla de estado, tachar los pasos y añadir una línea fechada en **Registro de avances** dentro del mismo commit.
 
 ## Global Constraints
 
-- Ningún archivo `.gba`, `.sav`, `.ips`, `.bps` ni asset protegido se commitea (.gitignore).
+- Ningún archivo `.gba`, `.sav`, `.ips`, `.bps`, `.xdelta` ni asset protegido se commitea (ver `.gitignore`).
 - El servidor no contiene direcciones de memoria de ningún juego.
-- Toda sala exige coincidencia exacta de SHA-256 antes de iniciar la sesión.
+- Toda sala exige coincidencia exacta de SHA-256 antes de iniciar la sesión; una sala fija su `package_version`, las actualizaciones crean un paquete nuevo.
 - Salas públicas sin contraseña; identidad = nombre validado + sesión temporal; rate limiting de chat.
 - Emulación local en cada cliente; partida y guardado individuales, con backup antes de sobrescribir.
 - Windows 10/11, Linux y macOS x86-64 en la meta de distribución; el MVP valida primero Linux.
@@ -23,54 +51,56 @@
 ## Review Focus
 
 - **ROM distinta o corrupta:** si el SHA-256 no coincide con el manifiesto de la sala, el cliente bloquea el ingreso con un mensaje claro (Task 1, Task 3).
-- **Direcciones de memoria de Unbound incorrectas:** el adaptador debe validar rangos y declarar `valid: false` en vez de enviar coordenadas absurdas (Task 4).
-- **Guardado del jugador sobrescrito o corrupto:** antes de cargar o guardar, crear backup con timestamp y validar tamaño/checksum (Task 3, Task 6).
+- **Direcciones de memoria de Unbound incorrectas:** el adaptador valida rangos y declara `valid: false` en vez de enviar coordenadas absurdas (Task 4).
+- **Guardado sobrescrito o corrupto:** antes de cargar o guardar, crear backup con timestamp y validar tamaño/checksum (Task 3, Task 6).
 - **Desconexión a mitad de sesión:** el servidor limpia presencia y el cliente reconecta y reanuncia su estado (Task 2, Task 5).
-- **Abuso del chat público:** nombre inválido, mensaje demasiado largo o ráfaga de mensajes deben ser rechazados sin desconectar a nadie más (Task 2).
-- **Cambio de versión del paquete con jugadores conectados:** una sala existente mantiene su `package_version` fija; las actualizaciones crean un paquete nuevo (Task 1, Task 2).
+- **Abuso del chat público:** nombre inválido, mensaje demasiado largo o ráfaga de mensajes se rechazan sin desconectar a nadie más (Task 2).
+- **Cambio de versión del paquete con jugadores conectados:** la sala mantiene su `package_version` fija; el cambio crea un paquete nuevo (Task 1, Task 2).
 
 ---
 
 ### Task 1: Manifiesto de paquete y verificación SHA-256
 
 **Files:**
-- Create: `protocol/schemas/package_manifest.go` (o `server/packages/manifest.go`)
-- Create: `protocol/schemas/unbound.yaml` (plantilla sin hashes inventados: campos `TODO` hasta Fase 0)
+- Create: `go.mod` (si no existe), `server/packages/manifest.go`, `packages/manifests/unbound.yaml` (plantilla con `PENDIENTE` hasta Fase 0)
 - Test: `server/packages/manifest_test.go`
 
 **Interfaces:**
 - Produces: `type Manifest struct { PackageID, PackageVersion, Platform string; ROM struct{ Filename, BaseSHA256, ResultSHA256 string }; Adapter struct{ ID, Version string }; Emulator struct{ Core, Version string }; Compatibility map[string]string }`, `func LoadManifest(data []byte) (Manifest, error)`, `func VerifySHA256(path, expected string) (bool, error)`, `func ApplyPatch(basePath, patchPath, outPath string) error`.
 
+**Criterio de done:** los 4 tests pasan con `go test ./server/packages/... -v`, el manifiesto rechaza campos faltantes y `ApplyPatch` solo escribe la salida tras validar el hash de la ROM base.
+
 - [ ] **Step 1: Write the failing test**
-  `TestLoadManifestRejectsMissingFields`, `TestVerifySHA256MatchesKnownContent`, `TestVerifySHA256RejectsDifferentContent`, `TestLoadManifestKeepsPackageVersionImmutable`, usando un archivo temporal con contenido conocido y su hash calculado en el test.
+  `TestLoadManifestRejectsMissingFields`, `TestVerifySHA256MatchesKnownContent`, `TestVerifySHA256RejectsDifferentContent`, `TestLoadManifestKeepsPackageVersionImmutable`, con archivo temporal de contenido conocido y su hash calculado en el test. Criterio: archivo de test creado y `go test` falla por símbolos no definidos.
 - [ ] **Step 2: Run test to verify it fails**
   Run: `go test ./server/packages/... -v` · Expected: FAIL (símbolos no definidos).
 - [ ] **Step 3: Implementar `LoadManifest`, `VerifySHA256` y `ApplyPatch`**
-  YAML con validación de campos obligatorios; `ApplyPatch` aplica el parche en un archivo temporal y solo tras verificar el hash de la ROM base. Los campos de hash reales se completan en Fase 0, nunca se inventan.
+  YAML con validación de campos obligatorios; `ApplyPatch` aplica el parche en archivo temporal y solo tras verificar `BaseSHA256`. Criterio: `go build ./...` sin errores.
 - [ ] **Step 4: Run test to verify it passes**
-  Run: `go test ./server/packages/... -v` · Expected: PASS.
+  Run: `go test ./server/packages/... -v` · Expected: PASS (4/4).
 - [ ] **Step 5: Commit**
-  `git add server/packages protocol/schemas && git commit -m "feat(packages): manifiesto versionado y verificación SHA-256"`
+  `git add go.mod go.sum server/packages packages/manifests && git commit -m "feat(packages): manifiesto versionado y verificación SHA-256"`
 
 ### Task 2: Servicio central — catálogo, salas y chat global
 
 **Files:**
-- Create: `server/main.go`, `server/api/ws.go`, `server/directory/rooms.go`, `server/chat/chat.go`, `server/persistence/sqlite.go`
-- Create: `protocol/messages/messages.go`
+- Create: `server/cmd/server/main.go`, `server/api/ws.go`, `server/directory/rooms.go`, `server/chat/chat.go`, `server/persistence/sqlite.go`, `protocol/messages/messages.go`
 - Test: `server/api/ws_test.go`, `server/chat/chat_test.go`, `server/directory/rooms_test.go`
 
 **Interfaces:**
 - Consumes: `Manifest` (Task 1).
 - Produces: `type Envelope struct { Type string; Payload json.RawMessage }`; constantes `CONNECT`, `AUTH`, `GET_SERVERS`, `CREATE_ROOM`, `JOIN_ROOM`, `LEAVE_ROOM`, `PLAYER_STATE_UPDATE`, `PLAYER_JOINED`, `PLAYER_LEFT`, `CHAT_MESSAGE`, `CHAT_HISTORY`; `func NewRoom(name, packageID, packageVersion string, maxPlayers int) (*Room, error)`, `func (c *Chat) Post(user, text string) error`.
 
+**Criterio de done:** los 5 tests pasan con `go test ./server/... -v` y un cliente WebSocket real puede crear/entrar/salir de una sala y recibir mensajes del chat.
+
 - [ ] **Step 1: Write the failing test**
-  `TestCreateAndJoinPublicRoom`, `TestJoinRejectsWrongPackageHash`, `TestChatBroadcastsToAllClients`, `TestChatRateLimit`, `TestDisconnectRemovesPlayerFromRoom`.
+  `TestCreateAndJoinPublicRoom`, `TestJoinRejectsWrongPackageHash`, `TestChatBroadcastsToAllClients`, `TestChatRateLimit`, `TestDisconnectRemovesPlayerFromRoom`. Criterio: archivos de test creados y `go test` falla.
 - [ ] **Step 2: Run test to verify it fails**
   Run: `go test ./server/... -v` · Expected: FAIL.
 - [ ] **Step 3: Implementar el servicio**
-  Un proceso Go con hub WebSocket, catálogo en SQLite, salas en memoria + persistencia, chat global con historial reciente, validación de nombres, longitud máxima y rate limiting por sesión.
+  Un proceso Go con hub WebSocket, catálogo en SQLite, salas en memoria + persistencia, chat global con historial reciente, validación de nombres, longitud máxima y rate limiting por sesión. Criterio: `go build ./server/...` sin errores.
 - [ ] **Step 4: Run test to verify it passes**
-  Run: `go test ./server/... -v` · Expected: PASS.
+  Run: `go test ./server/... -v` · Expected: PASS (5/5).
 - [ ] **Step 5: Commit**
   `git add server protocol/messages && git commit -m "feat(server): catálogo, salas públicas y chat global"`
 
@@ -78,41 +108,46 @@
 
 **Files:**
 - Create: `client/CMakeLists.txt`, `client/application/main.cpp`, `client/emulator/core.cpp`, `client/emulator/core.h`, `client/ui/MainWindow.ui`, `client/package-manager/verify.cpp`
-- Test: `tests/client/emulator_test.cpp`
+- Test: `tests/client/emulator_test.cpp` (registrado con `enable_testing()` / `add_test`)
 
 **Interfaces:**
 - Consumes: `Manifest` (Task 1), `Envelope` (Task 2).
 - Produces: `class EmulatorCore { bool loadROM(const std::string& path); uint32_t read8(uint32_t addr); void stepFrame(); void saveState(const std::string& path); }`; `class PackageVerifier { bool matches(const std::string& path, const std::string& expectedSHA256); }`.
 
+**Criterio de done:** `ctest` pasa los 3 tests y la ventana Qt carga una ROM de prueba homebrew sin error.
+
 - [ ] **Step 1: Write the failing test**
-  `TestLoadROMRejectsMissingFile`, `TestVerifyHashRejectsMismatch`, `TestSaveStateWritesBackupBeforeOverwrite` (usar una ROM de prueba propia/homebrew, nunca comercial).
+  `TestLoadROMRejectsMissingFile`, `TestVerifyHashRejectsMismatch`, `TestSaveStateWritesBackupBeforeOverwrite` (ROM de prueba propia/homebrew, nunca comercial). Criterio: test compila o falla por símbolos faltantes.
 - [ ] **Step 2: Run test to verify it fails**
   Run: `cmake -S client -B build && cmake --build build && ctest --test-dir build` · Expected: FAIL.
 - [ ] **Step 3: Implementar integración libmgba y ventana Qt**
-  Enlazar `mCore` (busRead8/16/32, loadROM, saveState), ventana con menú de servidores/chat/configuración según §4.1, y verificación SHA-256 local antes de cargar.
+  Enlazar `mCore` (`busRead8/16/32`, `loadROM`, `saveState`), ventana con menú de servidores/chat/configuración según §4.1, verificación SHA-256 local antes de cargar. Criterio: build completo sin errores.
 - [ ] **Step 4: Run test to verify it passes**
-  Run: `cmake --build build && ctest --test-dir build` · Expected: PASS.
+  Run: `cmake --build build && ctest --test-dir build` · Expected: PASS (3/3).
 - [ ] **Step 5: Commit**
-  `git add client tests && git commit -m "feat(client): Qt 6 con libmgba y verificación local de ROM"`
+  `git add client tests/client && git commit -m "feat(client): Qt 6 con libmgba y verificación local de ROM"`
 
 ### Task 4: Adaptador de memoria de Pokémon Unbound
 
 **Files:**
-- Create: `adapters/gba/pokemon-unbound/unbound_adapter.h`, `adapters/gba/pokemon-unbound/unbound_adapter.cpp`, `docs/reverse-engineering/unbound.md`
+- Modify: `docs/reverse-engineering/unbound.md` (completar hashes y direcciones verificadas)
+- Create: `adapters/gba/pokemon-unbound/unbound_adapter.h`, `adapters/gba/pokemon-unbound/unbound_adapter.cpp`
 - Test: `tests/adapters/unbound_adapter_test.cpp`
 
 **Interfaces:**
 - Consumes: `EmulatorCore::read8` y `Manifest::ROM.ResultSHA256` (Tasks 1, 3).
 - Produces: `struct GameState { uint32_t map_id; uint16_t x; uint16_t y; std::string direction; std::string movement; bool valid; }`, `class IGameAdapter { virtual GameState readGameState() = 0; virtual bool isCompatible(const std::string& romSHA256) = 0; }`, `class UnboundAdapter : public IGameAdapter`.
 
+**Criterio de done:** ficha con evidencia empírica completa y los 3 tests del adaptador en verde con fixtures de memoria (sin ROMs en el repo).
+
 - [ ] **Step 1: Completar Fase 0 y escribir el test**
-  Documentar en `docs/reverse-engineering/unbound.md` el SHA-256 y las direcciones obtenidas por análisis dinámico con mGBA Debugger. Escribir `TestAdapterReadsKnownStateFromFixture`, `TestAdapterMarksInvalidWhenOutOfRange`, `TestAdapterRejectsUnknownROMHash` con fixtures reducidas de memoria (no ROMs).
+  Documentar SHA-256 y direcciones obtenidas con mGBA Debugger en `docs/reverse-engineering/unbound.md`. Escribir `TestAdapterReadsKnownStateFromFixture`, `TestAdapterMarksInvalidWhenOutOfRange`, `TestAdapterRejectsUnknownROMHash`. Criterio: ficha sin `PENDIENTE` en las tablas y tests creados.
 - [ ] **Step 2: Run test to verify it fails**
   Run: `cmake --build build && ctest --test-dir build -R unbound` · Expected: FAIL.
 - [ ] **Step 3: Implementar `UnboundAdapter`**
-  Lectura de mapa, coordenadas, dirección y movimiento desde las direcciones documentadas; validación de rangos y de hash antes de declarar `valid = true`.
+  Lectura de mapa, coordenadas, dirección y movimiento desde las direcciones documentadas; validación de rangos y de hash antes de declarar `valid = true`. Criterio: build sin errores.
 - [ ] **Step 4: Run test to verify it passes**
-  Run: `cmake --build build && ctest --test-dir build -R unbound` · Expected: PASS.
+  Run: `cmake --build build && ctest --test-dir build -R unbound` · Expected: PASS (3/3).
 - [ ] **Step 5: Commit**
   `git add adapters tests/adapters docs/reverse-engineering && git commit -m "feat(adapters): adaptador de memoria para Unbound"`
 
@@ -126,16 +161,18 @@
 - Consumes: `GameState` (Task 4), `Envelope` (Task 2).
 - Produces: `struct PlayerState { std::string player_id; GameState state; uint64_t timestamp_ms; }`, `void onPlayerStateUpdate(const PlayerState&)`, capa de sprites dibujada sobre el frame de mGBA solo para jugadores en el mismo `map_id`.
 
+**Criterio de done:** los 3 tests pasan y dos clientes en el mismo mapa se ven; en mapas distintos no se dibujan.
+
 - [ ] **Step 1: Write the failing test**
-  `TestRemotePlayerRenderedOnlyOnSameMap`, `TestStalePlayerRemovedAfterTimeout`, `TestLocalStateBroadcastThrottled`.
+  `TestRemotePlayerRenderedOnlyOnSameMap`, `TestStalePlayerRemovedAfterTimeout`, `TestLocalStateBroadcastThrottled`. Criterio: tests creados y `ctest` falla.
 - [ ] **Step 2: Run test to verify it fails**
   Run: `cmake --build build && ctest --test-dir build -R presence` · Expected: FAIL.
 - [ ] **Step 3: Implementar envío throttled y capa de render**
-  Enviar `PLAYER_STATE_UPDATE` a ~10 Hz solo si el estado cambió; interpolar y dibujar sprites remotos; limpiar presence por timeout.
+  Enviar `PLAYER_STATE_UPDATE` a ~10 Hz solo si el estado cambió; interpolar y dibujar sprites remotos; limpiar presencia por timeout. Criterio: build sin errores.
 - [ ] **Step 4: Run test to verify it passes**
-  Run: `cmake --build build && ctest --test-dir build -R presence` · Expected: PASS.
+  Run: `cmake --build build && ctest --test-dir build -R presence` · Expected: PASS (3/3).
 - [ ] **Step 5: Commit**
-  `git add client/networking client/rendering tests/client && git commit -m "feat(client): presencia y sprites remotos"`
+  `git add client/networking client/rendering protocol/messages/state.cpp tests/client && git commit -m "feat(client): presencia y sprites remotos"`
 
 ### Task 6: Guardados individuales, empaquetado y despliegue
 
@@ -147,19 +184,27 @@
 - Consumes: `EmulatorCore` (Task 3).
 - Produces: `bool backupSave(const std::string& savePath)` con copia `<savePath>.bak.<timestamp>`; imagen Docker reproducible del servicio Go.
 
+**Criterio de done:** los 2 tests de backup pasan, `go test ./...` pasa y `docker build` produce la imagen del servidor.
+
 - [ ] **Step 1: Write the failing test**
-  `TestBackupCreatesTimestampedCopy`, `TestBackupRefusesEmptyOrMissingSave`.
+  `TestBackupCreatesTimestampedCopy`, `TestBackupRefusesEmptyOrMissingSave`. Criterio: tests creados y `ctest` falla.
 - [ ] **Step 2: Run test to verify it fails**
   Run: `cmake --build build && ctest --test-dir build -R saves` · Expected: FAIL.
 - [ ] **Step 3: Implementar backups, Dockerfile y guía de despliegue**
-  Backup obligatorio antes de escribir el guardado; Dockerfile multi-stage para el servidor; guía para Oracle Cloud y alternativa Cloudflare.
+  Backup obligatorio antes de escribir el guardado; Dockerfile multi-stage para el servidor; guía para Oracle Cloud y alternativa Cloudflare. Criterio: build y Dockerfile sin errores.
 - [ ] **Step 4: Run test to verify it passes**
-  Run: `cmake --build build && ctest --test-dir build && go test ./...` · Expected: PASS.
+  Run: `cmake --build build && ctest --test-dir build && go test ./...` · Expected: PASS (todos).
 - [ ] **Step 5: Commit**
   `git add client/application infrastructure tests/client && git commit -m "feat: backups de guardado y despliegue reproducible"`
 
 ## Self-review
 
-- Cobertura del spec: cubre P0 del §13 (cliente, mGBA, servicio, catálogo, salas, paquetes/SHA-256, chat, guardados, posición, presencia, sincronización). Chat por sala, intercambios, combates y multi-hack quedan explícitamente para Fase 6/7.
-- Consistentes los tipos `GameState`, `Manifest`, `Envelope` y `PlayerState` entre tareas.
+- Cobertura del spec: cubre P0 del §13 (cliente, mGBA, servicio, catálogo, salas, paquetes/SHA-256, chat, guardados, posición, presencia, sincronización). Chat por sala, intercambios, combates y multi-hack quedan para Fase 6/7.
+- Tipos consistentes entre tareas: `Manifest`, `Envelope`, `GameState`, `PlayerState`.
 - Review Focus cubierto: hash mismatch, direcciones inválidas, corrupción de guardado, desconexión, abuso de chat y versionado de paquetes.
+
+## Registro de avances
+
+| Fecha | Avance / Ruling |
+|---|---|
+| 2026-12-23 | Plan puesto al día: estado, dependencias, prerrequisitos, rutas concretas y criterios de done. Ruling: `protocol/schemas/package_manifest.go (o server/packages/manifest.go)` → `server/packages/manifest.go`; manifiesto en `packages/manifests/unbound.yaml`; entrypoint del servidor en `server/cmd/server/main.go`; raíz con `go.mod` (coherente con §16 del informe). Coste si es incorrecto: reubicar archivos antes de que haya consumidores, sin impacto en interfaces. |
