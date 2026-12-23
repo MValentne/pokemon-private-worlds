@@ -16,13 +16,13 @@
 |---|---|---|---|
 | Fase 0 — investigación (hashes, memoria, licencias, hosting) | En curso (sin ROM aún) | #1 | — |
 | Task 1 — manifiesto y SHA-256 | **Completada** | #5 | — |
-| Task 2 — servicio central, salas y chat | Pendiente | #3, #4 | Task 1 |
+| Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | Pendiente | #2 | Task 1 |
 | Task 4 — adaptador Unbound | Pendiente | #1, #6 | Tasks 1, 3 y Fase 0 |
 | Task 5 — presencia y sprites remotos | Pendiente | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | Pendiente | #2, #3 | Tasks 2, 3 |
 
-**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones. **No hay código fuente ni hashes/direcciones de memoria confirmados.**
+**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones; servidor Go funcional (manifiesto/SHA-256, WebSocket, catálogo SQLite, salas y chat global) con 19 tests en verde. **Faltan hashes/direcciones de memoria confirmados de Unbound (Fase 0) y el cliente Qt 6 + adaptador.**
 
 ## Preparación del entorno
 
@@ -93,15 +93,15 @@
 
 **Criterio de done:** los 5 tests pasan con `go test ./server/... -v` y un cliente WebSocket real puede crear/entrar/salir de una sala y recibir mensajes del chat.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
   `TestCreateAndJoinPublicRoom`, `TestJoinRejectsWrongPackageHash`, `TestChatBroadcastsToAllClients`, `TestChatRateLimit`, `TestDisconnectRemovesPlayerFromRoom`. Criterio: archivos de test creados y `go test` falla.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `go test ./server/... -v` · Expected: FAIL.
-- [ ] **Step 3: Implementar el servicio**
+- [x] **Step 3: Implementar el servicio**
   Un proceso Go con hub WebSocket, catálogo en SQLite, salas en memoria + persistencia, chat global con historial reciente, validación de nombres, longitud máxima y rate limiting por sesión. Criterio: `go build ./server/...` sin errores.
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
   Run: `go test ./server/... -v` · Expected: PASS (5/5).
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   `git add server protocol/messages && git commit -m "feat(server): catálogo, salas públicas y chat global"`
 
 ### Task 3: Cliente Qt 6 + libmgba
@@ -209,3 +209,4 @@
 |---|---|
 | 2026-12-23 | Plan puesto al día: estado, dependencias, prerrequisitos, rutas concretas y criterios de done. Ruling: `protocol/schemas/package_manifest.go (o server/packages/manifest.go)` → `server/packages/manifest.go`; manifiesto en `packages/manifests/unbound.yaml`; entrypoint del servidor en `server/cmd/server/main.go`; raíz con `go.mod` (coherente con §16 del informe). Coste si es incorrecto: reubicar archivos antes de que haya consumidores, sin impacto en interfaces. |
 | 2026-12-23 | Task 1 completada: `server/packages/manifest.go` + 6 tests en verde (`go test ./server/packages/... -v`), plantilla `packages/manifests/unbound.yaml` con `PENDIENTE` que bloquea el ingreso. Ruling: `ApplyPatch` recibe `expectedBaseSHA256 string` como 4º parámetro para poder verificar el hash de la ROM base antes de parchear (el plan omitía ese dato y la spec §5.3 lo exige); aplica IPS y rechaza otros formatos explícitamente. Coste si es incorrecto: añadir soporte BPS más adelante con un nuevo test, sin cambiar la firma. |
+| 2026-12-23 | Task 2 completada: `protocol/messages` + `server/{api,directory,chat,persistence,cmd/server}` con 19 tests en verde (`go test ./server/... -v`, `go test -race` limpio, `go build ./...` OK), incluidos los 5 tests WebSocket reales. Ruling: `NewRoom(name, packageID, packageVersion, maxPlayers)` conserva la firma del plan y se añade `SetResultSHA256` + `result_sha256` en `CREATE_ROOM`/`JOIN_ROOM` para exigir coincidencia exacta antes de entrar (spec §5.2 y Global Constraints); `Chat.Post`/`PostInRoom` limita a 5 mensajes cada 2 s y 500 caracteres (spec §7.3); catálogo SQLite con `modernc.org/sqlite` sin CGO. Coste si es incorrecto: ajustar los payloads del cliente en Task 3, antes de que exista consumidor. |

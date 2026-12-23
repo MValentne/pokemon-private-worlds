@@ -1,0 +1,346 @@
+package api
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+
+	"github.com/MValentne/pokemon-private-worlds/protocol/messages"
+	"github.com/MValentne/pokemon-private-worlds/server/chat"
+	"github.com/MValentne/pokemon-private-worlds/server/directory"
+)
+
+type Server struct {
+	Dir     *directory.Directory
+	Chat    *chat.Chat
+	upgrader websocket.Upgrader
+
+	mu      sync.Mutex
+	clients map[*client]struct{}
+	unsub   func()
+}
+
+type client struct {
+	conn   *websocket.Conn
+	id     string
+	name   string
+	roomID string
+	send   chan []byte
+	done   chan struct{}
+	once   sync.Once
+	server *Server
+}
+
+func NewServer(dir *directory.Directory, ch *chat.Chat) *Server {
+	s := &Server{
+		Dir:     dir,
+		Chat:    ch,
+		upgrader: websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }},
+		clients: make(map[*client]struct{}),
+	}
+	s.unsub = ch.Subscribe(s.broadcastChat)
+	return s
+}
+
+func (s *Server) Close() {
+	if s.unsub != nil {
+		s.unsub()
+	}
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	conn, err := s.upgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return
+	}
+	b := make([]byte, 8)
+	if _, err := rand.Read(b); err != nil {
+		_ = conn.Close()
+		return
+	}
+	c := &client{
+		conn:   conn,
+		id:     hex.EncodeToString(b),
+		send:   make(chan []byte, 128),
+		done:   make(chan struct{}),
+		server: s,
+	}
+	s.mu.Lock()
+	s.clients[c] = struct{}{}
+	s.mu.Unlock()
+
+	go c.writePump()
+	c.readPump()
+}
+
+func (c *client) close() {
+	c.once.Do(func() {
+		close(c.done)
+		_ = c.conn.Close()
+	})
+}
+
+func (c *client) enqueue(env messages.Envelope) {
+	b, err := json.Marshal(env)
+	if err != nil {
+		return
+	}
+	select {
+	case c.send <- b:
+	case <-c.done:
+	}
+}
+
+func deadline() time.Time {
+	return time.Now().Add(5 * time.Second)
+}
+
+func (c *client) writePump() {
+	defer c.close()
+	for {
+		select {
+		case b := <-c.send:
+			if err := c.conn.SetWriteDeadline(deadline()); err != nil {
+				return
+			}
+			if err := c.conn.WriteMessage(websocket.TextMessage, b); err != nil {
+				return
+			}
+		case <-c.done:
+			return
+		}
+	}
+}
+
+func (c *client) readPump() {
+	defer c.server.disconnect(c)
+	for {
+		var env messages.Envelope
+		if err := c.conn.ReadJSON(&env); err != nil {
+			return
+		}
+		c.server.handle(c, env)
+	}
+}
+
+func (s *Server) disconnect(c *client) {
+	s.mu.Lock()
+	delete(s.clients, c)
+	s.mu.Unlock()
+	c.close()
+	if c.roomID != "" {
+		roomID := c.roomID
+		c.roomID = ""
+		if err := s.Dir.Leave(roomID, c.id); err == nil {
+			s.broadcastToRoom(roomID, messages.PLAYER_LEFT, messages.PlayerEventPayload{
+				RoomID: roomID, PlayerID: c.id, Name: c.name,
+			}, c.id)
+		}
+	}
+}
+
+func (s *Server) broadcastAll(msgType string, payload any) {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	env := messages.Envelope{Type: msgType, Payload: raw}
+	s.mu.Lock()
+	for c := range s.clients {
+		c.enqueue(env)
+	}
+	s.mu.Unlock()
+}
+
+func (s *Server) broadcastToRoom(roomID, msgType string, payload any, exceptPlayerID string) {
+	room, ok := s.Dir.Get(roomID)
+	if !ok {
+		return
+	}
+	allowed := make(map[string]bool, len(room.Players()))
+	for _, p := range room.Players() {
+		allowed[p.ID] = true
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	env := messages.Envelope{Type: msgType, Payload: raw}
+	s.mu.Lock()
+	for c := range s.clients {
+		if allowed[c.id] && c.id != exceptPlayerID {
+			c.enqueue(env)
+		}
+	}
+	s.mu.Unlock()
+}
+
+func (s *Server) broadcastChat(m chat.Message) {
+	s.broadcastAll(messages.CHAT_MESSAGE, m.Payload())
+}
+
+func sendError(c *client, code, message string) {
+	c.enqueue(messages.Envelope{
+		Type:    messages.ERROR,
+		Payload: mustJSON(messages.ErrorPayload{Code: code, Message: message}),
+	})
+}
+
+func mustJSON(v any) json.RawMessage {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return json.RawMessage("{}")
+	}
+	return b
+}
+
+func errorCodeFor(err error) string {
+	switch {
+	case errors.Is(err, messages.ErrInvalidName):
+		return messages.ErrCodeInvalidName
+	case errors.Is(err, directory.ErrRoomNotFound):
+		return messages.ErrCodeRoomNotFound
+	case errors.Is(err, directory.ErrRoomNotReady):
+		return messages.ErrCodeRoomNotReady
+	case errors.Is(err, directory.ErrRoomFull):
+		return messages.ErrCodeRoomFull
+	case errors.Is(err, directory.ErrWrongPackageHash):
+		return messages.ErrCodeWrongPackageHash
+	case errors.Is(err, chat.ErrMessageTooLong):
+		return messages.ErrCodeMessageTooLong
+	case errors.Is(err, chat.ErrRateLimited):
+		return messages.ErrCodeRateLimited
+	default:
+		return messages.ErrCodeInternal
+	}
+}
+
+func (s *Server) handle(c *client, env messages.Envelope) {
+	switch env.Type {
+	case messages.AUTH:
+		var p messages.AuthPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		if err := messages.ValidatePlayerName(p.PlayerName); err != nil {
+			sendError(c, messages.ErrCodeInvalidName, err.Error())
+			return
+		}
+		c.name = p.PlayerName
+		c.enqueue(messages.Envelope{
+			Type:    messages.CONNECT,
+			Payload: mustJSON(messages.ConnectPayload{PlayerID: c.id, PlayerName: c.name}),
+		})
+
+	case messages.GET_SERVERS:
+		c.enqueue(messages.Envelope{
+			Type:    messages.SERVER_LIST,
+			Payload: mustJSON(messages.ServerListPayload{Rooms: s.Dir.List()}),
+		})
+
+	case messages.CREATE_ROOM:
+		if c.name == "" {
+			sendError(c, messages.ErrCodeNotAuthenticated, "identifíquese primero con AUTH")
+			return
+		}
+		var p messages.CreateRoomPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		room, err := s.Dir.CreateRoom(p.Name, p.PackageID, p.PackageVersion, p.ResultSHA256, p.MaxPlayers)
+		if err != nil {
+			sendError(c, errorCodeFor(err), err.Error())
+			return
+		}
+		c.enqueue(messages.Envelope{
+			Type:    messages.ROOM_CREATED,
+			Payload: mustJSON(messages.RoomCreatedPayload{Room: room.Info()}),
+		})
+
+	case messages.JOIN_ROOM:
+		if c.name == "" {
+			sendError(c, messages.ErrCodeNotAuthenticated, "identifíquese primero con AUTH")
+			return
+		}
+		var p messages.JoinRoomPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		if c.roomID != "" {
+			_ = s.Dir.Leave(c.roomID, c.id)
+			prev := c.roomID
+			c.roomID = ""
+			s.broadcastToRoom(prev, messages.PLAYER_LEFT, messages.PlayerEventPayload{
+				RoomID: prev, PlayerID: c.id, Name: c.name,
+			}, "")
+		}
+		if _, err := s.Dir.Join(p.RoomID, c.id, c.name, p.ResultSHA256); err != nil {
+			sendError(c, errorCodeFor(err), err.Error())
+			return
+		}
+		c.roomID = p.RoomID
+		c.enqueue(messages.Envelope{
+			Type:    messages.ROOM_JOINED,
+			Payload: mustJSON(messages.RoomJoinedPayload{RoomID: p.RoomID}),
+		})
+		s.broadcastToRoom(p.RoomID, messages.PLAYER_JOINED, messages.PlayerEventPayload{
+			RoomID: p.RoomID, PlayerID: c.id, Name: c.name,
+		}, c.id)
+
+	case messages.LEAVE_ROOM:
+		if c.roomID == "" {
+			sendError(c, messages.ErrCodeRoomNotFound, "no está en ninguna sala")
+			return
+		}
+		roomID := c.roomID
+		c.roomID = ""
+		if err := s.Dir.Leave(roomID, c.id); err != nil {
+			sendError(c, errorCodeFor(err), err.Error())
+			return
+		}
+		s.broadcastToRoom(roomID, messages.PLAYER_LEFT, messages.PlayerEventPayload{
+			RoomID: roomID, PlayerID: c.id, Name: c.name,
+		}, "")
+
+	case messages.PLAYER_STATE_UPDATE:
+		if c.roomID != "" {
+			s.broadcastToRoom(c.roomID, messages.PLAYER_STATE_UPDATE, json.RawMessage(env.Payload), c.id)
+		}
+
+	case messages.CHAT_MESSAGE:
+		if c.name == "" {
+			sendError(c, messages.ErrCodeNotAuthenticated, "identifíquese primero con AUTH")
+			return
+		}
+		var p messages.ChatMessagePayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		if err := s.Chat.PostInRoom(c.name, p.Text, c.roomID); err != nil {
+			sendError(c, errorCodeFor(err), err.Error())
+		}
+
+	case messages.CHAT_HISTORY:
+		items := make([]messages.ChatMessagePayload, 0)
+		for _, m := range s.Chat.History() {
+			items = append(items, m.Payload())
+		}
+		c.enqueue(messages.Envelope{
+			Type:    messages.CHAT_HISTORY,
+			Payload: mustJSON(messages.ChatHistoryPayload{Messages: items}),
+		})
+
+	default:
+		sendError(c, messages.ErrCodeInvalidMessage, "tipo de mensaje desconocido")
+	}
+}

@@ -1,0 +1,76 @@
+package persistence
+
+import (
+	"database/sql"
+	"fmt"
+
+	_ "modernc.org/sqlite"
+)
+
+// RoomRecord es la fila persistida del catálogo de salas.
+type RoomRecord struct {
+	ID             string
+	Name           string
+	PackageID      string
+	PackageVersion string
+	ResultSHA256   string
+	MaxPlayers     int
+	CreatedAt      int64
+}
+
+type Store struct {
+	db *sql.DB
+}
+
+func Open(path string) (*Store, error) {
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS rooms (
+		id TEXT PRIMARY KEY,
+		name TEXT NOT NULL,
+		package_id TEXT NOT NULL,
+		package_version TEXT NOT NULL,
+		result_sha256 TEXT NOT NULL,
+		max_players INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	)`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create rooms table: %w", err)
+	}
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+func (s *Store) SaveRoom(r RoomRecord) error {
+	_, err := s.db.Exec(`INSERT OR IGNORE INTO rooms
+		(id, name, package_id, package_version, result_sha256, max_players, created_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, r.Name, r.PackageID, r.PackageVersion, r.ResultSHA256, r.MaxPlayers, r.CreatedAt)
+	if err != nil {
+		return fmt.Errorf("save room: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) ListRooms() ([]RoomRecord, error) {
+	rows, err := s.db.Query(`SELECT id, name, package_id, package_version, result_sha256, max_players, created_at FROM rooms ORDER BY created_at, id`)
+	if err != nil {
+		return nil, fmt.Errorf("list rooms: %w", err)
+	}
+	defer rows.Close()
+
+	var rooms []RoomRecord
+	for rows.Next() {
+		var r RoomRecord
+		if err := rows.Scan(&r.ID, &r.Name, &r.PackageID, &r.PackageVersion, &r.ResultSHA256, &r.MaxPlayers, &r.CreatedAt); err != nil {
+			return nil, fmt.Errorf("scan room: %w", err)
+		}
+		rooms = append(rooms, r)
+	}
+	return rooms, rows.Err()
+}
