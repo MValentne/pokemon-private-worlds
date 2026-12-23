@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.16)
+project(ppw_client LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOUIC OFF)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Test)
+find_path(MGBA_INCLUDE_DIR mgba/core/core.h HINTS "${MGBA_ROOT}/include" ENV MGBA_ROOT)
+find_library(MGBA_LIBRARY NAMES mgba HINTS "${MGBA_ROOT}/lib" ENV MGBA_ROOT)
+if(NOT MGBA_INCLUDE_DIR OR NOT MGBA_LIBRARY)
+  message(FATAL_ERROR "libmgba no encontrada: pase -DMGBA_ROOT=<prefijo de instalación>")
+endif()
+
+add_library(ppw_client_core STATIC
+  emulator/core.cpp
+  emulator/core.h
+  package-manager/verify.cpp
+  package-manager/verify.h)
+target_include_directories(ppw_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_INCLUDE_DIR})
+target_compile_definitions(ppw_client_core PUBLIC ENABLE_VFS ENABLE_DIRECTORIES)
+target_link_libraries(ppw_client_core PUBLIC Qt6::Core ${MGBA_LIBRARY} pthread)
+
+qt6_wrap_ui(MAIN_WINDOW_UI_H ui/MainWindow.ui)
+add_executable(ppw_client
+  application/main.cpp
+  ${MAIN_WINDOW_UI_H})
+target_include_directories(ppw_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(ppw_client PRIVATE ppw_client_core Qt6::Widgets)
+
+enable_testing()
+add_executable(emulator_test ../tests/client/emulator_test.cpp)
+target_link_libraries(emulator_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME emulator_test COMMAND emulator_test)

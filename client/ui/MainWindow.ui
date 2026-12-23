@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>960</width><height>640</height></rect>
+  </property>
+  <property name="windowTitle">
+   <string>Pokémon Private Worlds</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QVBoxLayout" name="rootLayout">
+    <item>
+     <widget class="QTabWidget" name="tabs">
+      <property name="currentIndex"><number>0</number></property>
+      <widget class="QWidget" name="tabServers">
+       <attribute name="title"><string>Servidores</string></attribute>
+       <layout class="QVBoxLayout" name="serversLayout">
+        <item>
+         <widget class="QLabel" name="serversHint">
+          <property name="text"><string>Listado de mundos disponibles (conexión al servicio central en preparación).</string></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QPushButton" name="createWorldButton">
+          <property name="text"><string>Crear mundo</string></property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="serversSpacer">
+          <property name="orientation"><enum>Qt::Vertical</enum></property>
+          <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabChat">
+       <attribute name="title"><string>Chat</string></attribute>
+       <layout class="QVBoxLayout" name="chatLayout">
+        <item>
+         <widget class="QPlainTextEdit" name="chatLog">
+          <property name="readOnly"><bool>true</bool></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="chatInput">
+          <property name="placeholderText"><string>Escriba un mensaje…</string></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabSettings">
+       <attribute name="title"><string>Configuración</string></attribute>
+       <layout class="QVBoxLayout" name="settingsLayout">
+        <item>
+         <widget class="QLabel" name="settingsHint">
+          <property name="text"><string>Ruta del ROM base, parche y guardados locales.</string></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+      <widget class="QWidget" name="tabStatus">
+       <attribute name="title"><string>Estado de conexión</string></attribute>
+       <layout class="QVBoxLayout" name="statusLayout">
+        <item>
+         <widget class="QLabel" name="connectionStatus">
+          <property name="text"><string>Desconectado</string></property>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+    <item>
+     <widget class="QLabel" name="notice">
+      <property name="text"><string>Proyecto independiente, sin afiliación oficial con Nintendo, Game Freak ni The Pokémon Company.</string></property>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

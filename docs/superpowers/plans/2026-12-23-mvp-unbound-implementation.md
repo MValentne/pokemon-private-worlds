@@ -17,17 +17,17 @@
 | Fase 0 — investigación (hashes, memoria, licencias, hosting) | En curso (sin ROM aún) | #1 | — |
 | Task 1 — manifiesto y SHA-256 | **Completada** | #5 | — |
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
-| Task 3 — cliente Qt 6 + libmgba | Pendiente | #2 | Task 1 |
+| Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
 | Task 4 — adaptador Unbound | Pendiente | #1, #6 | Tasks 1, 3 y Fase 0 |
 | Task 5 — presencia y sprites remotos | Pendiente | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | Pendiente | #2, #3 | Tasks 2, 3 |
 
-**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones; servidor Go funcional (manifiesto/SHA-256, WebSocket, catálogo SQLite, salas y chat global) con 19 tests en verde. **Faltan hashes/direcciones de memoria confirmados de Unbound (Fase 0) y el cliente Qt 6 + adaptador.**
+**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones; servidor Go funcional (manifiesto/SHA-256, WebSocket, catálogo SQLite, salas y chat global) con 19 tests en verde; cliente Qt 6 + libmgba con `EmulatorCore`, `PackageVerifier`, ventana base y 3 tests en verde (`ctest`). **Faltan hashes/direcciones de memoria confirmados de Unbound (Fase 0) y el adaptador, presencia/sprites y despliegue.**
 
 ## Preparación del entorno
 
 - Servidor: Go ≥ 1.24. Si no está instalado en el sistema, usar un toolchain portátil y anteponer su `bin` al `PATH`; no commitear binarios.
-- Cliente: CMake ≥ 3.16, compilador C++17, Qt 6 (`Core`, `Gui`, `Widgets`, `Test`) y libmgba compilada como biblioteca; primera validación en Linux x86-64.
+- Cliente: CMake ≥ 3.16, compilador C++17, Qt 6 (`Core`, `Gui`, `Widgets`, `Test`) y libmgba compilada como biblioteca; primera validación en Linux x86-64. Sin `sudo`, Qt 6 y libmgba pueden instalarse en un prefijo portátil (aqtinstall + `cmake -DLIBMGBA_ONLY=ON -DBUILD_STATIC=ON`), y los headers OpenGL de desarrollo pueden extraerse de `.deb` a un sysroot local; pasar `-DCMAKE_PREFIX_PATH`, `-DOPENGL_*` y `-DMGBA_ROOT` a CMake.
 - El repo raíz contiene `go.mod` (`module github.com/MValentne/pokemon-private-worlds`). Comandos Go se ejecutan desde la raíz.
 - Ningún test usa ROMs comerciales ni parches: usar fixtures de bytes y ROMs homebrew propias.
 
@@ -116,15 +116,15 @@
 
 **Criterio de done:** `ctest` pasa los 3 tests y la ventana Qt carga una ROM de prueba homebrew sin error.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
   `TestLoadROMRejectsMissingFile`, `TestVerifyHashRejectsMismatch`, `TestSaveStateWritesBackupBeforeOverwrite` (ROM de prueba propia/homebrew, nunca comercial). Criterio: test compila o falla por símbolos faltantes.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `cmake -S client -B build && cmake --build build && ctest --test-dir build` · Expected: FAIL.
-- [ ] **Step 3: Implementar integración libmgba y ventana Qt**
+- [x] **Step 3: Implementar integración libmgba y ventana Qt**
   Enlazar `mCore` (`busRead8/16/32`, `loadROM`, `saveState`), ventana con menú de servidores/chat/configuración según §4.1, verificación SHA-256 local antes de cargar. Criterio: build completo sin errores.
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
   Run: `cmake --build build && ctest --test-dir build` · Expected: PASS (3/3).
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   `git add client tests/client && git commit -m "feat(client): Qt 6 con libmgba y verificación local de ROM"`
 
 ### Task 4: Adaptador de memoria de Pokémon Unbound
@@ -210,3 +210,4 @@
 | 2026-12-23 | Plan puesto al día: estado, dependencias, prerrequisitos, rutas concretas y criterios de done. Ruling: `protocol/schemas/package_manifest.go (o server/packages/manifest.go)` → `server/packages/manifest.go`; manifiesto en `packages/manifests/unbound.yaml`; entrypoint del servidor en `server/cmd/server/main.go`; raíz con `go.mod` (coherente con §16 del informe). Coste si es incorrecto: reubicar archivos antes de que haya consumidores, sin impacto en interfaces. |
 | 2026-12-23 | Task 1 completada: `server/packages/manifest.go` + 6 tests en verde (`go test ./server/packages/... -v`), plantilla `packages/manifests/unbound.yaml` con `PENDIENTE` que bloquea el ingreso. Ruling: `ApplyPatch` recibe `expectedBaseSHA256 string` como 4º parámetro para poder verificar el hash de la ROM base antes de parchear (el plan omitía ese dato y la spec §5.3 lo exige); aplica IPS y rechaza otros formatos explícitamente. Coste si es incorrecto: añadir soporte BPS más adelante con un nuevo test, sin cambiar la firma. |
 | 2026-12-23 | Task 2 completada: `protocol/messages` + `server/{api,directory,chat,persistence,cmd/server}` con 19 tests en verde (`go test ./server/... -v`, `go test -race` limpio, `go build ./...` OK), incluidos los 5 tests WebSocket reales. Ruling: `NewRoom(name, packageID, packageVersion, maxPlayers)` conserva la firma del plan y se añade `SetResultSHA256` + `result_sha256` en `CREATE_ROOM`/`JOIN_ROOM` para exigir coincidencia exacta antes de entrar (spec §5.2 y Global Constraints); `Chat.Post`/`PostInRoom` limita a 5 mensajes cada 2 s y 500 caracteres (spec §7.3); catálogo SQLite con `modernc.org/sqlite` sin CGO. Coste si es incorrecto: ajustar los payloads del cliente en Task 3, antes de que exista consumidor. |
+| 2026-12-23 | Task 3 completada: `client/{CMakeLists.txt,application/main.cpp,emulator/core,package-manager/verify,ui/MainWindow.ui}` + `tests/client/emulator_test.cpp`, 3/3 tests Qt Test en verde (`ctest --test-dir build --output-on-failure`) y `ppw_client` arranca en `QT_QPA_PLATFORM=offscreen`. Ruling: toolchain portátil sin sudo (Qt 6.8.0 vía aqtinstall, libmgba estática vía CMake, sysroot OpenGL local) documentado en Preparación del entorno; `saveState` crea `<estado>.bak.<timestamp_ms>` antes de sobrescribir y escribe atómicamente (spec §7.4); `EmulatorCore::~EmulatorCore()` **no** llama a `free(core_)` porque `core_->deinit()` ya libera el `mCore` (verificado en `_GBACoreDeinit`, evita doble free). Coste si es incorrecto: ajustar los flags de CMake en el entorno de cada agente o el backup de guardados en Task 6. |

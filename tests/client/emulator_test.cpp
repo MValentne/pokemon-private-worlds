@@ -1,0 +1,98 @@
+#include <QtTest/QtTest>
+
+#include <QCryptographicHash>
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
+
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "emulator/core.h"
+#include "package-manager/verify.h"
+
+namespace {
+
+// ROM homebrew mínima generada en el test: nunca se usa una ROM comercial.
+std::string writeHomebrewROM(const std::string& dir) {
+    const std::string path = dir + "/homebrew-test.gba";
+    std::vector<uint8_t> bytes(4096, 0);
+    bytes[0] = 0xEA; // Branch instruction (magic de cabecera GBA en offset 3)
+    bytes[3] = 0xEA;
+    bytes[0xB2] = 0x96; // Fixed value del header GBA
+    std::ofstream out(path, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    return path;
+}
+
+std::string sha256Of(const std::string& path) {
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return {};
+    }
+    return QString(QCryptographicHash::hash(file.readAll(), QCryptographicHash::Sha256).toHex()).toStdString();
+}
+
+} // namespace
+
+class EmulatorTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void TestLoadROMRejectsMissingFile() {
+        EmulatorCore core;
+        QVERIFY(!core.loadROM("/tmp/opencode/ppw-archivo-inexistente.gba"));
+        QVERIFY(!core.isLoaded());
+    }
+
+    void TestVerifyHashRejectsMismatch() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string rom = writeHomebrewROM(dir.path().toStdString());
+        PackageVerifier verifier;
+        QVERIFY(verifier.matches(rom, sha256Of(rom)));
+        QVERIFY(!verifier.matches(rom, std::string(64, '0')));
+        QVERIFY(!verifier.matches(rom, "no-es-un-hash"));
+    }
+
+    void TestSaveStateWritesBackupBeforeOverwrite() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string rom = writeHomebrewROM(dir.path().toStdString());
+        EmulatorCore core;
+        QVERIFY(core.loadROM(rom));
+
+        const std::string statePath = dir.path().toStdString() + "/partida.state";
+        const std::string sentinel = "guardado-anterior";
+        {
+            std::ofstream out(statePath, std::ios::binary);
+            out << sentinel;
+        }
+
+        QVERIFY(core.saveState(statePath));
+
+        const std::filesystem::path parent(dir.path().toStdString());
+        std::vector<std::filesystem::path> backups;
+        for (const auto& entry : std::filesystem::directory_iterator(parent)) {
+            if (entry.path().filename().string().rfind("partida.state.bak.", 0) == 0) {
+                backups.push_back(entry.path());
+            }
+        }
+        QCOMPARE(backups.size(), 1u);
+        std::ifstream backup(backups.front(), std::ios::binary);
+        const std::string backupContent((std::istreambuf_iterator<char>(backup)), std::istreambuf_iterator<char>());
+        QCOMPARE(backupContent, sentinel);
+
+        std::ifstream updated(statePath, std::ios::binary);
+        const std::string updatedContent((std::istreambuf_iterator<char>(updated)), std::istreambuf_iterator<char>());
+        QVERIFY(!updatedContent.empty());
+        QVERIFY(updatedContent != sentinel);
+    }
+};
+
+QTEST_MAIN(EmulatorTest)
+#include "emulator_test.moc"
