@@ -15,7 +15,7 @@
 | Tarea | Estado | Issue | Depende de |
 |---|---|---|---|
 | Fase 0 — investigación (hashes, memoria, licencias, hosting) | En curso (sin ROM aún) | #1 | — |
-| Task 1 — manifiesto y SHA-256 | Pendiente | #5 | — |
+| Task 1 — manifiesto y SHA-256 | **Completada** | #5 | — |
 | Task 2 — servicio central, salas y chat | Pendiente | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | Pendiente | #2 | Task 1 |
 | Task 4 — adaptador Unbound | Pendiente | #1, #6 | Tasks 1, 3 y Fase 0 |
@@ -70,15 +70,15 @@
 
 **Criterio de done:** los 4 tests pasan con `go test ./server/packages/... -v`, el manifiesto rechaza campos faltantes y `ApplyPatch` solo escribe la salida tras validar el hash de la ROM base.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
   `TestLoadManifestRejectsMissingFields`, `TestVerifySHA256MatchesKnownContent`, `TestVerifySHA256RejectsDifferentContent`, `TestLoadManifestKeepsPackageVersionImmutable`, con archivo temporal de contenido conocido y su hash calculado en el test. Criterio: archivo de test creado y `go test` falla por símbolos no definidos.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `go test ./server/packages/... -v` · Expected: FAIL (símbolos no definidos).
-- [ ] **Step 3: Implementar `LoadManifest`, `VerifySHA256` y `ApplyPatch`**
+- [x] **Step 3: Implementar `LoadManifest`, `VerifySHA256` y `ApplyPatch`**
   YAML con validación de campos obligatorios; `ApplyPatch` aplica el parche en archivo temporal y solo tras verificar `BaseSHA256`. Criterio: `go build ./...` sin errores.
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
   Run: `go test ./server/packages/... -v` · Expected: PASS (4/4).
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   `git add go.mod go.sum server/packages packages/manifests && git commit -m "feat(packages): manifiesto versionado y verificación SHA-256"`
 
 ### Task 2: Servicio central — catálogo, salas y chat global
@@ -208,3 +208,4 @@
 | Fecha | Avance / Ruling |
 |---|---|
 | 2026-12-23 | Plan puesto al día: estado, dependencias, prerrequisitos, rutas concretas y criterios de done. Ruling: `protocol/schemas/package_manifest.go (o server/packages/manifest.go)` → `server/packages/manifest.go`; manifiesto en `packages/manifests/unbound.yaml`; entrypoint del servidor en `server/cmd/server/main.go`; raíz con `go.mod` (coherente con §16 del informe). Coste si es incorrecto: reubicar archivos antes de que haya consumidores, sin impacto en interfaces. |
+| 2026-12-23 | Task 1 completada: `server/packages/manifest.go` + 6 tests en verde (`go test ./server/packages/... -v`), plantilla `packages/manifests/unbound.yaml` con `PENDIENTE` que bloquea el ingreso. Ruling: `ApplyPatch` recibe `expectedBaseSHA256 string` como 4º parámetro para poder verificar el hash de la ROM base antes de parchear (el plan omitía ese dato y la spec §5.3 lo exige); aplica IPS y rechaza otros formatos explícitamente. Coste si es incorrecto: añadir soporte BPS más adelante con un nuevo test, sin cambiar la firma. |

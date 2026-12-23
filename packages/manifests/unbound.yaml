@@ -1,0 +1,24 @@
+# Plantilla de manifiesto — completar con valores verificados en Fase 0.
+# Ningún hash ni dirección se inventa; "PENDIENTE" bloquea el ingreso a la sala.
+package_id: pokemon_unbound
+package_version: "PENDIENTE"
+platform: gba
+
+rom:
+  filename: pokemon_unbound.gba
+  base_sha256: "PENDIENTE"
+  result_sha256: "PENDIENTE"
+
+adapter:
+  id: pokemon_unbound
+  version: "0.1.0-dev"
+
+emulator:
+  core: mgba
+  version: "PENDIENTE"
+
+compatibility:
+  presence: true
+  movement: true
+  trading: experimental
+  battles: experimental
