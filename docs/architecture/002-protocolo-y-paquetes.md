@@ -1,0 +1,26 @@
+# ADR 002 — Protocolo de red y formato de paquetes
+
+**Estado:** Aceptado · **Fecha:** 2026-12-23
+
+## Contexto
+
+Los clientes deben descubrir mundos, entrar a salas con una versión exacta del juego, intercambiar presencia y chatear, sin que el servidor conozca estructuras internas de cada ROM hack.
+
+## Decisión
+
+- **WebSocket sobre TLS** para la conexión persistente; **JSON** en el MVP y **Protobuf** solo si el volumen de mensajes lo justifica.
+- **HTTP/HTTPS** para catálogo y descarga de manifiestos y archivos distribuibles.
+- Mensajes definidos en `protocol/messages/`, separando tráfico de control, presencia e interacciones.
+- **Manifiesto YAML versionado** por paquete con `package_id`, `package_version`, `sha256` de ROM base y ROM resultante, versión del adaptador y del core.
+- **Sin actualizaciones silenciosas:** una sala fija su `package_version`; una nueva versión del juego crea un paquete nuevo.
+- **ROM base aportada por el usuario**, parche aplicado localmente; el servidor no distribuye ROMs comerciales ni parcheadas.
+
+## Alternativas consideradas
+
+- TCP custom con Protobuf desde el inicio: más eficiente, pero dificulta despliegue web y depuración sin beneficio para un grupo reducido.
+- HTTP polling: descartado por latencia en presencia.
+
+## Consecuencias
+
+- El servidor permanece agnóstico del juego: todos los detalles de memoria viven en `adapters/gba/pokemon-unbound/`.
+- La verificación SHA-256 impide mezclar versiones en una misma sala y detecta archivos corruptos.
