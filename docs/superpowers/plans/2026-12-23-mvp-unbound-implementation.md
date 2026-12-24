@@ -25,6 +25,79 @@
 
 **Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con transporte WebSocket, autenticación temporal por nombre, listado/creación/entrada a salas, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y marcadores remotos sobre el framebuffer. `go test ./...` pasa con el toolchain portable y el cliente compiló con Qt WebSockets instalado en el prefijo portable; `ctest` pasa 5/5. Dos clientes locales ya se conectaron, chatearon y vieron moverse los marcadores. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; reemplazar el cuadro provisional por un sprite de avatar; confirmar datos de dirección/movimiento del avatar; probar el Dockerfile donde exista daemon Docker.**
 
+## Revisión del plan original y siguientes iteraciones
+
+El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo local de salas, chat y presencia está confirmado por el usuario. Eso demuestra el núcleo de una sesión local, pero **no cierra todavía el MVP descrito en el informe**: ese criterio exige redes distintas y que cada jugador conserve su propia partida. La tabla de fases de este plan no debe confundirse con los criterios de aceptación pendientes del producto.
+
+| Área del plan original | Estado comprobable | Trabajo pendiente |
+|---|---|---|
+| Fases 2–3: servicio, salas y chat global | Implementado y probado localmente con dos clientes | Desplegar con TLS y verificar catálogo/chat desde redes distintas |
+| Fase 4: paquetes | Manifiestos, hash y `ApplyPatch` IPS existen en Go | La aplicación no ofrece un flujo guiado para aplicar un parche local y cargar la ROM resultante; resolver dependencias descargables sigue sin implementarse |
+| Fase 5: presencia | Dos clientes ven y mueven un marcador provisional | Confirmar dirección/orientación real del jugador en Unbound y decidir/dibujar un avatar propio con una fuente de arte autorizada |
+| Fase 6: partidas | Hay backups de archivos y API de save state de mGBA | No se encontró un flujo de carga/guardado SRAM `.sav` conectado a la UI; no asumir que los save states cubren la partida persistente de Pokémon |
+| Distribución | Linux x86-64 compilado en el entorno local | Builds y empaquetado por plataforma para Windows, Linux y macOS siguen pendientes |
+| Fase 7 / P2 | No forma parte del MVP probado | Adaptadores para otros hacks, intercambios y combates requieren planes posteriores separados |
+
+### Iteración A — cerrar estado de juego y presencia de Unbound
+
+**Objetivo:** que el marcador remoto represente orientación y movimiento del avatar con evidencia reproducible y se mantenga alineado en el mapa.
+
+- Reanudar la investigación con una partida propia que llegue al overworld; documentar direcciones y evidencia de `facingDirection`/`movementActionId` en `docs/reverse-engineering/unbound.md` solo después de verificarlas.
+- Añadir fixtures y tests para quieto, cuatro direcciones, transición de mapa/warp y jugador en mapa distinto.
+- Reemplazar el cuadro de color por un avatar de arte propio o con licencia compatible; mantener una representación legible cuando no exista un recurso apropiado.
+- Validar manualmente ambas instancias en el mismo mapa, tras moverse y al cambiar de mapa.
+
+**Criterio de cierre:** la orientación/estado enviados coinciden con el juego en una secuencia repetible, los clientes dibujan al otro jugador en el lugar correcto y lo ocultan al cambiar de mapa. Si no se dispone de una partida válida, el bloqueo y el archivo/dato necesario se registran sin inventar direcciones.
+
+### Iteración B — guardados individuales de verdad
+
+**Objetivo:** conservar la partida normal de cada usuario entre cierres, con rutas separadas y recuperación segura.
+
+- Inspeccionar la API de mGBA para cargar/extraer el save de cartucho SRAM/Flash y separarlo de los save states de emulación.
+- Definir rutas locales por ROM y perfil/jugador, con carga al abrir y escritura al salir o según un intervalo seguro.
+- Aplicar backup antes de sobrescribir y manejar errores de permisos, archivo vacío y cierre inesperado.
+- Añadir tests con fixtures sintéticos y una prueba manual que confirme que dos clientes pueden guardar/reabrir avances diferentes.
+
+**Criterio de cierre:** dos perfiles conservan saves independientes después de cerrar y reabrir; un error no reemplaza el último save válido y deja un mensaje accionable.
+
+### Iteración C — flujo de paquete aportado por el usuario
+
+**Objetivo:** llevar al usuario desde sus archivos locales hasta una ROM resultante verificada, sin alojar archivos de juego en el repo.
+
+- Crear un flujo de UI que seleccione ROM base y parche local, invoque la aplicación IPS existente y verifique hashes base y resultante antes de habilitar la emulación/sala.
+- Mostrar errores claros para formato, hash base, parche y salida; escribir la salida de forma atómica y no alterar el original.
+- Aclarar qué metadatos y recursos pueden publicarse en un catálogo externo. No automatizar descargas hasta tener una fuente autorizada y límites de licencia documentados en `NOTICE.md`.
+- Probar con fixtures sintéticos; la prueba con el juego real usa solo archivos que aporte el usuario.
+
+**Criterio de cierre:** el usuario puede preparar y verificar el paquete localmente, y un hash incorrecto nunca habilita cargar o entrar.
+
+### Iteración D — beta remota y hosting
+
+**Objetivo:** probar el criterio central del MVP desde dos redes.
+
+- Construir la imagen del Dockerfile en un entorno con daemon y verificar persistencia de SQLite, apagado limpio y configuración por variables.
+- Decidir hosting según ADR 003; configurar endpoint TLS/WSS y documentar despliegue, datos persistentes y recuperación.
+- Ejecutar prueba de aceptación desde dos redes: catálogo, sala, hash, chat, movimiento, desconexión/reconexión y guardados independientes.
+- Registrar resultados y corregir fallos de red antes de declarar el MVP listo.
+
+**Criterio de cierre:** clientes fuera de la LAN comparten catálogo y sala por WSS y completan el flujo anterior; la imagen se construye y los datos sobreviven reinicio.
+
+### Iteración E — distribución de escritorio
+
+**Objetivo:** acercarse al objetivo original multiplataforma después de estabilizar la beta Linux.
+
+- Añadir builds reproducibles de Windows 10/11 y macOS junto al build Linux, incluyendo Qt, libmgba, recursos y licencias.
+- Probar selección de archivos, controles, audio, guardados, certificados TLS y actualización en cada sistema.
+- Publicar artefactos y una guía de instalación/versionado; ARM64 queda fuera salvo que se priorice aparte.
+
+**Criterio de cierre:** cada plataforma objetivo instala/arranca el cliente y completa una sesión de prueba con el mismo protocolo y hash.
+
+### Fuera de estas iteraciones del MVP
+
+Chat por sala, lista de amigos, invitaciones, salas privadas, cuentas tradicionales, intercambios, combates y nuevos ROM hacks aparecen en el informe como P1–P3 o fases posteriores. No deben mezclarse con el cierre de guardados, paquete, beta remota y distribución; cada función necesitará objetivo, riesgo y criterio de aceptación propios.
+
+**Orden propuesto:** A → B → C → D → E. A puede avanzar en paralelo con el diseño de rutas de B, pero B depende de confirmar la API de save SRAM; D depende del criterio de aceptación de red y del ciclo de guardado; E comienza después de estabilizar el cliente y sus rutas/recursos.
+
 ## Preparación del entorno
 
 - Servidor: Go ≥ 1.24. Si no está instalado en el sistema, usar un toolchain portátil y anteponer su `bin` al `PATH`; no commitear binarios.
@@ -222,7 +295,7 @@
 
 ## Self-review
 
-- Cobertura del spec: cubre P0 del §13 (cliente, mGBA, servicio, catálogo, salas, paquetes/SHA-256, chat, guardados, posición, presencia, sincronización). Chat por sala, intercambios, combates y multi-hack quedan para Fase 6/7.
+- Cobertura del spec: están los componentes de cliente, mGBA, servicio, catálogo, salas, SHA-256, chat global y presencia. El criterio integral P0 aún no está cerrado: faltan red remota, persistencia SRAM por jugador y completar el flujo de paquetes en UI. Chat por sala, intercambios, combates y multi-hack permanecen fuera del MVP según el diseño aprobado.
 - Tipos consistentes entre tareas: `Manifest`, `Envelope`, `GameState`, `PlayerState`.
 - Review Focus cubierto: hash mismatch, direcciones inválidas, corrupción de guardado, desconexión, abuso de chat y versionado de paquetes.
 
@@ -241,3 +314,4 @@
 | 2026-12-23 | Task 7 y smoke test: se instaló Qt WebSockets 6.8 en el prefijo portable; el cliente compiló y `ctest` pasó 5/5. `go test ./...` pasa. El servidor local quedó iniciado en `127.0.0.1:8080` y `ppw_client` está abierto; `/healthz` respondió `ok`. Ruling: para comprobar presencia visual y movimiento falta seleccionar la ROM resultante propia con hash exacto y ejecutar una segunda instancia; no se incluyen ROMs ni parches protegidos en el repo. |
 | 2026-12-23 | Fix de pantalla negra: al empezar la prueba manual se observó que el frame de juego se veía negro porque `mColor` de mGBA se interpretaba como `QImage::Format_ARGB32`, tomando el byte X como alfa. La UI ahora usa `Format_RGBX8888`, que conserva los canales RGB y descarta X. Build completo y `ctest` 5/5; se abrieron dos instancias nuevas. Falta confirmar el frame con la ROM resultante del usuario. |
 | 2026-12-23 | El usuario confirmó que dos clientes se conectan al mismo mundo, ejecutan el juego y ven moverse el marcador remoto. Se añadió `Actualizar salas` y una actualización automática al volver a la pestaña de servidores. Build completo y `ctest` 5/5. La prueba desde redes distintas y el sprite real del avatar siguen pendientes. |
+| 2026-12-23 | Revisión del plan original: se confirmó el prototipo local con dos clientes, pero no se declara cerrado el MVP. Se incorporó una secuencia de iteraciones para validar el estado real de Unbound, completar SRAM individual, flujo de paquetes local, beta remota con TLS y distribución multiplataforma. Se identificó que `saveState` de mGBA no demuestra por sí solo persistencia del save SRAM del juego. |

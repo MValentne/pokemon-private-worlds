@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** MVP en integración · cliente compilado y tests en verde; falta validar dos clientes jugando
+> **Estado:** prototipo local funcional con dos clientes; faltan guardados de juego completos, validación remota y empaquetado
 > **Primer juego objetivo:** Pokémon Unbound (GBA, Generación III)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
@@ -73,10 +73,10 @@ pokemon-private-worlds/
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante implementada; aplicación de parches en UI pendiente |
 | 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven y mueven; el cuadro de color es provisional |
-| 6 | Guardados individuales | Backups implementados; intercambios y combates quedan fuera del MVP |
+| 6 | Guardados individuales | Backup de archivos y save states implementados; falta conectar el ciclo de guardado SRAM `.sav` del juego |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo funcional ya se probó con dos clientes locales; falta validar desde redes distintas. La UI acepta una ROM resultante ya preparada por el usuario; aplicar el parche desde la ROM base todavía no está integrado.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota, un ciclo de guardado individual del juego completo y el flujo guiado para preparar el paquete desde los archivos que aporta el usuario.
 
 ## Legal
 
