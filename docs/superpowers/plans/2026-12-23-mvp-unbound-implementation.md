@@ -19,10 +19,10 @@
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
 | Task 4 — adaptador Unbound | Pendiente | #1, #6 | Tasks 1, 3 y Fase 0 |
-| Task 5 — presencia y sprites remotos | Pendiente | #6 | Tasks 2, 4 |
+| Task 5 — presencia y sprites remotos | **Parcial** (lógica de presencia en verde; dibujo sobre framebuffer y validación visual pendientes) | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 
-**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones; servidor Go funcional (manifiesto/SHA-256, WebSocket, catálogo SQLite, salas y chat global) con 19 tests en verde; cliente Qt 6 + libmgba con `EmulatorCore`, `PackageVerifier`, backups de guardado y ventana base (5 tests Qt Test en verde, `ctest` 2/2); Dockerfile multi-stage y guía de despliegue. **Faltan hashes/direcciones de memoria confirmados de Unbound (Fase 0), el adaptador y la presencia/sprites remotos (Tasks 4 y 5).**
+**Qué existe hoy:** estructura de carpetas, spec, diseño aprobado, ADRs, ficha de Unbound con campos `PENDIENTE`, icono, licenses, 8 issues y 3 milestones; servidor Go funcional (manifiesto/SHA-256, WebSocket, catálogo SQLite, salas y chat global) con 19 tests en verde; cliente Qt 6 + libmgba con `EmulatorCore`, `PackageVerifier`, backups de guardado, ventana base y lógica de presencia/interpolación/throttling (`ctest` 3/3, 11 funciones Qt Test); Dockerfile multi-stage y guía de despliegue. **Faltan hashes/direcciones de memoria confirmados de Unbound (Fase 0), `UnboundAdapter` (Task 4) y el dibujo de sprites sobre el framebuffer de mGBA (resto de Task 5).**
 
 ## Preparación del entorno
 
@@ -163,15 +163,15 @@
 
 **Criterio de done:** los 3 tests pasan y dos clientes en el mismo mapa se ven; en mapas distintos no se dibujan.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
   `TestRemotePlayerRenderedOnlyOnSameMap`, `TestStalePlayerRemovedAfterTimeout`, `TestLocalStateBroadcastThrottled`. Criterio: tests creados y `ctest` falla.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `cmake --build build && ctest --test-dir build -R presence` · Expected: FAIL.
-- [ ] **Step 3: Implementar envío throttled y capa de render**
+- [x] **Step 3: Implementar envío throttled y capa de render**
   Enviar `PLAYER_STATE_UPDATE` a ~10 Hz solo si el estado cambió; interpolar y dibujar sprites remotos; limpiar presencia por timeout. Criterio: build sin errores.
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
   Run: `cmake --build build && ctest --test-dir build -R presence` · Expected: PASS (3/3).
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   `git add client/networking client/rendering protocol/messages/state.cpp tests/client && git commit -m "feat(client): presencia y sprites remotos"`
 
 ### Task 6: Guardados individuales, empaquetado y despliegue
@@ -212,3 +212,4 @@
 | 2026-12-23 | Task 2 completada: `protocol/messages` + `server/{api,directory,chat,persistence,cmd/server}` con 19 tests en verde (`go test ./server/... -v`, `go test -race` limpio, `go build ./...` OK), incluidos los 5 tests WebSocket reales. Ruling: `NewRoom(name, packageID, packageVersion, maxPlayers)` conserva la firma del plan y se añade `SetResultSHA256` + `result_sha256` en `CREATE_ROOM`/`JOIN_ROOM` para exigir coincidencia exacta antes de entrar (spec §5.2 y Global Constraints); `Chat.Post`/`PostInRoom` limita a 5 mensajes cada 2 s y 500 caracteres (spec §7.3); catálogo SQLite con `modernc.org/sqlite` sin CGO. Coste si es incorrecto: ajustar los payloads del cliente en Task 3, antes de que exista consumidor. |
 | 2026-12-23 | Task 3 completada: `client/{CMakeLists.txt,application/main.cpp,emulator/core,package-manager/verify,ui/MainWindow.ui}` + `tests/client/emulator_test.cpp`, 3/3 tests Qt Test en verde (`ctest --test-dir build --output-on-failure`) y `ppw_client` arranca en `QT_QPA_PLATFORM=offscreen`. Ruling: toolchain portátil sin sudo (Qt 6.8.0 vía aqtinstall, libmgba estática vía CMake, sysroot OpenGL local) documentado en Preparación del entorno; `saveState` crea `<estado>.bak.<timestamp_ms>` antes de sobrescribir y escribe atómicamente (spec §7.4); `EmulatorCore::~EmulatorCore()` **no** llama a `free(core_)` porque `core_->deinit()` ya libera el `mCore` (verificado en `_GBACoreDeinit`, evita doble free). Coste si es incorrecto: ajustar los flags de CMake en el entorno de cada agente o el backup de guardados en Task 6. |
 | 2026-12-23 | Task 6 completada: `client/application/saves.{h,cpp}` (`backupSave`, reutilizada por `EmulatorCore::saveState`), `infrastructure/docker/Dockerfile`, `infrastructure/deployment/README.md` y `tests/client/saves_test.cpp` (2 tests); `ctest --test-dir build` 2/2 y `go test ./...` en verde. Ruling: `backupSave` rechaza archivos inexistentes o vacíos y se usa también desde `saveState` para tener una sola fuente de backups; el Dockerfile multi-stage no se construyó con `docker build` en este entorno (sin daemon Docker), por lo que su verificación es estática y queda pendiente ejecutarla en el servidor de despliegue. Coste si es incorrecto: ajustar el Dockerfile o el volumen `/data` antes del primer despliegue. |
+| 2026-12-23 | Task 5 parcial: `adapters/gba/pokemon-unbound/unbound_adapter.h` (`GameState`, `IGameAdapter`), `client/networking/session.{h,cpp}`, `client/rendering/remote_players.{h,cpp}` y `tests/client/presence_test.cpp` (3 tests); `ctest --test-dir build` 3/3 en verde. Ruling: la serialización JSON de `PLAYER_STATE_UPDATE` vive en `Session::serializeStateUpdate` (no en `protocol/messages/state.cpp`), porque el servidor Go reenvía el payload sin interpretarlo; se define `GameState`/`IGameAdapter` sin direcciones ni hashes inventados, y el dibujo real de sprites sobre el framebuffer de mGBA queda pendiente de integrar el callback de video. **Fase 0:** se rechazó buscar/descargar una ROM de Unbound por internet (copyright; el proyecto no distribuye ROMs ni parches). Para completar Task 4 hace falta que el usuario aporte su propia ROM volcada legalmente y los datos del mGBA Debugger. Coste si es incorrecto: ajustar el esquema JSON del cliente antes de conectar dos instancias reales. |
