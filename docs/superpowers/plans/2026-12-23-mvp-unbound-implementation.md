@@ -1,6 +1,6 @@
 # MVP Unbound — Plan de implementación
 
-> **Estado:** En curso · **Actualizado:** 2026-12-23 · **Punto de entrada para agentes:** `AGENTS.md`  
+> **Estado:** En curso · **Actualizado:** 2026-12-24 · **Punto de entrada para agentes:** `AGENTS.md`
 > **Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` · **Informe base:** `docs/spec/Pokemon Private Worlds.md`  
 > **Ejecución:** `executing-plans` (inline) o `subagent-driven-development`. TDD en cada tarea: test rojo → implementación → test verde → commit. Marcar `- [x]` al completar.
 
@@ -19,7 +19,7 @@
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
 | Task 4 — adaptador Unbound | **Completada** | #1, #6 | Tasks 1, 3 y Fase 0 |
-| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (marcador actual: cuadro de color) | #6 | Tasks 2, 4 |
+| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (avatar pixelado provisional; usuario confirma facing adecuado) | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
@@ -56,11 +56,14 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 **Objetivo:** conservar la partida normal de cada usuario entre cierres, con rutas separadas y recuperación segura.
 
 - Inspeccionar la API de mGBA para cargar/extraer el save de cartucho SRAM/Flash y separarlo de los save states de emulación.
-- Definir rutas locales por ROM y perfil/jugador, con carga al abrir y escritura al salir o según un intervalo seguro.
-- Aplicar backup antes de sobrescribir y manejar errores de permisos, archivo vacío y cierre inesperado.
+- Definir rutas locales por ROM y perfil/jugador; abrir el save con la API de cartucho de mGBA, distinta de save states.
+- Crear backup del `.sav` previo antes de asociarlo al core y cerrar/unmapear el save de mGBA al salir o cambiar de ROM.
+- Manejar errores de permisos, archivo vacío y cierre inesperado sin sustituir el archivo previo.
 - Añadir tests con fixtures sintéticos y una prueba manual que confirme que dos clientes pueden guardar/reabrir avances diferentes.
 
 **Criterio de cierre:** dos perfiles conservan saves independientes después de cerrar y reabrir; un error no reemplaza el último save válido y deja un mensaje accionable.
+
+**Avance parcial (2026-12-24):** el cliente ahora asocia `mCoreLoadSaveFile` a un archivo bajo los datos locales de la aplicación, con perfil derivado del nombre local y hash del paquete; crea backup del save existente y descarga el core al cerrar/cambiar ROM para que mGBA cierre el VFile. Compila. Falta prueba manual de persistencia con un save creado dentro del juego y revisar el manejo de un `.sav` malformado.
 
 ### Iteración C — flujo de paquete aportado por el usuario
 
@@ -317,4 +320,5 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, cuentas tradiciona
 | 2026-12-23 | Fix de pantalla negra: al empezar la prueba manual se observó que el frame de juego se veía negro porque `mColor` de mGBA se interpretaba como `QImage::Format_ARGB32`, tomando el byte X como alfa. La UI ahora usa `Format_RGBX8888`, que conserva los canales RGB y descarta X. Build completo y `ctest` 5/5; se abrieron dos instancias nuevas. Falta confirmar el frame con la ROM resultante del usuario. |
 | 2026-12-23 | El usuario confirmó que dos clientes se conectan al mismo mundo, ejecutan el juego y ven moverse el marcador remoto. Se añadió `Actualizar salas` y una actualización automática al volver a la pestaña de servidores. Build completo y `ctest` 5/5. La prueba desde redes distintas y el sprite real del avatar siguen pendientes. |
 | 2026-12-23 | Revisión del plan original: se confirmó el prototipo local con dos clientes, pero no se declara cerrado el MVP. Se incorporó una secuencia de iteraciones para validar el estado real de Unbound, completar SRAM individual, flujo de paquetes local, beta remota con TLS y distribución multiplataforma. Se identificó que `saveState` de mGBA no demuestra por sí solo persistencia del save SRAM del juego. |
-| 2026-12-23 | Iteración A parcial: el adaptador conserva la última dirección de entrada y el overlay dibuja un avatar pixelado original con orientación visual provisional. La carpeta local `saves/` no contiene un `.sav`, por lo que no se modifica la ficha con supuestos sobre `ObjectEvent`; el facing real sigue pendiente de una partida iniciada. No se ejecutaron tests en esta iteración. |
+| 2026-12-23 | Iteración A: el adaptador conserva la última dirección de entrada y el overlay dibuja un avatar pixelado original con orientación visual provisional. El usuario confirmó manualmente que el facing se comporta adecuadamente. Se deja pendiente solo la investigación más profunda de `ObjectEvent`; no se afirman offsets nuevos. |
+| 2026-12-24 | Iteración B parcial: el cliente asocia un `.sav` local por perfil y ROM con `mCoreLoadSaveFile`, respalda el archivo existente antes de cargarlo y descarga el core al cerrar/cambiar ROM para liberar el archivo de mGBA. La interfaz requiere nombre antes de abrir la ROM. Build completo; falta prueba manual real de guardar, cerrar y reabrir. |

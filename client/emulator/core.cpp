@@ -52,6 +52,7 @@ EmulatorCore::EmulatorCore() : core_(mCoreCreate(mPLATFORM_GBA)) {
 
 EmulatorCore::~EmulatorCore() {
     if (core_) {
+        closeROM();
         if (loaded_ && core_->unloadROM) {
             core_->unloadROM(core_);
         }
@@ -62,13 +63,12 @@ EmulatorCore::~EmulatorCore() {
     }
 }
 
-bool EmulatorCore::loadROM(const std::string& path) {
+bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath) {
     if (!core_ || !std::filesystem::is_regular_file(path)) {
         return false;
     }
     if (loaded_) {
-        core_->unloadROM(core_);
-        loaded_ = false;
+        if (!closeROM()) return false;
     }
     if (!mCoreLoadFile(core_, path.c_str())) {
         return false;
@@ -77,9 +77,36 @@ bool EmulatorCore::loadROM(const std::string& path) {
     if (core_->reset) {
         core_->reset(core_);
     }
+    if (!savePath.empty()) {
+        const std::filesystem::path target(savePath);
+        std::error_code ec;
+        std::filesystem::create_directories(target.parent_path(), ec);
+        const bool exists = !ec && std::filesystem::exists(target, ec);
+        const uintmax_t size = exists && !ec ? std::filesystem::file_size(target, ec) : 0;
+        if (ec || (exists && size > 0 && !backupSave(savePath)) ||
+            !mCoreLoadSaveFile(core_, savePath.c_str(), false)) {
+            core_->unloadROM(core_);
+            return false;
+        }
+    }
     framebufferReady_ = false;
     ensureFramebuffer();
     loaded_ = true;
+    return true;
+}
+
+bool EmulatorCore::closeROM() {
+    if (!loaded_) {
+        return true;
+    }
+    if (!core_ || !core_->unloadROM) {
+        return false;
+    }
+    // El core escribe el save de cartucho en el VFile asociado; unloadROM
+    // unmap/close ese archivo y fuerza el cierre antes de salir o cambiar ROM.
+    core_->unloadROM(core_);
+    loaded_ = false;
+    framebufferReady_ = false;
     return true;
 }
 

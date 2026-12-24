@@ -72,8 +72,8 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante implementada; aplicación de parches en UI pendiente |
-| 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven; avatar pixelado propio provisional, facing real pendiente |
-| 6 | Guardados individuales | Backup de archivos y save states implementados; falta conectar el ciclo de guardado SRAM `.sav` del juego |
+| 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven; usuario confirmó facing adecuado; avatar pixelado propio provisional |
+| 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA; falta confirmar manualmente guardar, cerrar y reabrir |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 
 Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota, un ciclo de guardado individual del juego completo y el flujo guiado para preparar el paquete desde los archivos que aporta el usuario.

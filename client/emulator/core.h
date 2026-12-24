@@ -20,13 +20,14 @@ public:
     EmulatorCore(const EmulatorCore&) = delete;
     EmulatorCore& operator=(const EmulatorCore&) = delete;
 
-    bool loadROM(const std::string& path);
+    bool loadROM(const std::string& path, const std::string& savePath = {});
     uint32_t read8(uint32_t addr) override;
     void setKeys(uint32_t keys);
     void stepFrame();
     FrameBuffer renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
                             uint16_t localY, uint64_t now_ms);
     bool saveState(const std::string& path);
+    bool closeROM();
     bool isLoaded() const;
 
 private:

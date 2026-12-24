@@ -59,14 +59,16 @@ export LD_LIBRARY_PATH=/tmp/opencode/tools/qt/6.8.0/gcc_64/lib:${LD_LIBRARY_PATH
 
 En las dos ventanas:
 
-1. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
-2. Usa `ws://127.0.0.1:8080/ws`. Conecta cada ventana con un nombre distinto.
-3. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
-4. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
-5. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
-6. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
-7. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar un bloque de color para el otro jugador; en mapas distintos no debe dibujarlo.
-8. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
+1. Escribe un nombre distinto en cada ventana; ese perfil separa el guardado local.
+2. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
+3. Usa `ws://127.0.0.1:8080/ws` y conecta cada ventana.
+4. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
+5. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
+6. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
+7. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+8. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
+9. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con el mismo nombre. El avance debe reaparecer. Cada ventana/perfil debe conservar su propia partida.
+10. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
 
 ## Alcance de la prueba
 

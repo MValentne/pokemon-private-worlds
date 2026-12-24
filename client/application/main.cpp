@@ -1,8 +1,11 @@
 #include <QApplication>
+#include <QCloseEvent>
+#include <QCryptographicHash>
 #include <QDateTime>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QFileDialog>
+#include <QDir>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QJsonArray>
@@ -15,6 +18,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QPixmap>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
 
@@ -121,6 +125,17 @@ public:
 
     ~MainWindow() override { delete ui_; }
 
+protected:
+    void closeEvent(QCloseEvent* event) override {
+        if (!emulator_.closeROM()) {
+            QMessageBox::critical(this, tr("No se pudo guardar la partida"),
+                                  tr("La partida no se guardó. Revisa permisos y espacio disponible antes de cerrar."));
+            event->ignore();
+            return;
+        }
+        event->accept();
+    }
+
 private:
     bool eventFilter(QObject* watched, QEvent* event) override {
         if (watched == gameFrame_ && event->type() == QEvent::FocusOut && keys_ != 0) {
@@ -208,8 +223,27 @@ private:
                                  tr("La ROM no coincide con el SHA-256 del paquete Unbound %1. La emulación y el ingreso a salas quedan bloqueados.").arg(kPackageVersion));
             return;
         }
-        if (!emulator_.loadROM(path.toStdString())) {
-            QMessageBox::warning(this, tr("No se pudo cargar"), tr("mGBA no pudo cargar el archivo seleccionado."));
+        const QString profile = playerName_->text().trimmed();
+        if (profile.isEmpty()) {
+            QMessageBox::warning(this, tr("Falta el perfil"),
+                                 tr("Escribe tu nombre de jugador antes de abrir el juego para mantener un guardado independiente."));
+            return;
+        }
+        const QString saveDirectory = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                          .filePath(QStringLiteral("saves"));
+        if (!QDir().mkpath(saveDirectory)) {
+            QMessageBox::warning(this, tr("No se pudo preparar el guardado"),
+                                 tr("No se pudo crear la carpeta local de guardados."));
+            return;
+        }
+        const QByteArray profileHash = QCryptographicHash::hash(
+            profile.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
+        const QString savePath = QDir(saveDirectory).filePath(
+            QStringLiteral("unbound-%1-%2.sav")
+                .arg(QString::fromLatin1(profileHash), QString::fromLatin1(kResultSHA256).left(12)));
+        if (!emulator_.loadROM(path.toStdString(), savePath.toStdString())) {
+            QMessageBox::warning(this, tr("No se pudo cargar"),
+                                 tr("mGBA no pudo cargar la ROM o el guardado local no coincide con el formato esperado. El archivo de guardado se conservó."));
             return;
         }
         romPath_->setText(path);
