@@ -82,16 +82,20 @@ public:
         refreshRoomsButton_ = new QPushButton(tr("Actualizar salas"), this);
         refreshRoomsButton_->setEnabled(false);
         ui_->serversLayout->insertWidget(3, refreshRoomsButton_);
-        auto* roomActions = new QHBoxLayout;
-        editRoomButton_ = new QPushButton(tr("Editar mi sala"), this);
-        deleteRoomButton_ = new QPushButton(tr("Eliminar mi sala"), this);
+        rooms_ = new QListWidget(this);
+        ui_->serversLayout->insertWidget(4, rooms_, 1);
+
+        ui_->settingsHint->setText(tr("Tus salas creadas aparecen aquí. Puedes cambiar su nombre y cupo o eliminarlas; las salas de otros jugadores son solo para entrar."));
+        myRooms_ = new QListWidget(this);
+        editRoomButton_ = new QPushButton(tr("Editar sala"), this);
+        deleteRoomButton_ = new QPushButton(tr("Eliminar sala"), this);
         editRoomButton_->setEnabled(false);
         deleteRoomButton_->setEnabled(false);
+        auto* roomActions = new QHBoxLayout;
         roomActions->addWidget(editRoomButton_);
         roomActions->addWidget(deleteRoomButton_);
-        ui_->serversLayout->insertLayout(4, roomActions);
-        rooms_ = new QListWidget(this);
-        ui_->serversLayout->insertWidget(5, rooms_, 1);
+        ui_->settingsLayout->addWidget(myRooms_, 1);
+        ui_->settingsLayout->addLayout(roomActions);
 
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
         gameFrame_->setAlignment(Qt::AlignCenter);
@@ -109,7 +113,7 @@ public:
         connect(refreshRoomsButton_, &QPushButton::clicked, this, [this]() { network_.requestRooms(); });
         connect(editRoomButton_, &QPushButton::clicked, this, [this]() { editSelectedRoom(); });
         connect(deleteRoomButton_, &QPushButton::clicked, this, [this]() { deleteSelectedRoom(); });
-        connect(rooms_, &QListWidget::itemSelectionChanged, this, [this]() { updateRoomActions(); });
+        connect(myRooms_, &QListWidget::itemSelectionChanged, this, [this]() { updateRoomActions(); });
         connect(rooms_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) { joinRoom(item); });
         connect(ui_->tabs, &QTabWidget::currentChanged, this, [this](int) {
             if (ui_->tabs->currentWidget() == ui_->tabServers && network_.isConnected()) {
@@ -366,7 +370,7 @@ private:
     }
 
     void updateRoomActions() {
-        const auto* item = rooms_->currentItem();
+        const auto* item = myRooms_->currentItem();
         const bool isOwner = item && item->data(Qt::UserRole + 2).toString().compare(
             playerName_->text().trimmed(), Qt::CaseInsensitive) == 0;
         editRoomButton_->setEnabled(authenticated_ && isOwner);
@@ -374,7 +378,7 @@ private:
     }
 
     void editSelectedRoom() {
-        auto* item = rooms_->currentItem();
+        auto* item = myRooms_->currentItem();
         if (!item || !editRoomButton_->isEnabled()) return;
         QDialog dialog(this);
         dialog.setWindowTitle(tr("Editar sala"));
@@ -401,7 +405,7 @@ private:
     }
 
     void deleteSelectedRoom() {
-        auto* item = rooms_->currentItem();
+        auto* item = myRooms_->currentItem();
         if (!item || !deleteRoomButton_->isEnabled()) return;
         const QString roomID = item->data(Qt::UserRole).toString();
         const QString roomName = item->data(Qt::UserRole + 1).toString();
@@ -417,6 +421,21 @@ private:
             .arg(payload.value(QStringLiteral("user")).toString(), payload.value(QStringLiteral("text")).toString()));
     }
 
+    void addRoomItem(QListWidget* list, const QJsonObject& room) {
+        const QString name = room.value(QStringLiteral("name")).toString();
+        const QString owner = room.value(QStringLiteral("owner_name")).toString();
+        auto* item = new QListWidgetItem(QStringLiteral("%1  (%2/%3)")
+            .arg(name)
+            .arg(room.value(QStringLiteral("players")).toInt())
+            .arg(room.value(QStringLiteral("max_players")).toInt()), list);
+        item->setData(Qt::UserRole, room.value(QStringLiteral("id")).toString());
+        item->setData(Qt::UserRole + 1, name);
+        item->setData(Qt::UserRole + 2, owner);
+        item->setData(Qt::UserRole + 3, room.value(QStringLiteral("players")).toInt());
+        item->setData(Qt::UserRole + 4, room.value(QStringLiteral("max_players")).toInt());
+        if (!owner.isEmpty()) item->setToolTip(tr("Sala de %1").arg(owner));
+    }
+
     void handleMessage(const QString& type, const QJsonObject& payload) {
         if (type == QStringLiteral("AUTHENTICATED")) {
             authenticated_ = true;
@@ -430,20 +449,15 @@ private:
             updateRoomActions();
         } else if (type == QStringLiteral("SERVER_LIST")) {
             rooms_->clear();
+            myRooms_->clear();
             const auto rooms = payload.value(QStringLiteral("rooms")).toArray();
             for (const auto& value : rooms) {
                 const auto room = value.toObject();
                 const QString owner = room.value(QStringLiteral("owner_name")).toString();
-                auto* item = new QListWidgetItem(QStringLiteral("%1  (%2/%3)")
-                    .arg(room.value(QStringLiteral("name")).toString())
-                    .arg(room.value(QStringLiteral("players")).toInt())
-                    .arg(room.value(QStringLiteral("max_players")).toInt()), rooms_);
-                item->setData(Qt::UserRole, room.value(QStringLiteral("id")).toString());
-                item->setData(Qt::UserRole + 1, room.value(QStringLiteral("name")).toString());
-                item->setData(Qt::UserRole + 2, owner);
-                item->setData(Qt::UserRole + 3, room.value(QStringLiteral("players")).toInt());
-                item->setData(Qt::UserRole + 4, room.value(QStringLiteral("max_players")).toInt());
-                if (!owner.isEmpty()) item->setToolTip(tr("Sala de %1").arg(owner));
+                addRoomItem(rooms_, room);
+                if (owner.compare(playerName_->text().trimmed(), Qt::CaseInsensitive) == 0) {
+                    addRoomItem(myRooms_, room);
+                }
             }
             updateRoomActions();
         } else if (type == QStringLiteral("ROOM_CREATED")) {
@@ -452,6 +466,8 @@ private:
             network_.requestRooms();
         } else if (type == QStringLiteral("ROOM_UPDATED")) {
             ui_->statusbar->showMessage(tr("Sala actualizada."), 5000);
+            network_.requestRooms();
+        } else if (type == QStringLiteral("ROOM_LIST_CHANGED")) {
             network_.requestRooms();
         } else if (type == QStringLiteral("ROOM_DELETED")) {
             const QString deletedID = payload.value(QStringLiteral("room_id")).toString();
@@ -493,7 +509,11 @@ private:
             ui_->chatLog->clear();
             for (const auto& message : payload.value(QStringLiteral("messages")).toArray()) appendChat(message.toObject());
         } else if (type == QStringLiteral("ERROR")) {
-            ui_->statusbar->showMessage(payload.value(QStringLiteral("message")).toString(), 7000);
+            const QString code = payload.value(QStringLiteral("code")).toString();
+            const QString message = code == QStringLiteral("room_name_taken")
+                ? tr("Ya existe una sala con ese nombre en este servidor.")
+                : payload.value(QStringLiteral("message")).toString();
+            ui_->statusbar->showMessage(message, 7000);
         }
     }
 
@@ -536,6 +556,7 @@ private:
     QPushButton* editRoomButton_ = nullptr;
     QPushButton* deleteRoomButton_ = nullptr;
     QListWidget* rooms_ = nullptr;
+    QListWidget* myRooms_ = nullptr;
     QLabel* gameFrame_ = nullptr;
     QString playerID_;
     QString activeRoomID_;

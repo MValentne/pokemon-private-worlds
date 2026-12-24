@@ -64,14 +64,15 @@ En las dos ventanas:
 3. Usa `ws://127.0.0.1:8080/ws` para el servidor local. Si ya existe una cuenta, inicia sesión con nombre y contraseña.
 4. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
 5. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
-6. Selecciona la sala en la primera ventana. **Editar mi sala** y **Eliminar mi sala** deben estar disponibles para su creador; en la segunda deben quedar desactivados.
-7. Cambia el nombre y el cupo de la sala desde la primera ventana. Actualiza la lista en la segunda y confirma los cambios. El servidor no debe permitir bajar el cupo por debajo de los jugadores presentes.
+6. En **Configuración**, confirma que la primera cuenta ve su sala propia y la segunda no. **Editar sala** y **Eliminar sala** deben estar disponibles solo para el propietario.
+7. Cambia el nombre y el cupo desde **Configuración**. Actualiza la lista en la segunda y confirma los cambios. El servidor no debe permitir bajar el cupo por debajo de los jugadores presentes.
 8. Crea una sala temporal, selecciónala y elimínala como su creador. Debe desaparecer de ambas listas y notificar a quienes estén dentro.
-9. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
-10. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
-11. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
-12. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
-13. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
+9. Intenta crear o renombrar una sala con el mismo nombre que otra, cambiando solo mayúsculas/minúsculas. El servidor debe rechazarlo con un mensaje claro.
+10. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
+11. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+12. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
+13. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
+14. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
 
 ## Alcance de la prueba
 

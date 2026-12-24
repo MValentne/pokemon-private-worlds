@@ -24,6 +24,7 @@ var (
 	ErrNotInRoom        = errors.New("player is not in this room")
 	ErrNotRoomOwner     = errors.New("account does not own this room")
 	ErrRoomCapacity     = errors.New("room capacity cannot be lower than its current player count")
+	ErrRoomNameTaken    = errors.New("a room with this name already exists")
 )
 
 type Player struct {
@@ -181,8 +182,20 @@ func NewDirectory(store *persistence.Store) *Directory {
 	d := &Directory{rooms: make(map[string]*Room), store: store}
 	if store != nil {
 		if records, err := store.ListRooms(); err == nil {
+			usedNames := make([]string, 0, len(records))
 			for _, rec := range records {
-				room, err := NewRoom(rec.Name, rec.PackageID, rec.PackageVersion, rec.MaxPlayers)
+				baseName := strings.TrimSpace(rec.Name)
+				uniqueName := baseName
+				for suffix := 2; nameInUse(usedNames, uniqueName); suffix++ {
+					uniqueName = fmt.Sprintf("%s (%d)", baseName, suffix)
+				}
+				if uniqueName != rec.Name {
+					if err := store.UpdateRoom(rec.ID, uniqueName, rec.MaxPlayers); err != nil {
+						uniqueName = rec.Name
+					}
+				}
+				usedNames = append(usedNames, uniqueName)
+				room, err := NewRoom(uniqueName, rec.PackageID, rec.PackageVersion, rec.MaxPlayers)
 				if err != nil {
 					continue
 				}
@@ -199,6 +212,15 @@ func NewDirectory(store *persistence.Store) *Directory {
 	return d
 }
 
+func nameInUse(names []string, candidate string) bool {
+	for _, name := range names {
+		if strings.EqualFold(strings.TrimSpace(name), strings.TrimSpace(candidate)) {
+			return true
+		}
+	}
+	return false
+}
+
 func (d *Directory) CreateRoom(name, packageID, packageVersion, resultSHA256 string, maxPlayers int) (*Room, error) {
 	return d.CreateOwnedRoom(name, packageID, packageVersion, resultSHA256, maxPlayers, "")
 }
@@ -213,19 +235,27 @@ func (d *Directory) CreateOwnedRoom(name, packageID, packageVersion, resultSHA25
 	}
 	room.OwnerName = strings.TrimSpace(ownerName)
 	d.mu.Lock()
+	for _, existing := range d.rooms {
+		if strings.EqualFold(strings.TrimSpace(existing.Info().Name), room.Name) {
+			d.mu.Unlock()
+			return nil, ErrRoomNameTaken
+		}
+	}
 	d.rooms[room.ID] = room
-	d.mu.Unlock()
 	if d.store != nil {
 		if err := d.store.SaveRoom(room.Record()); err != nil {
+			delete(d.rooms, room.ID)
+			d.mu.Unlock()
 			return nil, err
 		}
 	}
+	d.mu.Unlock()
 	return room, nil
 }
 
 func (d *Directory) UpdateRoom(roomID, ownerName, name string, maxPlayers int) (*Room, error) {
-	d.mu.RLock()
-	defer d.mu.RUnlock()
+	d.mu.Lock()
+	defer d.mu.Unlock()
 	room, ok := d.rooms[roomID]
 	if !ok {
 		return nil, ErrRoomNotFound
@@ -236,6 +266,11 @@ func (d *Directory) UpdateRoom(roomID, ownerName, name string, maxPlayers int) (
 	}
 	if maxPlayers < 1 || maxPlayers > maxRoomCapacity {
 		return nil, fmt.Errorf("maxPlayers must be between 1 and %d", maxRoomCapacity)
+	}
+	for id, existing := range d.rooms {
+		if id != roomID && strings.EqualFold(strings.TrimSpace(existing.Info().Name), name) {
+			return nil, ErrRoomNameTaken
+		}
 	}
 	room.mu.Lock()
 	if !strings.EqualFold(room.OwnerName, ownerName) {

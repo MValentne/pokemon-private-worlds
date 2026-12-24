@@ -42,6 +42,7 @@ type client struct {
 	id            string
 	name          string
 	authenticated bool
+	authStateMu   sync.RWMutex
 	remoteIP      string
 	roomMu        sync.Mutex
 	roomID        string
@@ -49,6 +50,12 @@ type client struct {
 	done          chan struct{}
 	once          sync.Once
 	server        *Server
+}
+
+func (c *client) isAuthenticated() bool {
+	c.authStateMu.RLock()
+	defer c.authStateMu.RUnlock()
+	return c.authenticated
 }
 
 func (c *client) currentRoom() string {
@@ -229,6 +236,16 @@ func (s *Server) broadcastAll(msgType string, payload any) {
 	s.mu.Unlock()
 }
 
+func (s *Server) broadcastAuthenticated(msgType string, payload any) {
+	s.mu.Lock()
+	for c := range s.clients {
+		if c.isAuthenticated() {
+			c.enqueue(messages.Envelope{Type: msgType, Payload: mustJSON(payload)})
+		}
+	}
+	s.mu.Unlock()
+}
+
 func (s *Server) broadcastToRoom(roomID, msgType string, payload any, exceptPlayerID string) {
 	room, ok := s.Dir.Get(roomID)
 	if !ok {
@@ -285,6 +302,8 @@ func errorCodeFor(err error) string {
 		return messages.ErrCodeNotRoomOwner
 	case errors.Is(err, directory.ErrRoomCapacity):
 		return messages.ErrCodeRoomCapacity
+	case errors.Is(err, directory.ErrRoomNameTaken):
+		return messages.ErrCodeRoomNameTaken
 	case errors.Is(err, directory.ErrWrongPackageHash):
 		return messages.ErrCodeWrongPackageHash
 	case errors.Is(err, chat.ErrMessageTooLong):
@@ -379,6 +398,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			Type:    messages.ROOM_CREATED,
 			Payload: mustJSON(messages.RoomCreatedPayload{Room: room.Info()}),
 		})
+		s.broadcastAuthenticated(messages.ROOM_LIST_CHANGED, nil)
 
 	case messages.EDIT_ROOM:
 		if !c.authenticated {
@@ -395,7 +415,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
 		}
-		s.broadcastAll(messages.ROOM_UPDATED, messages.RoomUpdatedPayload{Room: room.Info()})
+		s.broadcastAuthenticated(messages.ROOM_UPDATED, messages.RoomUpdatedPayload{Room: room.Info()})
 
 	case messages.DELETE_ROOM:
 		if !c.authenticated {
@@ -418,7 +438,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			}
 		}
 		s.mu.Unlock()
-		s.broadcastAll(messages.ROOM_DELETED, messages.DeleteRoomPayload{RoomID: p.RoomID})
+		s.broadcastAuthenticated(messages.ROOM_DELETED, messages.DeleteRoomPayload{RoomID: p.RoomID})
 
 	case messages.JOIN_ROOM:
 		if !c.authenticated {
@@ -502,8 +522,10 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 }
 
 func (s *Server) authenticate(c *client, name string) {
+	c.authStateMu.Lock()
 	c.name = name
 	c.authenticated = true
+	c.authStateMu.Unlock()
 	c.enqueue(messages.Envelope{
 		Type:    messages.AUTHENTICATED,
 		Payload: mustJSON(messages.AuthenticatedPayload{PlayerID: c.id, PlayerName: c.name}),

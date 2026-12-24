@@ -13,7 +13,7 @@ Los clientes deben descubrir mundos, entrar a salas con una versión exacta del 
 - Mensajes definidos en `protocol/messages/`, separando tráfico de control, presencia e interacciones.
 - Cuentas persistentes: `REGISTER` recibe nombre, contraseña y confirmación; `LOGIN` recibe nombre y contraseña; `AUTHENTICATED` confirma la sesión. Las contraseñas se almacenan como PBKDF2-HMAC-SHA256 con salt aleatorio, nunca en texto plano. Salas y chat requieren autenticación.
 - WSS es obligatorio fuera de loopback. Se permite WS en loopback para desarrollo local.
-- La cuenta que crea una sala queda como propietaria persistente. `EDIT_ROOM` permite cambiar nombre y cupo; `DELETE_ROOM` la elimina. El servidor valida propiedad y no permite reducir el cupo por debajo de jugadores presentes. `ROOM_UPDATED` y `ROOM_DELETED` notifican al resto de clientes.
+- La cuenta que crea una sala queda como propietaria persistente. `EDIT_ROOM` permite cambiar nombre y cupo; `DELETE_ROOM` la elimina. El servidor valida propiedad y no permite reducir el cupo por debajo de jugadores presentes. `ROOM_UPDATED`, `ROOM_DELETED` y `ROOM_LIST_CHANGED` mantienen la vista actualizada. Los nombres de sala son únicos por servidor, comparados sin distinguir mayúsculas/minúsculas; al cargar registros viejos duplicados, se conservan las salas y se renombran con sufijos estables.
 - **Manifiesto YAML versionado** por paquete con `package_id`, `package_version`, `sha256` de ROM base y ROM resultante, versión del adaptador y del core.
 - **Sin actualizaciones silenciosas:** una sala fija su `package_version`; una nueva versión del juego crea un paquete nuevo.
 - **ROM base aportada por el usuario**, parche aplicado localmente; el servidor no distribuye ROMs comerciales ni parcheadas.

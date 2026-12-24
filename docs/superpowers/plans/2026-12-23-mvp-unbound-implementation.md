@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada y gestión de salas propias, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -123,7 +123,7 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 - El servidor no contiene direcciones de memoria de ningún juego.
 - Toda sala exige coincidencia exacta de SHA-256 antes de iniciar la sesión; una sala fija su `package_version`, las actualizaciones crean un paquete nuevo.
 - Salas públicas sin contraseña; cuentas persistentes con nombre y contraseña; rate limiting de autenticación y chat.
-- La cuenta creadora puede renombrar, ajustar cupo y eliminar su sala. El servidor comprueba propiedad; el cupo no puede bajar del número actual de jugadores.
+- La pestaña Configuración lista las salas de la cuenta creadora; permite renombrar, ajustar cupo y eliminar. El servidor comprueba propiedad; el cupo no puede bajar del número actual de jugadores y no se permiten nombres duplicados en el mismo servidor.
 - Emulación local en cada cliente; partida y guardado individuales, con backup antes de sobrescribir.
 - Windows 10/11, Linux y macOS x86-64 en la meta de distribución; el MVP valida primero Linux.
 - Licencias de terceros y atribuciones en `NOTICE.md`; aviso de no afiliación en la UI.
@@ -325,4 +325,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-24 | Iteración B parcial: el cliente asocia un `.sav` local por perfil y ROM con `mCoreLoadSaveFile`, respalda el archivo existente antes de cargarlo y descarga el core al cerrar/cambiar ROM para liberar el archivo de mGBA. La interfaz requiere nombre antes de abrir la ROM. Build completo; falta prueba manual real de guardar, cerrar y reabrir. |
 | 2026-12-24 | Iteración de cuentas: registro con nombre + contraseña confirmada e inicio de sesión; almacenamiento persistente con PBKDF2-HMAC-SHA256 y salt aleatorio; salas/chat requieren autenticación y WSS se exige fuera de loopback. El usuario autorizó limpiar la base local para iniciar con el esquema de cuentas. |
 | 2026-12-24 | El nombre inicial de sala en el cliente ahora se forma como `Sala de {nombre de usuario}` al autenticar la cuenta. |
-| 2026-12-24 | Corrección de alcance: se retiró el gestor de servidores de Configuración. La gestión corresponde a las salas propias: nombre/cupo editables y eliminación solo por la cuenta propietaria; el servidor notifica a participantes y persiste el cambio. |
+| 2026-12-24 | Corrección de ubicación y duplicados: Configuración lista las salas propias y habilita editar/eliminar solo al propietario. Servidor rechaza crear o renombrar una sala con un nombre ya usado, sin distinguir mayúsculas; los duplicados legados se renombran con sufijos sin borrar salas y el listado se refresca tras cambios. |

@@ -15,7 +15,7 @@ No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye R
 - **Cliente de escritorio:** integra el emulador, el menú inicial, la verificación de archivos y la conexión al servicio. El usuario no configura manualmente emuladores ni versiones.
 - **Mundo compartido, partidas individuales:** la posición y el movimiento se sincronizan; el progreso, los NPC y los eventos son propios de cada jugador.
 - **Cuentas:** crea una cuenta con nombre y contraseña confirmada, o inicia sesión; el servidor conserva un hash de contraseña con salt y requiere TLS para conexiones externas.
-- **Salas propias:** cada sala nueva queda asociada a su cuenta creadora; desde la lista puede renombrar, cambiar el cupo o eliminar sus salas. Otros jugadores pueden entrar, pero no administrarlas.
+- **Salas propias:** la pestaña **Configuración** muestra las salas de la cuenta; su creador puede renombrarlas, cambiar el cupo o eliminarlas. Los nombres son únicos por servidor, sin distinguir mayúsculas. Otros jugadores pueden entrar, pero no administrarlas.
 - **Paquetes versionados:** cada sala exige un hash SHA-256 exacto. El cliente comprueba localmente la ROM resultante antes de entrar; la aplicación del parche a la ROM base aún no está integrada en la UI.
 
 ## Stack elegido (Opción A)
