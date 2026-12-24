@@ -11,6 +11,7 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QImage>
+#include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QKeyEvent>
@@ -21,6 +22,7 @@
 #include <QMessageBox>
 #include <QPushButton>
 #include <QPixmap>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QUrl>
@@ -84,6 +86,23 @@ public:
         rooms_ = new QListWidget(this);
         ui_->serversLayout->insertWidget(4, rooms_, 1);
 
+        serverProfileLabel_ = new QLabel(this);
+        serverList_ = new QListWidget(this);
+        auto* serverActions = new QHBoxLayout;
+        auto* addServerButton = new QPushButton(tr("Agregar servidor"), this);
+        auto* editServerButton = new QPushButton(tr("Editar"), this);
+        auto* removeServerButton = new QPushButton(tr("Eliminar"), this);
+        auto* useServerButton = new QPushButton(tr("Usar como predeterminado"), this);
+        serverActions->addWidget(addServerButton);
+        serverActions->addWidget(editServerButton);
+        serverActions->addWidget(removeServerButton);
+        serverActions->addWidget(useServerButton);
+        ui_->settingsHint->setText(tr("Administra los servidores guardados para cada cuenta. El servidor predeterminado se usa al iniciar sesión."));
+        ui_->settingsLayout->addWidget(serverProfileLabel_);
+        ui_->settingsLayout->addWidget(serverList_);
+        ui_->settingsLayout->addLayout(serverActions);
+        refreshServerProfiles();
+
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
         gameFrame_->setAlignment(Qt::AlignCenter);
         gameFrame_->setFocusPolicy(Qt::StrongFocus);
@@ -95,6 +114,12 @@ public:
 
         connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
         connect(registerButton_, &QPushButton::clicked, this, [this]() { showRegisterDialog(); });
+        connect(addServerButton, &QPushButton::clicked, this, [this]() { addServerProfile(); });
+        connect(editServerButton, &QPushButton::clicked, this, [this]() { editServerProfile(); });
+        connect(removeServerButton, &QPushButton::clicked, this, [this]() { removeServerProfile(); });
+        connect(useServerButton, &QPushButton::clicked, this, [this]() { useSelectedServer(); });
+        connect(serverList_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem*) { useSelectedServer(); });
+        connect(playerName_, &QLineEdit::editingFinished, this, [this]() { refreshServerProfiles(); });
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
         connect(ui_->createWorldButton, &QPushButton::clicked, this, [this]() { createRoom(); });
         connect(refreshRoomsButton_, &QPushButton::clicked, this, [this]() { network_.requestRooms(); });
@@ -238,6 +263,144 @@ private:
         return url;
     }
 
+    QString serverAccountKey() const {
+        const QString account = playerName_->text().trimmed().toCaseFolded();
+        return account.isEmpty() ? QString() : QStringLiteral("accounts/%1").arg(account);
+    }
+
+    QJsonArray savedServers() const {
+        QSettings settings;
+        const QByteArray raw = settings.value(serverAccountKey() + QStringLiteral("/servers")).toByteArray();
+        const auto doc = QJsonDocument::fromJson(raw);
+        return doc.isArray() ? doc.array() : QJsonArray{};
+    }
+
+    void saveServers(const QJsonArray& servers) {
+        QSettings settings;
+        settings.setValue(serverAccountKey() + QStringLiteral("/servers"), QJsonDocument(servers).toJson(QJsonDocument::Compact));
+        settings.sync();
+    }
+
+    void refreshServerProfiles() {
+        serverList_->clear();
+        const QString account = playerName_->text().trimmed();
+        if (account.isEmpty()) {
+            serverProfileLabel_->setText(tr("Escribe un nombre de cuenta en la pestaña Servidores para administrar su lista."));
+            return;
+        }
+        serverProfileLabel_->setText(tr("Servidores guardados para %1").arg(account));
+        QSettings settings;
+        QJsonArray servers = savedServers();
+        if (!settings.contains(serverAccountKey() + QStringLiteral("/servers"))) {
+            servers.append(QJsonObject{{QStringLiteral("name"), tr("Servidor local")},
+                                       {QStringLiteral("url"), QStringLiteral("ws://127.0.0.1:8080/ws")}});
+            saveServers(servers);
+        }
+        const QString defaultURL = settings.value(serverAccountKey() + QStringLiteral("/defaultServer")).toString();
+        if (!defaultURL.isEmpty()) {
+            serverURL_->setText(defaultURL);
+        } else if (!servers.isEmpty()) {
+            serverURL_->setText(servers.first().toObject().value(QStringLiteral("url")).toString());
+        }
+        for (const auto& value : servers) {
+            const auto server = value.toObject();
+            const QString name = server.value(QStringLiteral("name")).toString();
+            const QString url = server.value(QStringLiteral("url")).toString();
+            auto* item = new QListWidgetItem(QStringLiteral("%1 — %2%3")
+                .arg(name, url, url == defaultURL || (defaultURL.isEmpty() && url == serverURL_->text())
+                     ? tr("  (predeterminado)") : QString()), serverList_);
+            item->setData(Qt::UserRole, url);
+            item->setData(Qt::UserRole + 1, name);
+        }
+    }
+
+    bool editServerDialog(QString& name, QString& url, const QString& title) {
+        QDialog dialog(this);
+        dialog.setWindowTitle(title);
+        auto* form = new QFormLayout(&dialog);
+        auto* nameEdit = new QLineEdit(name, &dialog);
+        auto* urlEdit = new QLineEdit(url, &dialog);
+        nameEdit->setPlaceholderText(tr("Mi servidor"));
+        urlEdit->setPlaceholderText(tr("wss://servidor.example/ws"));
+        form->addRow(tr("Nombre"), nameEdit);
+        form->addRow(tr("Dirección WebSocket"), urlEdit);
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel | QDialogButtonBox::Save, &dialog);
+        form->addRow(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, [&]() {
+            const QUrl candidate = QUrl::fromUserInput(urlEdit->text().trimmed());
+            if (nameEdit->text().trimmed().isEmpty() || !candidate.isValid() || candidate.host().isEmpty() ||
+                (candidate.scheme() != QStringLiteral("ws") && candidate.scheme() != QStringLiteral("wss"))) {
+                QMessageBox::warning(&dialog, tr("Datos inválidos"), tr("Escribe un nombre y una dirección ws:// o wss:// válida."));
+                return;
+            }
+            name = nameEdit->text().trimmed();
+            url = candidate.toString();
+            dialog.accept();
+        });
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        return dialog.exec() == QDialog::Accepted;
+    }
+
+    void addServerProfile() {
+        if (serverAccountKey().isEmpty()) {
+            QMessageBox::information(this, tr("Falta el nombre"), tr("Escribe el nombre de cuenta en la pestaña Servidores primero."));
+            return;
+        }
+        QString name;
+        QString url;
+        if (!editServerDialog(name, url, tr("Agregar servidor"))) return;
+        auto servers = savedServers();
+        servers.append(QJsonObject{{QStringLiteral("name"), name}, {QStringLiteral("url"), url}});
+        saveServers(servers);
+        refreshServerProfiles();
+    }
+
+    void editServerProfile() {
+        auto* item = serverList_->currentItem();
+        if (!item) return;
+        QString name = item->data(Qt::UserRole + 1).toString();
+        QString url = item->data(Qt::UserRole).toString();
+        if (!editServerDialog(name, url, tr("Editar servidor"))) return;
+        auto servers = savedServers();
+        const int index = serverList_->row(item);
+        const QString oldURL = item->data(Qt::UserRole).toString();
+        servers.replace(index, QJsonObject{{QStringLiteral("name"), name}, {QStringLiteral("url"), url}});
+        saveServers(servers);
+        QSettings settings;
+        if (settings.value(serverAccountKey() + QStringLiteral("/defaultServer")).toString() == oldURL) {
+            settings.setValue(serverAccountKey() + QStringLiteral("/defaultServer"), url);
+            settings.sync();
+        }
+        refreshServerProfiles();
+    }
+
+    void removeServerProfile() {
+        auto* item = serverList_->currentItem();
+        if (!item) return;
+        auto servers = savedServers();
+        const QString removedURL = item->data(Qt::UserRole).toString();
+        servers.removeAt(serverList_->row(item));
+        saveServers(servers);
+        QSettings settings;
+        if (settings.value(serverAccountKey() + QStringLiteral("/defaultServer")).toString() == removedURL) {
+            const QString fallback = servers.isEmpty() ? QString() : servers.first().toObject().value(QStringLiteral("url")).toString();
+            settings.setValue(serverAccountKey() + QStringLiteral("/defaultServer"), fallback);
+            settings.sync();
+        }
+        refreshServerProfiles();
+    }
+
+    void useSelectedServer() {
+        auto* item = serverList_->currentItem();
+        if (!item) return;
+        const QString url = item->data(Qt::UserRole).toString();
+        serverURL_->setText(url);
+        QSettings settings;
+        settings.setValue(serverAccountKey() + QStringLiteral("/defaultServer"), url);
+        settings.sync();
+        refreshServerProfiles();
+    }
+
     void showRegisterDialog() {
         if (network_.isConnected()) {
             QMessageBox::information(this, tr("Desconecta primero"),
@@ -358,6 +521,7 @@ private:
         if (type == QStringLiteral("AUTHENTICATED")) {
             playerName_->setText(payload.value(QStringLiteral("player_name")).toString());
             playerID_ = payload.value(QStringLiteral("player_id")).toString();
+            refreshServerProfiles();
             roomName_->setText(tr("Sala de %1").arg(playerName_->text()));
             ui_->connectionStatus->setText(tr("Sesión iniciada como %1").arg(playerName_->text()));
             ui_->createWorldButton->setEnabled(romLoaded_);
@@ -446,6 +610,8 @@ private:
     QPushButton* connectButton_ = nullptr;
     QPushButton* registerButton_ = nullptr;
     QPushButton* refreshRoomsButton_ = nullptr;
+    QLabel* serverProfileLabel_ = nullptr;
+    QListWidget* serverList_ = nullptr;
     QListWidget* rooms_ = nullptr;
     QLabel* gameFrame_ = nullptr;
     QString playerID_;
@@ -457,6 +623,7 @@ private:
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
     QApplication::setApplicationName("Pokemon Private Worlds");
+    QApplication::setOrganizationName("PokemonPrivateWorlds");
     MainWindow window;
     window.show();
     return QApplication::exec();
