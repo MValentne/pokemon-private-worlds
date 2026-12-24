@@ -57,6 +57,7 @@ private:
 
     IMemoryReader& memory_;
     std::string expectedSHA256_;
+    std::string lastDirection_ = "none";
 };
 
 #endif // PPW_ADAPTERS_GBA_POKEMON_UNBOUND_UNBOUND_ADAPTER_H

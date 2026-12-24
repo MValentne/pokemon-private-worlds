@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con transporte WebSocket, autenticación temporal por nombre, listado/creación/entrada a salas, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y marcadores remotos sobre el framebuffer. `go test ./...` pasa con el toolchain portable y el cliente compiló con Qt WebSockets instalado en el prefijo portable; `ctest` pasa 5/5. Dos clientes locales ya se conectaron, chatearon y vieron moverse los marcadores. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; reemplazar el cuadro provisional por un sprite de avatar; confirmar datos de dirección/movimiento del avatar; probar el Dockerfile donde exista daemon Docker.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con transporte WebSocket, autenticación temporal por nombre, listado/creación/entrada a salas, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y un avatar pixelado propio provisional sobre el framebuffer. `go test ./...` pasa con el toolchain portable y el cliente compiló con Qt WebSockets instalado en el prefijo portable; la última ejecución conocida de `ctest` pasó 5/5. Dos clientes locales ya se conectaron, chatearon y vieron moverse los marcadores. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; confirmar facing/movement desde memoria del juego; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -49,6 +49,8 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 
 **Criterio de cierre:** la orientación/estado enviados coinciden con el juego en una secuencia repetible, los clientes dibujan al otro jugador en el lugar correcto y lo ocultan al cambiar de mapa. Si no se dispone de una partida válida, el bloqueo y el archivo/dato necesario se registran sin inventar direcciones.
 
+**Avance parcial (2026-12-23):** el adaptador conserva la última dirección de entrada para representar orientación provisional al quedar idle y el bloque plano se sustituyó por un avatar pixelado original con color por jugador. Esto mejora la representación, pero no verifica el facing del juego. La carpeta local `~/Games/Pokemon Private Worlds/saves/` está vacía; completar la comprobación empírica requiere una partida guardada propia que llegue al overworld.
+
 ### Iteración B — guardados individuales de verdad
 
 **Objetivo:** conservar la partida normal de cada usuario entre cierres, con rutas separadas y recuperación segura.
@@ -64,7 +66,7 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 
 **Objetivo:** llevar al usuario desde sus archivos locales hasta una ROM resultante verificada, sin alojar archivos de juego en el repo.
 
-- Crear un flujo de UI que seleccione ROM base y parche local, invoque la aplicación IPS existente y verifique hashes base y resultante antes de habilitar la emulación/sala.
+- Crear un flujo de UI que seleccione ROM base y parche local, soporte el formato UPS del parche local de Unbound (sin quitar el soporte IPS ya existente) y verifique hashes base y resultante antes de habilitar la emulación/sala. Validar el algoritmo UPS con fixtures sintéticos y reglas de hash del formato.
 - Mostrar errores claros para formato, hash base, parche y salida; escribir la salida de forma atómica y no alterar el original.
 - Aclarar qué metadatos y recursos pueden publicarse en un catálogo externo. No automatizar descargas hasta tener una fuente autorizada y límites de licencia documentados en `NOTICE.md`.
 - Probar con fixtures sintéticos; la prueba con el juego real usa solo archivos que aporte el usuario.
@@ -315,3 +317,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, cuentas tradiciona
 | 2026-12-23 | Fix de pantalla negra: al empezar la prueba manual se observó que el frame de juego se veía negro porque `mColor` de mGBA se interpretaba como `QImage::Format_ARGB32`, tomando el byte X como alfa. La UI ahora usa `Format_RGBX8888`, que conserva los canales RGB y descarta X. Build completo y `ctest` 5/5; se abrieron dos instancias nuevas. Falta confirmar el frame con la ROM resultante del usuario. |
 | 2026-12-23 | El usuario confirmó que dos clientes se conectan al mismo mundo, ejecutan el juego y ven moverse el marcador remoto. Se añadió `Actualizar salas` y una actualización automática al volver a la pestaña de servidores. Build completo y `ctest` 5/5. La prueba desde redes distintas y el sprite real del avatar siguen pendientes. |
 | 2026-12-23 | Revisión del plan original: se confirmó el prototipo local con dos clientes, pero no se declara cerrado el MVP. Se incorporó una secuencia de iteraciones para validar el estado real de Unbound, completar SRAM individual, flujo de paquetes local, beta remota con TLS y distribución multiplataforma. Se identificó que `saveState` de mGBA no demuestra por sí solo persistencia del save SRAM del juego. |
+| 2026-12-23 | Iteración A parcial: el adaptador conserva la última dirección de entrada y el overlay dibuja un avatar pixelado original con orientación visual provisional. La carpeta local `saves/` no contiene un `.sav`, por lo que no se modifica la ficha con supuestos sobre `ObjectEvent`; el facing real sigue pendiente de una partida iniciada. No se ejecutaron tests en esta iteración. |

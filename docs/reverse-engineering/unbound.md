@@ -37,17 +37,16 @@ Unbound; la primera entrada apunta a `SaveBlock2` (`size=0x0F24`) y la segunda a
 | `map_id` (`mapGroup`, `mapNum`) | `*gSaveBlock1Ptr + 0x04` (`+0x04` group, `+0x05` num) | `s8` + `s8`; `map_id = (group << 8) \| num` | `group >= 0`, `num >= 0`; punteros en EWRAM `0x02000000..0x02040000` | En overworld/intro: `location = {mapGroup=31, mapNum=5, warpId=0xFF, x=8, y=4}` (`1F 05 FF 00 08 00 04 00`); coincide con `struct WarpData` de pokeemerald-expansion |
 | Coordenada X | `*gSaveBlock1Ptr + 0x00` | `s16` | `0 <= x <= 0x3FF` | `0x0202552C` = `08 00` ⇒ `pos.x = 8`; coincide con `SaveBlock1.pos.x` y `location.x` |
 | Coordenada Y | `*gSaveBlock1Ptr + 0x02` | `s16` | `0 <= y <= 0x3FF` | `0x0202552C + 2` = `04 00` ⇒ `pos.y = 4`; coincide con `SaveBlock1.pos.y` y `location.y` |
-| Dirección del personaje | `0x03003118` (`gMain.heldKeys`, bits `0x10/0x20/0x40/0x80`) | máscara `u16` → `right/left/up/down/none` | solo mientras hay tecla direccional pulsada; `none` en reposo | Derivada de la entrada de juego verificada arriba (ver limitación más abajo) |
-| Estado de movimiento | `0x03003118` (`gMain.heldKeys`, bits direccionales) | máscara `u16` → `moving/idle` | `moving` si alguna direccional activa; `idle` si no | Ídem |
+| Dirección provisional | `0x03003118` (`gMain.heldKeys`, bits `0x10/0x20/0x40/0x80`) | máscara `u16` → `right/left/up/down`; conserva la última dirección al soltar | derivada de entrada, no de `ObjectEvent` | Entrada de juego verificada; facing real pendiente |
+| Estado de movimiento provisional | `0x03003118` (`gMain.heldKeys`, bits direccionales) | máscara `u16` → `moving/idle` | `moving` si alguna direccional activa; `idle` si no | Derivada de entrada; movimiento real del avatar pendiente |
 | Estado de warp / transición | `*gSaveBlock1Ptr + 0x06` (`warpId`) | `s8` | `0xFF` = sin warp activo; `0..254` = warp en curso | En estado estable: `warpId = 0xFF` (`location` byte `+0x06`) |
 
 **Limitación documentada:** `direction` y `movement` se derivan de `gMain.heldKeys`
-(entrada verificada), no del `facingDirection`/`movementActionId` de `struct ObjectEvent`,
-porque la secuencia reproducida no logró superar la pantalla de introducción/nombre hasta
-el overworld interactivo. El adaptador no inventa direcciones de `ObjectEvent`: cuando no
-hay tecla direccional activa informa `direction = "none"`, `movement = "idle"`.
-La verificación de facing/movement del avatar queda para una pasada posterior de Fase 0
-con un `.sav` válido o una partida ya iniciada.
+(entrada verificada), no del `facingDirection`/`movementActionId` de `struct ObjectEvent`.
+El adaptador conserva la última dirección pulsada para que el avatar provisional no cambie
+a `none` al soltar la tecla; `movement` pasa a `idle` al quedar sin teclas. Esto representa
+la entrada del jugador y **no confirma** hacia dónde mira el avatar dentro del juego. La
+verificación dinámica de facing/movement requiere un `.sav` válido o una partida ya iniciada.
 
 ## Metodología (§8 del informe)
 

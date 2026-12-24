@@ -72,7 +72,7 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante implementada; aplicación de parches en UI pendiente |
-| 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven y mueven; el cuadro de color es provisional |
+| 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven; avatar pixelado propio provisional, facing real pendiente |
 | 6 | Guardados individuales | Backup de archivos y save states implementados; falta conectar el ciclo de guardado SRAM `.sav` del juego |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 

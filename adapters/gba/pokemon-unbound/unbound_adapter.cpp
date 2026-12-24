@@ -62,11 +62,11 @@ GameState UnboundAdapter::readGameState() {
 
     const uint16_t keys = read16(ADDR_HELD_KEYS);
     const uint16_t dirKeys = keys & (kKeyRight | kKeyLeft | kKeyUp | kKeyDown);
-    if (dirKeys & kKeyRight) state.direction = "right";
-    else if (dirKeys & kKeyLeft) state.direction = "left";
-    else if (dirKeys & kKeyUp) state.direction = "up";
-    else if (dirKeys & kKeyDown) state.direction = "down";
-    else state.direction = "none";
+    if (dirKeys & kKeyRight) lastDirection_ = "right";
+    else if (dirKeys & kKeyLeft) lastDirection_ = "left";
+    else if (dirKeys & kKeyUp) lastDirection_ = "up";
+    else if (dirKeys & kKeyDown) lastDirection_ = "down";
+    state.direction = lastDirection_;
     state.movement = dirKeys ? "moving" : "idle";
 
     state.map_id = (static_cast<uint32_t>(mapGroup) << 8) | static_cast<uint32_t>(mapNum);
