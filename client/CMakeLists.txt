@@ -17,7 +17,9 @@ add_library(ppw_client_core STATIC
   emulator/core.cpp
   emulator/core.h
   package-manager/verify.cpp
-  package-manager/verify.h)
+  package-manager/verify.h
+  application/saves.cpp
+  application/saves.h)
 target_include_directories(ppw_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_INCLUDE_DIR})
 target_compile_definitions(ppw_client_core PUBLIC ENABLE_VFS ENABLE_DIRECTORIES)
 target_link_libraries(ppw_client_core PUBLIC Qt6::Core ${MGBA_LIBRARY} pthread)
@@ -33,3 +35,7 @@ enable_testing()
 add_executable(emulator_test ../tests/client/emulator_test.cpp)
 target_link_libraries(emulator_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME emulator_test COMMAND emulator_test)
+
+add_executable(saves_test ../tests/client/saves_test.cpp)
+target_link_libraries(saves_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME saves_test COMMAND saves_test)

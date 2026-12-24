@@ -1,4 +1,5 @@
 #include "emulator/core.h"
+#include "application/saves.h"
 
 #include <mgba/core/core.h>
 
@@ -14,13 +15,6 @@ namespace {
 std::string timestampSuffix() {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
     return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
-}
-
-bool copyBackup(const std::filesystem::path& source) {
-    const std::string backup = source.string() + ".bak." + timestampSuffix();
-    std::error_code ec;
-    std::filesystem::copy_file(source, backup, std::filesystem::copy_options::overwrite_existing, ec);
-    return !ec;
 }
 
 } // namespace
@@ -87,7 +81,7 @@ bool EmulatorCore::saveState(const std::string& path) {
     }
 
     const std::filesystem::path target(path);
-    if (std::filesystem::exists(target) && !copyBackup(target)) {
+    if (std::filesystem::exists(target) && !backupSave(path)) {
         return false;
     }
     const std::string temp = path + ".tmp." + timestampSuffix();
