@@ -75,7 +75,7 @@ public:
         romRow->addWidget(chooseROM);
         ui_->serversLayout->insertLayout(1, romRow);
 
-        roomName_ = new QLineEdit(QStringLiteral("Mundo Unbound"), this);
+        roomName_ = new QLineEdit(this);
         roomName_->setPlaceholderText(tr("Nombre de sala"));
         ui_->serversLayout->insertWidget(2, roomName_);
         refreshRoomsButton_ = new QPushButton(tr("Actualizar salas"), this);
@@ -358,6 +358,7 @@ private:
         if (type == QStringLiteral("AUTHENTICATED")) {
             playerName_->setText(payload.value(QStringLiteral("player_name")).toString());
             playerID_ = payload.value(QStringLiteral("player_id")).toString();
+            roomName_->setText(tr("Sala de %1").arg(playerName_->text()));
             ui_->connectionStatus->setText(tr("Sesión iniciada como %1").arg(playerName_->text()));
             ui_->createWorldButton->setEnabled(romLoaded_);
             refreshRoomsButton_->setEnabled(true);
