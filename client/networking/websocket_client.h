@@ -20,6 +20,8 @@ public:
     bool isConnected() const;
     void requestRooms();
     void createRoom(const QString& name, const QString& resultSHA256);
+    void editRoom(const QString& roomID, const QString& name, int maxPlayers);
+    void deleteRoom(const QString& roomID);
     void joinRoom(const QString& roomID, const QString& resultSHA256);
     void leaveRoom();
     void sendChat(const QString& text);

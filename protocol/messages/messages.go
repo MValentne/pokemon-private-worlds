@@ -12,6 +12,10 @@ const (
 	SERVER_LIST         = "SERVER_LIST"
 	CREATE_ROOM         = "CREATE_ROOM"
 	ROOM_CREATED        = "ROOM_CREATED"
+	EDIT_ROOM           = "EDIT_ROOM"
+	ROOM_UPDATED        = "ROOM_UPDATED"
+	DELETE_ROOM         = "DELETE_ROOM"
+	ROOM_DELETED        = "ROOM_DELETED"
 	JOIN_ROOM           = "JOIN_ROOM"
 	ROOM_JOINED         = "ROOM_JOINED"
 	LEAVE_ROOM          = "LEAVE_ROOM"
@@ -36,6 +40,8 @@ const (
 	ErrCodeRoomNotFound       = "room_not_found"
 	ErrCodeRoomNotReady       = "room_not_ready"
 	ErrCodeRoomFull           = "room_full"
+	ErrCodeNotRoomOwner       = "not_room_owner"
+	ErrCodeRoomCapacity       = "room_capacity_too_small"
 	ErrCodeWrongPackageHash   = "wrong_package_hash"
 	ErrCodeMessageTooLong     = "message_too_long"
 	ErrCodeRateLimited        = "rate_limited"
@@ -77,6 +83,16 @@ type JoinRoomPayload struct {
 	ResultSHA256 string `json:"result_sha256"`
 }
 
+type EditRoomPayload struct {
+	RoomID     string `json:"room_id"`
+	Name       string `json:"name"`
+	MaxPlayers int    `json:"max_players"`
+}
+
+type DeleteRoomPayload struct {
+	RoomID string `json:"room_id"`
+}
+
 type LeaveRoomPayload struct {
 	RoomID string `json:"room_id"`
 }
@@ -89,6 +105,7 @@ type RoomInfo struct {
 	ResultSHA256   string `json:"result_sha256"`
 	Players        int    `json:"players"`
 	MaxPlayers     int    `json:"max_players"`
+	OwnerName      string `json:"owner_name,omitempty"`
 }
 
 type ServerListPayload struct {
@@ -96,6 +113,10 @@ type ServerListPayload struct {
 }
 
 type RoomCreatedPayload struct {
+	Room RoomInfo `json:"room"`
+}
+
+type RoomUpdatedPayload struct {
 	Room RoomInfo `json:"room"`
 }
 

@@ -22,6 +22,8 @@ var (
 	ErrRoomNotFound     = errors.New("room not found")
 	ErrAlreadyInRoom    = errors.New("player already in this room")
 	ErrNotInRoom        = errors.New("player is not in this room")
+	ErrNotRoomOwner     = errors.New("account does not own this room")
+	ErrRoomCapacity     = errors.New("room capacity cannot be lower than its current player count")
 )
 
 type Player struct {
@@ -33,6 +35,7 @@ type Room struct {
 	mu             sync.RWMutex
 	ID             string
 	Name           string
+	OwnerName      string
 	PackageID      string
 	PackageVersion string
 	resultSHA256   string
@@ -97,6 +100,7 @@ func (r *Room) Info() messages.RoomInfo {
 	return messages.RoomInfo{
 		ID:             r.ID,
 		Name:           r.Name,
+		OwnerName:      r.OwnerName,
 		PackageID:      r.PackageID,
 		PackageVersion: r.PackageVersion,
 		ResultSHA256:   r.resultSHA256,
@@ -109,6 +113,7 @@ func (r *Room) Record() persistence.RoomRecord {
 	return persistence.RoomRecord{
 		ID:             r.ID,
 		Name:           r.Name,
+		OwnerName:      r.OwnerName,
 		PackageID:      r.PackageID,
 		PackageVersion: r.PackageVersion,
 		ResultSHA256:   r.ResultSHA256(),
@@ -182,6 +187,7 @@ func NewDirectory(store *persistence.Store) *Directory {
 					continue
 				}
 				room.ID = rec.ID
+				room.OwnerName = rec.OwnerName
 				room.createdAt = rec.CreatedAt
 				if messages.IsSHA256Hex(rec.ResultSHA256) {
 					_ = room.SetResultSHA256(rec.ResultSHA256)
@@ -194,6 +200,10 @@ func NewDirectory(store *persistence.Store) *Directory {
 }
 
 func (d *Directory) CreateRoom(name, packageID, packageVersion, resultSHA256 string, maxPlayers int) (*Room, error) {
+	return d.CreateOwnedRoom(name, packageID, packageVersion, resultSHA256, maxPlayers, "")
+}
+
+func (d *Directory) CreateOwnedRoom(name, packageID, packageVersion, resultSHA256 string, maxPlayers int, ownerName string) (*Room, error) {
 	room, err := NewRoom(name, packageID, packageVersion, maxPlayers)
 	if err != nil {
 		return nil, err
@@ -201,6 +211,7 @@ func (d *Directory) CreateRoom(name, packageID, packageVersion, resultSHA256 str
 	if err := room.SetResultSHA256(resultSHA256); err != nil {
 		return nil, err
 	}
+	room.OwnerName = strings.TrimSpace(ownerName)
 	d.mu.Lock()
 	d.rooms[room.ID] = room
 	d.mu.Unlock()
@@ -210,6 +221,65 @@ func (d *Directory) CreateRoom(name, packageID, packageVersion, resultSHA256 str
 		}
 	}
 	return room, nil
+}
+
+func (d *Directory) UpdateRoom(roomID, ownerName, name string, maxPlayers int) (*Room, error) {
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	room, ok := d.rooms[roomID]
+	if !ok {
+		return nil, ErrRoomNotFound
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil, errors.New("room name is required")
+	}
+	if maxPlayers < 1 || maxPlayers > maxRoomCapacity {
+		return nil, fmt.Errorf("maxPlayers must be between 1 and %d", maxRoomCapacity)
+	}
+	room.mu.Lock()
+	if !strings.EqualFold(room.OwnerName, ownerName) {
+		room.mu.Unlock()
+		return nil, ErrNotRoomOwner
+	}
+	if maxPlayers < len(room.players) {
+		room.mu.Unlock()
+		return nil, ErrRoomCapacity
+	}
+	if d.store != nil {
+		if err := d.store.UpdateRoom(roomID, name, maxPlayers); err != nil {
+			room.mu.Unlock()
+			return nil, err
+		}
+	}
+	room.Name, room.maxPlayers = name, maxPlayers
+	room.mu.Unlock()
+	return room, nil
+}
+
+func (d *Directory) DeleteRoom(roomID, ownerName string) error {
+	d.mu.Lock()
+	room, ok := d.rooms[roomID]
+	if !ok {
+		d.mu.Unlock()
+		return ErrRoomNotFound
+	}
+	room.mu.RLock()
+	owned := strings.EqualFold(room.OwnerName, ownerName)
+	room.mu.RUnlock()
+	if !owned {
+		d.mu.Unlock()
+		return ErrNotRoomOwner
+	}
+	if d.store != nil {
+		if err := d.store.DeleteRoom(roomID); err != nil {
+			d.mu.Unlock()
+			return err
+		}
+	}
+	delete(d.rooms, roomID)
+	d.mu.Unlock()
+	return nil
 }
 
 func (d *Directory) Get(roomID string) (*Room, bool) {

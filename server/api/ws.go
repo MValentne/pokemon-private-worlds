@@ -43,11 +43,32 @@ type client struct {
 	name          string
 	authenticated bool
 	remoteIP      string
+	roomMu        sync.Mutex
 	roomID        string
 	send          chan []byte
 	done          chan struct{}
 	once          sync.Once
 	server        *Server
+}
+
+func (c *client) currentRoom() string {
+	c.roomMu.Lock()
+	defer c.roomMu.Unlock()
+	return c.roomID
+}
+
+func (c *client) setRoom(roomID string) {
+	c.roomMu.Lock()
+	c.roomID = roomID
+	c.roomMu.Unlock()
+}
+
+func (c *client) takeRoom() string {
+	c.roomMu.Lock()
+	defer c.roomMu.Unlock()
+	roomID := c.roomID
+	c.roomID = ""
+	return roomID
 }
 
 func NewServer(dir *directory.Directory, ch *chat.Chat, store *persistence.Store) *Server {
@@ -186,9 +207,7 @@ func (s *Server) disconnect(c *client) {
 	delete(s.clients, c)
 	s.mu.Unlock()
 	c.close()
-	if c.roomID != "" {
-		roomID := c.roomID
-		c.roomID = ""
+	if roomID := c.takeRoom(); roomID != "" {
 		if err := s.Dir.Leave(roomID, c.id); err == nil {
 			s.broadcastToRoom(roomID, messages.PLAYER_LEFT, messages.PlayerEventPayload{
 				RoomID: roomID, PlayerID: c.id, Name: c.name,
@@ -262,6 +281,10 @@ func errorCodeFor(err error) string {
 		return messages.ErrCodeRoomNotReady
 	case errors.Is(err, directory.ErrRoomFull):
 		return messages.ErrCodeRoomFull
+	case errors.Is(err, directory.ErrNotRoomOwner):
+		return messages.ErrCodeNotRoomOwner
+	case errors.Is(err, directory.ErrRoomCapacity):
+		return messages.ErrCodeRoomCapacity
 	case errors.Is(err, directory.ErrWrongPackageHash):
 		return messages.ErrCodeWrongPackageHash
 	case errors.Is(err, chat.ErrMessageTooLong):
@@ -347,7 +370,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
 			return
 		}
-		room, err := s.Dir.CreateRoom(p.Name, p.PackageID, p.PackageVersion, p.ResultSHA256, p.MaxPlayers)
+		room, err := s.Dir.CreateOwnedRoom(p.Name, p.PackageID, p.PackageVersion, p.ResultSHA256, p.MaxPlayers, c.name)
 		if err != nil {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
@@ -356,6 +379,46 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			Type:    messages.ROOM_CREATED,
 			Payload: mustJSON(messages.RoomCreatedPayload{Room: room.Info()}),
 		})
+
+	case messages.EDIT_ROOM:
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
+			return
+		}
+		var p messages.EditRoomPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		room, err := s.Dir.UpdateRoom(p.RoomID, c.name, p.Name, p.MaxPlayers)
+		if err != nil {
+			sendError(c, errorCodeFor(err), err.Error())
+			return
+		}
+		s.broadcastAll(messages.ROOM_UPDATED, messages.RoomUpdatedPayload{Room: room.Info()})
+
+	case messages.DELETE_ROOM:
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
+			return
+		}
+		var p messages.DeleteRoomPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		if err := s.Dir.DeleteRoom(p.RoomID, c.name); err != nil {
+			sendError(c, errorCodeFor(err), err.Error())
+			return
+		}
+		s.mu.Lock()
+		for connected := range s.clients {
+			if connected.currentRoom() == p.RoomID {
+				connected.setRoom("")
+			}
+		}
+		s.mu.Unlock()
+		s.broadcastAll(messages.ROOM_DELETED, messages.DeleteRoomPayload{RoomID: p.RoomID})
 
 	case messages.JOIN_ROOM:
 		if !c.authenticated {
@@ -367,10 +430,8 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
 			return
 		}
-		if c.roomID != "" {
-			_ = s.Dir.Leave(c.roomID, c.id)
-			prev := c.roomID
-			c.roomID = ""
+		if prev := c.takeRoom(); prev != "" {
+			_ = s.Dir.Leave(prev, c.id)
 			s.broadcastToRoom(prev, messages.PLAYER_LEFT, messages.PlayerEventPayload{
 				RoomID: prev, PlayerID: c.id, Name: c.name,
 			}, "")
@@ -379,7 +440,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
 		}
-		c.roomID = p.RoomID
+		c.setRoom(p.RoomID)
 		c.enqueue(messages.Envelope{
 			Type:    messages.ROOM_JOINED,
 			Payload: mustJSON(messages.RoomJoinedPayload{RoomID: p.RoomID}),
@@ -389,12 +450,11 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		}, c.id)
 
 	case messages.LEAVE_ROOM:
-		if c.roomID == "" {
+		roomID := c.takeRoom()
+		if roomID == "" {
 			sendError(c, messages.ErrCodeRoomNotFound, "no está en ninguna sala")
 			return
 		}
-		roomID := c.roomID
-		c.roomID = ""
 		if err := s.Dir.Leave(roomID, c.id); err != nil {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
@@ -404,8 +464,8 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		}, "")
 
 	case messages.PLAYER_STATE_UPDATE:
-		if c.roomID != "" {
-			s.broadcastToRoom(c.roomID, messages.PLAYER_STATE_UPDATE, json.RawMessage(env.Payload), c.id)
+		if roomID := c.currentRoom(); roomID != "" {
+			s.broadcastToRoom(roomID, messages.PLAYER_STATE_UPDATE, json.RawMessage(env.Payload), c.id)
 		}
 
 	case messages.CHAT_MESSAGE:
@@ -418,7 +478,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
 			return
 		}
-		if err := s.Chat.PostInRoom(c.name, p.Text, c.roomID); err != nil {
+		if err := s.Chat.PostInRoom(c.name, p.Text, c.currentRoom()); err != nil {
 			sendError(c, errorCodeFor(err), err.Error())
 		}
 

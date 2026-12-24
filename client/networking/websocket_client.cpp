@@ -49,6 +49,11 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
             if (!roomID_.isEmpty()) joinRoom(roomID_, roomSHA256_);
         } else if (type == QStringLiteral("ROOM_JOINED")) {
             roomID_ = payload.value(QStringLiteral("room_id")).toString();
+        } else if (type == QStringLiteral("ROOM_DELETED")) {
+            if (roomID_ == payload.value(QStringLiteral("room_id")).toString()) {
+                roomID_.clear();
+                roomSHA256_.clear();
+            }
         } else if (type == QStringLiteral("ERROR")) {
             const QString code = payload.value(QStringLiteral("code")).toString();
             if (code == QStringLiteral("room_not_found") || code == QStringLiteral("wrong_package_hash")) {
@@ -94,6 +99,18 @@ void WebSocketClient::createRoom(const QString& name, const QString& resultSHA25
         {QStringLiteral("result_sha256"), resultSHA256},
         {QStringLiteral("max_players"), 32}
     });
+}
+
+void WebSocketClient::editRoom(const QString& roomID, const QString& name, int maxPlayers) {
+    sendEnvelope(QStringLiteral("EDIT_ROOM"), {
+        {QStringLiteral("room_id"), roomID},
+        {QStringLiteral("name"), name},
+        {QStringLiteral("max_players"), maxPlayers}
+    });
+}
+
+void WebSocketClient::deleteRoom(const QString& roomID) {
+    sendEnvelope(QStringLiteral("DELETE_ROOM"), {{QStringLiteral("room_id"), roomID}});
 }
 
 void WebSocketClient::joinRoom(const QString& roomID, const QString& resultSHA256) {

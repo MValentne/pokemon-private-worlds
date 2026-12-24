@@ -62,3 +62,5 @@ Construir una plataforma propia para que un grupo reducido de personas juegue RO
 ## Revisión de alcance — 2026-12-24
 
 El dueño del proyecto aprobó añadir cuentas antes de la siguiente prueba manual. El cliente permite crear una cuenta con nombre, contraseña y confirmación, o iniciar sesión con nombre y contraseña. El servidor guarda únicamente un hash PBKDF2-HMAC-SHA256 con salt aleatorio, exige WSS a clientes externos y limita las operaciones de salas y chat a sesiones autenticadas. `ws://` queda disponible para pruebas desde loopback. El protocolo usa `REGISTER`, `LOGIN` y `AUTHENTICATED`.
+
+Cada cuenta es propietaria de las salas que crea. Desde la lista de salas puede cambiar el nombre y el cupo de sus salas o eliminarlas; el servidor comprueba la propiedad. La eliminación avisa a los participantes y los saca de la sala. Las salas legadas sin propietario conservan el acceso público, pero no se pueden administrar desde una cuenta.
