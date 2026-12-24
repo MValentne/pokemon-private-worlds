@@ -27,6 +27,7 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
+	db.SetMaxOpenConns(1)
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS rooms (
 		id TEXT PRIMARY KEY,
 		name TEXT NOT NULL,
@@ -38,6 +39,17 @@ func Open(path string) (*Store, error) {
 	)`); err != nil {
 		_ = db.Close()
 		return nil, fmt.Errorf("create rooms table: %w", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS accounts (
+		username_key TEXT PRIMARY KEY,
+		username TEXT NOT NULL,
+		password_salt BLOB NOT NULL,
+		password_hash BLOB NOT NULL,
+		password_iterations INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	)`); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("create accounts table: %w", err)
 	}
 	return &Store{db: db}, nil
 }

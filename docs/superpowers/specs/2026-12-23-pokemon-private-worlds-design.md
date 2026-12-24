@@ -1,6 +1,6 @@
 # Pokémon Private Worlds — Diseño aprobado
 
-**Fecha:** 2026-12-23 · **Versión:** 1.0 · **Estado:** Aprobado por el dueño del proyecto  
+**Fecha:** 2026-12-23 · **Versión:** 1.1 · **Estado:** Aprobado por el dueño del proyecto
 **Especificación base:** `docs/spec/Pokemon Private Worlds.md` (informe v0.2)
 
 ## Intento y motivo
@@ -19,14 +19,14 @@ Construir una plataforma propia para que un grupo reducido de personas juegue RO
 
 - No replicar PokeMMO ni ser compatible con su cliente o servidor.
 - No distribuir ROMs ni assets protegidos desde el servicio.
-- No implementar en el MVP: lista de amigos, invitaciones, salas privadas, cuentas tradicionales, chat por sala, intercambios ni combates.
+- No implementar en el MVP: lista de amigos, invitaciones, salas privadas, chat por sala, intercambios ni combates.
 - No modificar ROMs en el MVP (estrategia externa: leer memoria del emulador y dibujar capa de sprites remotos).
 
 ## Restricciones
 
 - Generación III / GBA; primer objetivo Unbound; arquitectura modular con adaptadores por juego.
 - El servidor no conoce direcciones de memoria ni ejecuta el juego.
-- Salas públicas sin contraseña; nombre de jugador + sesión temporal; rate limiting y moderación básica.
+- Salas públicas sin contraseña; cuenta con nombre y contraseña; rate limiting y moderación básica.
 - Todo archivo de juego se identifica por SHA-256; la ROM base la aporta el usuario desde su copia legítima.
 - Separación legal entre código propio, open source y archivos del juego; aviso de no afiliación.
 
@@ -58,3 +58,7 @@ Construir una plataforma propia para que un grupo reducido de personas juegue RO
 - Elegir proveedor de hosting tras prototipo de conexión y chat.
 - Confirmar con el autor del icono los términos de publicación y redimensionar a formatos de app cuando se necesiten.
 - Decisiones futuras (fuera del MVP): Protobuf, chat por sala, intercambios/combates vía cable link emulado, soporte ARM64.
+
+## Revisión de alcance — 2026-12-24
+
+El dueño del proyecto aprobó añadir cuentas antes de la siguiente prueba manual. El cliente permite crear una cuenta con nombre, contraseña y confirmación, o iniciar sesión con nombre y contraseña. El servidor guarda únicamente un hash PBKDF2-HMAC-SHA256 con salt aleatorio, exige WSS a clientes externos y limita las operaciones de salas y chat a sesiones autenticadas. `ws://` queda disponible para pruebas desde loopback. El protocolo usa `REGISTER`, `LOGIN` y `AUTHENTICATED`.

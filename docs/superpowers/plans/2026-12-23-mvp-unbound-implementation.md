@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con transporte WebSocket, autenticación temporal por nombre, listado/creación/entrada a salas, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y un avatar pixelado propio provisional sobre el framebuffer. `go test ./...` pasa con el toolchain portable y el cliente compiló con Qt WebSockets instalado en el prefijo portable; la última ejecución conocida de `ctest` pasó 5/5. Dos clientes locales ya se conectaron, chatearon y vieron moverse los marcadores. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; confirmar facing/movement desde memoria del juego; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada a salas, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y un avatar pixelado propio provisional sobre el framebuffer. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -99,7 +99,7 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 
 ### Fuera de estas iteraciones del MVP
 
-Chat por sala, lista de amigos, invitaciones, salas privadas, cuentas tradicionales, intercambios, combates y nuevos ROM hacks aparecen en el informe como P1–P3 o fases posteriores. No deben mezclarse con el cierre de guardados, paquete, beta remota y distribución; cada función necesitará objetivo, riesgo y criterio de aceptación propios.
+Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, combates y nuevos ROM hacks aparecen en el informe como P1–P3 o fases posteriores. Las cuentas con contraseña se incorporan al alcance por solicitud del dueño el 2026-12-24; el cierre de guardados, paquete, beta remota y distribución mantiene criterios propios.
 
 **Orden propuesto:** A → B → C → D → E. A puede avanzar en paralelo con el diseño de rutas de B, pero B depende de confirmar la API de save SRAM; D depende del criterio de aceptación de red y del ciclo de guardado; E comienza después de estabilizar el cliente y sus rutas/recursos.
 
@@ -122,7 +122,7 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, cuentas tradiciona
 - Ningún archivo `.gba`, `.sav`, `.ips`, `.bps`, `.xdelta` ni asset protegido se commitea (ver `.gitignore`).
 - El servidor no contiene direcciones de memoria de ningún juego.
 - Toda sala exige coincidencia exacta de SHA-256 antes de iniciar la sesión; una sala fija su `package_version`, las actualizaciones crean un paquete nuevo.
-- Salas públicas sin contraseña; identidad = nombre validado + sesión temporal; rate limiting de chat.
+- Salas públicas sin contraseña; cuentas persistentes con nombre y contraseña; rate limiting de autenticación y chat.
 - Emulación local en cada cliente; partida y guardado individuales, con backup antes de sobrescribir.
 - Windows 10/11, Linux y macOS x86-64 en la meta de distribución; el MVP valida primero Linux.
 - Licencias de terceros y atribuciones en `NOTICE.md`; aviso de no afiliación en la UI.
@@ -322,3 +322,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, cuentas tradiciona
 | 2026-12-23 | Revisión del plan original: se confirmó el prototipo local con dos clientes, pero no se declara cerrado el MVP. Se incorporó una secuencia de iteraciones para validar el estado real de Unbound, completar SRAM individual, flujo de paquetes local, beta remota con TLS y distribución multiplataforma. Se identificó que `saveState` de mGBA no demuestra por sí solo persistencia del save SRAM del juego. |
 | 2026-12-23 | Iteración A: el adaptador conserva la última dirección de entrada y el overlay dibuja un avatar pixelado original con orientación visual provisional. El usuario confirmó manualmente que el facing se comporta adecuadamente. Se deja pendiente solo la investigación más profunda de `ObjectEvent`; no se afirman offsets nuevos. |
 | 2026-12-24 | Iteración B parcial: el cliente asocia un `.sav` local por perfil y ROM con `mCoreLoadSaveFile`, respalda el archivo existente antes de cargarlo y descarga el core al cerrar/cambiar ROM para liberar el archivo de mGBA. La interfaz requiere nombre antes de abrir la ROM. Build completo; falta prueba manual real de guardar, cerrar y reabrir. |
+| 2026-12-24 | Iteración de cuentas: registro con nombre + contraseña confirmada e inicio de sesión; almacenamiento persistente con PBKDF2-HMAC-SHA256 y salt aleatorio; salas/chat requieren autenticación y WSS se exige fuera de loopback. El usuario autorizó limpiar la base local para iniciar con el esquema de cuentas. |

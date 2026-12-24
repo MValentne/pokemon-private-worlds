@@ -13,7 +13,9 @@ class WebSocketClient : public QObject {
 public:
     explicit WebSocketClient(QObject* parent = nullptr);
 
-    void connectToServer(const QUrl& url, const QString& playerName);
+    void connectToServer(const QUrl& url, const QString& playerName,
+                         const QString& password, bool createAccount,
+                         const QString& passwordConfirmation = {});
     void disconnectFromServer();
     bool isConnected() const;
     void requestRooms();
@@ -34,6 +36,9 @@ private:
     QWebSocket socket_;
     QTimer reconnectTimer_;
     QString playerName_;
+    QString password_;
+    QString passwordConfirmation_;
+    bool createAccount_ = false;
     QString roomID_;
     QString roomSHA256_;
     QUrl serverURL_;

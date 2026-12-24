@@ -4,21 +4,23 @@ import "encoding/json"
 
 // Tipos de mensaje del protocolo WebSocket (spec §10.1).
 const (
-	CONNECT            = "CONNECT"
-	AUTH               = "AUTH"
-	GET_SERVERS        = "GET_SERVERS"
-	SERVER_LIST        = "SERVER_LIST"
-	CREATE_ROOM        = "CREATE_ROOM"
-	ROOM_CREATED       = "ROOM_CREATED"
-	JOIN_ROOM          = "JOIN_ROOM"
-	ROOM_JOINED        = "ROOM_JOINED"
-	LEAVE_ROOM         = "LEAVE_ROOM"
+	CONNECT             = "CONNECT"
+	REGISTER            = "REGISTER"
+	LOGIN               = "LOGIN"
+	AUTHENTICATED       = "AUTHENTICATED"
+	GET_SERVERS         = "GET_SERVERS"
+	SERVER_LIST         = "SERVER_LIST"
+	CREATE_ROOM         = "CREATE_ROOM"
+	ROOM_CREATED        = "ROOM_CREATED"
+	JOIN_ROOM           = "JOIN_ROOM"
+	ROOM_JOINED         = "ROOM_JOINED"
+	LEAVE_ROOM          = "LEAVE_ROOM"
 	PLAYER_STATE_UPDATE = "PLAYER_STATE_UPDATE"
-	PLAYER_JOINED      = "PLAYER_JOINED"
-	PLAYER_LEFT        = "PLAYER_LEFT"
-	CHAT_MESSAGE       = "CHAT_MESSAGE"
-	CHAT_HISTORY       = "CHAT_HISTORY"
-	ERROR              = "ERROR"
+	PLAYER_JOINED       = "PLAYER_JOINED"
+	PLAYER_LEFT         = "PLAYER_LEFT"
+	CHAT_MESSAGE        = "CHAT_MESSAGE"
+	CHAT_HISTORY        = "CHAT_HISTORY"
+	ERROR               = "ERROR"
 )
 
 // Códigos de error devueltos en ErrorPayload.
@@ -26,6 +28,11 @@ const (
 	ErrCodeInvalidMessage     = "invalid_message"
 	ErrCodeInvalidName        = "invalid_name"
 	ErrCodeNotAuthenticated   = "not_authenticated"
+	ErrCodeAccountExists      = "account_exists"
+	ErrCodeInvalidCredentials = "invalid_credentials"
+	ErrCodeInvalidPassword    = "invalid_password"
+	ErrCodePasswordMismatch   = "password_mismatch"
+	ErrCodeAuthRateLimited    = "auth_rate_limited"
 	ErrCodeRoomNotFound       = "room_not_found"
 	ErrCodeRoomNotReady       = "room_not_ready"
 	ErrCodeRoomFull           = "room_full"
@@ -41,21 +48,28 @@ type Envelope struct {
 	Payload json.RawMessage `json:"payload,omitempty"`
 }
 
-type ConnectPayload struct {
+type AuthenticatedPayload struct {
 	PlayerID   string `json:"player_id"`
 	PlayerName string `json:"player_name"`
 }
 
-type AuthPayload struct {
+type RegisterPayload struct {
+	PlayerName           string `json:"player_name"`
+	Password             string `json:"password"`
+	PasswordConfirmation string `json:"password_confirmation"`
+}
+
+type LoginPayload struct {
 	PlayerName string `json:"player_name"`
+	Password   string `json:"password"`
 }
 
 type CreateRoomPayload struct {
-	Name            string `json:"name"`
-	PackageID       string `json:"package_id"`
-	PackageVersion  string `json:"package_version"`
-	ResultSHA256    string `json:"result_sha256"`
-	MaxPlayers      int    `json:"max_players"`
+	Name           string `json:"name"`
+	PackageID      string `json:"package_id"`
+	PackageVersion string `json:"package_version"`
+	ResultSHA256   string `json:"result_sha256"`
+	MaxPlayers     int    `json:"max_players"`
 }
 
 type JoinRoomPayload struct {
@@ -68,13 +82,13 @@ type LeaveRoomPayload struct {
 }
 
 type RoomInfo struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	PackageID       string `json:"package_id"`
-	PackageVersion  string `json:"package_version"`
-	ResultSHA256    string `json:"result_sha256"`
-	Players         int    `json:"players"`
-	MaxPlayers      int    `json:"max_players"`
+	ID             string `json:"id"`
+	Name           string `json:"name"`
+	PackageID      string `json:"package_id"`
+	PackageVersion string `json:"package_version"`
+	ResultSHA256   string `json:"result_sha256"`
+	Players        int    `json:"players"`
+	MaxPlayers     int    `json:"max_players"`
 }
 
 type ServerListPayload struct {

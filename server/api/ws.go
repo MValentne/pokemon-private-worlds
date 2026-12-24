@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"sync"
 	"time"
@@ -12,37 +13,51 @@ import (
 	"github.com/gorilla/websocket"
 
 	"github.com/MValentne/pokemon-private-worlds/protocol/messages"
+	"github.com/MValentne/pokemon-private-worlds/server/accounts"
 	"github.com/MValentne/pokemon-private-worlds/server/chat"
 	"github.com/MValentne/pokemon-private-worlds/server/directory"
+	"github.com/MValentne/pokemon-private-worlds/server/persistence"
 )
 
 type Server struct {
-	Dir     *directory.Directory
-	Chat    *chat.Chat
+	Dir      *directory.Directory
+	Chat     *chat.Chat
+	Accounts *accounts.Service
 	upgrader websocket.Upgrader
 
-	mu      sync.Mutex
-	clients map[*client]struct{}
-	unsub   func()
+	mu           sync.Mutex
+	clients      map[*client]struct{}
+	unsub        func()
+	authMu       sync.Mutex
+	authAttempts map[string]authAttemptWindow
+}
+
+type authAttemptWindow struct {
+	started time.Time
+	count   int
 }
 
 type client struct {
-	conn   *websocket.Conn
-	id     string
-	name   string
-	roomID string
-	send   chan []byte
-	done   chan struct{}
-	once   sync.Once
-	server *Server
+	conn          *websocket.Conn
+	id            string
+	name          string
+	authenticated bool
+	remoteIP      string
+	roomID        string
+	send          chan []byte
+	done          chan struct{}
+	once          sync.Once
+	server        *Server
 }
 
-func NewServer(dir *directory.Directory, ch *chat.Chat) *Server {
+func NewServer(dir *directory.Directory, ch *chat.Chat, store *persistence.Store) *Server {
 	s := &Server{
-		Dir:     dir,
-		Chat:    ch,
-		upgrader: websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }},
-		clients: make(map[*client]struct{}),
+		Dir:          dir,
+		Chat:         ch,
+		Accounts:     accounts.NewService(store),
+		upgrader:     websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }},
+		clients:      make(map[*client]struct{}),
+		authAttempts: make(map[string]authAttemptWindow),
 	}
 	s.unsub = ch.Subscribe(s.broadcastChat)
 	return s
@@ -55,6 +70,10 @@ func (s *Server) Close() {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.TLS == nil && !isLoopbackPeer(r.RemoteAddr) {
+		http.Error(w, "WSS requerido para conexiones externas", http.StatusUpgradeRequired)
+		return
+	}
 	conn, err := s.upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return
@@ -65,11 +84,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	c := &client{
-		conn:   conn,
-		id:     hex.EncodeToString(b),
-		send:   make(chan []byte, 128),
-		done:   make(chan struct{}),
-		server: s,
+		conn:     conn,
+		id:       hex.EncodeToString(b),
+		send:     make(chan []byte, 128),
+		done:     make(chan struct{}),
+		server:   s,
+		remoteIP: peerIP(r.RemoteAddr),
 	}
 	s.mu.Lock()
 	s.clients[c] = struct{}{}
@@ -77,6 +97,38 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	go c.writePump()
 	c.readPump()
+}
+
+func peerIP(remoteAddr string) string {
+	ip, _, err := net.SplitHostPort(remoteAddr)
+	if err == nil {
+		return ip
+	}
+	return remoteAddr
+}
+
+func isLoopbackPeer(remoteAddr string) bool {
+	ip := net.ParseIP(peerIP(remoteAddr))
+	return ip != nil && ip.IsLoopback()
+}
+
+func (s *Server) allowAuthAttempt(peer string) bool {
+	const limit = 10
+	const interval = time.Minute
+	now := time.Now()
+	s.authMu.Lock()
+	defer s.authMu.Unlock()
+	window := s.authAttempts[peer]
+	if window.started.IsZero() || now.Sub(window.started) >= interval {
+		window = authAttemptWindow{started: now}
+	}
+	if window.count >= limit {
+		s.authAttempts[peer] = window
+		return false
+	}
+	window.count++
+	s.authAttempts[peer] = window
+	return true
 }
 
 func (c *client) close() {
@@ -216,6 +268,10 @@ func errorCodeFor(err error) string {
 		return messages.ErrCodeMessageTooLong
 	case errors.Is(err, chat.ErrRateLimited):
 		return messages.ErrCodeRateLimited
+	case errors.Is(err, persistence.ErrAccountExists):
+		return messages.ErrCodeAccountExists
+	case errors.Is(err, accounts.ErrPasswordMismatch):
+		return messages.ErrCodePasswordMismatch
 	default:
 		return messages.ErrCodeInternal
 	}
@@ -223,31 +279,67 @@ func errorCodeFor(err error) string {
 
 func (s *Server) handle(c *client, env messages.Envelope) {
 	switch env.Type {
-	case messages.AUTH:
-		var p messages.AuthPayload
+	case messages.REGISTER:
+		if c.authenticated {
+			sendError(c, messages.ErrCodeInvalidMessage, "ya inició sesión")
+			return
+		}
+		if !s.allowAuthAttempt(c.remoteIP) {
+			sendError(c, messages.ErrCodeAuthRateLimited, "demasiados intentos; espera un minuto")
+			return
+		}
+		var p messages.RegisterPayload
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
 			return
 		}
-		if err := messages.ValidatePlayerName(p.PlayerName); err != nil {
-			sendError(c, messages.ErrCodeInvalidName, err.Error())
+		name, err := s.Accounts.Register(p.PlayerName, p.Password, p.PasswordConfirmation)
+		if err != nil {
+			if errors.Is(err, messages.ErrInvalidName) {
+				sendError(c, messages.ErrCodeInvalidName, err.Error())
+			} else if errors.Is(err, messages.ErrInvalidPassword) {
+				sendError(c, messages.ErrCodeInvalidPassword, err.Error())
+			} else {
+				sendError(c, errorCodeFor(err), "no se pudo crear la cuenta")
+			}
 			return
 		}
-		c.name = p.PlayerName
-		c.enqueue(messages.Envelope{
-			Type:    messages.CONNECT,
-			Payload: mustJSON(messages.ConnectPayload{PlayerID: c.id, PlayerName: c.name}),
-		})
+		s.authenticate(c, name)
+
+	case messages.LOGIN:
+		if c.authenticated {
+			sendError(c, messages.ErrCodeInvalidMessage, "ya inició sesión")
+			return
+		}
+		if !s.allowAuthAttempt(c.remoteIP) {
+			sendError(c, messages.ErrCodeAuthRateLimited, "demasiados intentos; espera un minuto")
+			return
+		}
+		var p messages.LoginPayload
+		if err := json.Unmarshal(env.Payload, &p); err != nil {
+			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		name, err := s.Accounts.Login(p.PlayerName, p.Password)
+		if err != nil {
+			sendError(c, messages.ErrCodeInvalidCredentials, "nombre o contraseña incorrectos")
+			return
+		}
+		s.authenticate(c, name)
 
 	case messages.GET_SERVERS:
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
+			return
+		}
 		c.enqueue(messages.Envelope{
 			Type:    messages.SERVER_LIST,
 			Payload: mustJSON(messages.ServerListPayload{Rooms: s.Dir.List()}),
 		})
 
 	case messages.CREATE_ROOM:
-		if c.name == "" {
-			sendError(c, messages.ErrCodeNotAuthenticated, "identifíquese primero con AUTH")
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
 			return
 		}
 		var p messages.CreateRoomPayload
@@ -266,8 +358,8 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		})
 
 	case messages.JOIN_ROOM:
-		if c.name == "" {
-			sendError(c, messages.ErrCodeNotAuthenticated, "identifíquese primero con AUTH")
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
 			return
 		}
 		var p messages.JoinRoomPayload
@@ -317,8 +409,8 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		}
 
 	case messages.CHAT_MESSAGE:
-		if c.name == "" {
-			sendError(c, messages.ErrCodeNotAuthenticated, "identifíquese primero con AUTH")
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
 			return
 		}
 		var p messages.ChatMessagePayload
@@ -331,6 +423,10 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		}
 
 	case messages.CHAT_HISTORY:
+		if !c.authenticated {
+			sendError(c, messages.ErrCodeNotAuthenticated, "inicia sesión primero")
+			return
+		}
 		items := make([]messages.ChatMessagePayload, 0)
 		for _, m := range s.Chat.History() {
 			items = append(items, m.Payload())
@@ -343,4 +439,13 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 	default:
 		sendError(c, messages.ErrCodeInvalidMessage, "tipo de mensaje desconocido")
 	}
+}
+
+func (s *Server) authenticate(c *client, name string) {
+	c.name = name
+	c.authenticated = true
+	c.enqueue(messages.Envelope{
+		Type:    messages.AUTHENTICATED,
+		Payload: mustJSON(messages.AuthenticatedPayload{PlayerID: c.id, PlayerName: c.name}),
+	})
 }

@@ -2,10 +2,13 @@
 #include <QCloseEvent>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QFileDialog>
 #include <QDir>
+#include <QFormLayout>
 #include <QHBoxLayout>
 #include <QImage>
 #include <QJsonArray>
@@ -51,10 +54,16 @@ public:
         serverURL_->setPlaceholderText(tr("WebSocket del servidor"));
         playerName_ = new QLineEdit(this);
         playerName_->setPlaceholderText(tr("Nombre (2–24 caracteres)"));
-        connectButton_ = new QPushButton(tr("Conectar"), this);
+        password_ = new QLineEdit(this);
+        password_->setPlaceholderText(tr("Contraseña"));
+        password_->setEchoMode(QLineEdit::Password);
+        connectButton_ = new QPushButton(tr("Iniciar sesión"), this);
+        registerButton_ = new QPushButton(tr("Crear cuenta"), this);
         connectionRow->addWidget(serverURL_, 2);
         connectionRow->addWidget(playerName_, 1);
+        connectionRow->addWidget(password_, 1);
         connectionRow->addWidget(connectButton_);
+        connectionRow->addWidget(registerButton_);
         ui_->serversLayout->insertLayout(0, connectionRow);
 
         auto* romRow = new QHBoxLayout;
@@ -85,6 +94,7 @@ public:
         ui_->rootLayout->insertWidget(0, gameFrame_);
 
         connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
+        connect(registerButton_, &QPushButton::clicked, this, [this]() { showRegisterDialog(); });
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
         connect(ui_->createWorldButton, &QPushButton::clicked, this, [this]() { createRoom(); });
         connect(refreshRoomsButton_, &QPushButton::clicked, this, [this]() { network_.requestRooms(); });
@@ -97,15 +107,17 @@ public:
         connect(ui_->chatInput, &QLineEdit::returnPressed, this, [this]() { sendChat(); });
 
         connect(&network_, &WebSocketClient::connected, this, [this]() {
-            ui_->connectionStatus->setText(tr("Conectado como %1").arg(playerName_->text().trimmed()));
+            ui_->connectionStatus->setText(tr("Conectado; verificando la cuenta…"));
             connectButton_->setText(tr("Desconectar"));
-            ui_->createWorldButton->setEnabled(romLoaded_);
-            refreshRoomsButton_->setEnabled(true);
-            ui_->chatInput->setEnabled(true);
+            registerButton_->setEnabled(false);
+            ui_->createWorldButton->setEnabled(false);
+            refreshRoomsButton_->setEnabled(false);
+            ui_->chatInput->setEnabled(false);
         });
         connect(&network_, &WebSocketClient::disconnected, this, [this]() {
             ui_->connectionStatus->setText(tr("Conexión interrumpida; intentando reconectar…"));
-            connectButton_->setText(tr("Conectar"));
+            connectButton_->setText(tr("Iniciar sesión"));
+            registerButton_->setEnabled(true);
             ui_->createWorldButton->setEnabled(false);
             refreshRoomsButton_->setEnabled(false);
             ui_->chatInput->setEnabled(false);
@@ -200,8 +212,8 @@ private:
             network_.disconnectFromServer();
             return;
         }
-        const auto url = QUrl::fromUserInput(serverURL_->text().trimmed());
-        if ((url.scheme() != QStringLiteral("ws") && url.scheme() != QStringLiteral("wss")) || url.host().isEmpty()) {
+        const QUrl url = serverUrl();
+        if (!url.isValid()) {
             QMessageBox::warning(this, tr("Dirección inválida"), tr("Usa una dirección ws:// o wss:// válida."));
             return;
         }
@@ -209,8 +221,75 @@ private:
             QMessageBox::warning(this, tr("Nombre inválido"), tr("El nombre debe tener entre 2 y 24 caracteres."));
             return;
         }
-        network_.connectToServer(url, playerName_->text());
-        ui_->connectionStatus->setText(tr("Conectando…"));
+        if (password_->text().size() < 8 || password_->text().size() > 128) {
+            QMessageBox::warning(this, tr("Contraseña inválida"),
+                                 tr("La contraseña debe tener entre 8 y 128 caracteres."));
+            return;
+        }
+        network_.connectToServer(url, playerName_->text(), password_->text(), false);
+        ui_->connectionStatus->setText(tr("Conectando para iniciar sesión…"));
+    }
+
+    QUrl serverUrl() const {
+        const QUrl url = QUrl::fromUserInput(serverURL_->text().trimmed());
+        if ((url.scheme() != QStringLiteral("ws") && url.scheme() != QStringLiteral("wss")) || url.host().isEmpty()) {
+            return {};
+        }
+        return url;
+    }
+
+    void showRegisterDialog() {
+        if (network_.isConnected()) {
+            QMessageBox::information(this, tr("Desconecta primero"),
+                                     tr("Desconecta la sesión actual antes de crear otra cuenta."));
+            return;
+        }
+        const QUrl url = serverUrl();
+        if (!url.isValid()) {
+            QMessageBox::warning(this, tr("Dirección inválida"), tr("Usa una dirección ws:// o wss:// válida."));
+            return;
+        }
+
+        QDialog dialog(this);
+        dialog.setWindowTitle(tr("Crear cuenta"));
+        auto* form = new QFormLayout(&dialog);
+        auto* name = new QLineEdit(playerName_->text().trimmed(), &dialog);
+        auto* password = new QLineEdit(&dialog);
+        auto* confirmation = new QLineEdit(&dialog);
+        password->setEchoMode(QLineEdit::Password);
+        confirmation->setEchoMode(QLineEdit::Password);
+        name->setPlaceholderText(tr("Nombre (2–24 caracteres)"));
+        password->setPlaceholderText(tr("8–128 caracteres"));
+        confirmation->setPlaceholderText(tr("Repite la contraseña"));
+        form->addRow(tr("Nombre"), name);
+        form->addRow(tr("Contraseña"), password);
+        form->addRow(tr("Confirmar contraseña"), confirmation);
+        auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel | QDialogButtonBox::Ok, &dialog);
+        buttons->button(QDialogButtonBox::Ok)->setText(tr("Crear cuenta"));
+        form->addRow(buttons);
+        connect(buttons, &QDialogButtonBox::accepted, &dialog, [&]() {
+            if (name->text().trimmed().size() < 2 || name->text().trimmed().size() > 24) {
+                QMessageBox::warning(&dialog, tr("Nombre inválido"), tr("El nombre debe tener entre 2 y 24 caracteres."));
+                return;
+            }
+            if (password->text().size() < 8 || password->text().size() > 128) {
+                QMessageBox::warning(&dialog, tr("Contraseña inválida"),
+                                     tr("La contraseña debe tener entre 8 y 128 caracteres."));
+                return;
+            }
+            if (password->text() != confirmation->text()) {
+                QMessageBox::warning(&dialog, tr("No coincide"), tr("Las contraseñas no coinciden."));
+                return;
+            }
+            dialog.accept();
+        });
+        connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+        if (dialog.exec() != QDialog::Accepted) return;
+
+        playerName_->setText(name->text().trimmed());
+        password_->setText(password->text());
+        network_.connectToServer(url, name->text(), password->text(), true, confirmation->text());
+        ui_->connectionStatus->setText(tr("Conectando para crear la cuenta…"));
     }
 
     void chooseROMFile() {
@@ -276,7 +355,14 @@ private:
     }
 
     void handleMessage(const QString& type, const QJsonObject& payload) {
-        if (type == QStringLiteral("SERVER_LIST")) {
+        if (type == QStringLiteral("AUTHENTICATED")) {
+            playerName_->setText(payload.value(QStringLiteral("player_name")).toString());
+            playerID_ = payload.value(QStringLiteral("player_id")).toString();
+            ui_->connectionStatus->setText(tr("Sesión iniciada como %1").arg(playerName_->text()));
+            ui_->createWorldButton->setEnabled(romLoaded_);
+            refreshRoomsButton_->setEnabled(true);
+            ui_->chatInput->setEnabled(true);
+        } else if (type == QStringLiteral("SERVER_LIST")) {
             rooms_->clear();
             const auto rooms = payload.value(QStringLiteral("rooms")).toArray();
             for (const auto& value : rooms) {
@@ -320,8 +406,6 @@ private:
             for (const auto& message : payload.value(QStringLiteral("messages")).toArray()) appendChat(message.toObject());
         } else if (type == QStringLiteral("ERROR")) {
             ui_->statusbar->showMessage(payload.value(QStringLiteral("message")).toString(), 7000);
-        } else if (type == QStringLiteral("CONNECT")) {
-            playerID_ = payload.value(QStringLiteral("player_id")).toString();
         }
     }
 
@@ -355,9 +439,11 @@ private:
     QTimer frameTimer_;
     QLineEdit* serverURL_ = nullptr;
     QLineEdit* playerName_ = nullptr;
+    QLineEdit* password_ = nullptr;
     QLineEdit* romPath_ = nullptr;
     QLineEdit* roomName_ = nullptr;
     QPushButton* connectButton_ = nullptr;
+    QPushButton* registerButton_ = nullptr;
     QPushButton* refreshRoomsButton_ = nullptr;
     QListWidget* rooms_ = nullptr;
     QLabel* gameFrame_ = nullptr;

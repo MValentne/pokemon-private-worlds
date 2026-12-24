@@ -13,10 +13,18 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
     });
     connect(&socket_, &QWebSocket::connected, this, [this]() {
         emit connected();
-        sendEnvelope(QStringLiteral("AUTH"), {{QStringLiteral("player_name"), playerName_}});
-        requestRooms();
-        sendEnvelope(QStringLiteral("CHAT_HISTORY"));
-        if (!roomID_.isEmpty()) joinRoom(roomID_, roomSHA256_);
+        if (createAccount_) {
+            sendEnvelope(QStringLiteral("REGISTER"), {
+                {QStringLiteral("player_name"), playerName_},
+                {QStringLiteral("password"), password_},
+                {QStringLiteral("password_confirmation"), passwordConfirmation_}
+            });
+        } else {
+            sendEnvelope(QStringLiteral("LOGIN"), {
+                {QStringLiteral("player_name"), playerName_},
+                {QStringLiteral("password"), password_}
+            });
+        }
     });
     connect(&socket_, &QWebSocket::disconnected, this, [this]() {
         emit disconnected();
@@ -32,7 +40,14 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
         const auto envelope = doc.object();
         const QString type = envelope.value(QStringLiteral("type")).toString();
         const QJsonObject payload = envelope.value(QStringLiteral("payload")).toObject();
-        if (type == QStringLiteral("ROOM_JOINED")) {
+        if (type == QStringLiteral("AUTHENTICATED")) {
+            playerName_ = payload.value(QStringLiteral("player_name")).toString();
+            createAccount_ = false;
+            passwordConfirmation_.clear();
+            requestRooms();
+            sendEnvelope(QStringLiteral("CHAT_HISTORY"));
+            if (!roomID_.isEmpty()) joinRoom(roomID_, roomSHA256_);
+        } else if (type == QStringLiteral("ROOM_JOINED")) {
             roomID_ = payload.value(QStringLiteral("room_id")).toString();
         } else if (type == QStringLiteral("ERROR")) {
             const QString code = payload.value(QStringLiteral("code")).toString();
@@ -48,9 +63,14 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
     });
 }
 
-void WebSocketClient::connectToServer(const QUrl& url, const QString& playerName) {
+void WebSocketClient::connectToServer(const QUrl& url, const QString& playerName,
+                                      const QString& password, bool createAccount,
+                                      const QString& passwordConfirmation) {
     serverURL_ = url;
     playerName_ = playerName.trimmed();
+    password_ = password;
+    passwordConfirmation_ = passwordConfirmation;
+    createAccount_ = createAccount;
     reconnectEnabled_ = true;
     reconnectTimer_.stop();
     socket_.open(url);

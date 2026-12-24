@@ -27,7 +27,7 @@ func main() {
 	}
 	defer store.Close()
 
-	srv := api.NewServer(directory.NewDirectory(store), chat.NewChat())
+	srv := api.NewServer(directory.NewDirectory(store), chat.NewChat(), store)
 	defer srv.Close()
 
 	mux := http.NewServeMux()

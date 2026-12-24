@@ -29,7 +29,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	}
 	t.Cleanup(func() { _ = store.Close() })
 	dir := directory.NewDirectory(store)
-	srv := api.NewServer(dir, chat.NewChat())
+	srv := api.NewServer(dir, chat.NewChat(), store)
 	ts := httptest.NewServer(srv)
 	t.Cleanup(ts.Close)
 	return ts
@@ -101,22 +101,13 @@ func errorCode(t *testing.T, conn *websocket.Conn) string {
 
 func auth(t *testing.T, conn *websocket.Conn, name string) {
 	t.Helper()
-	send(t, conn, messages.AUTH, messages.AuthPayload{PlayerName: name})
-	if code := errorCodeOrOk(t, conn); code != "" {
-		t.Fatalf("auth failed: %s", code)
+	send(t, conn, messages.REGISTER, messages.RegisterPayload{
+		PlayerName: name, Password: "correct-horse-42", PasswordConfirmation: "correct-horse-42",
+	})
+	got := decode[messages.AuthenticatedPayload](t, waitForType(t, conn, messages.AUTHENTICATED))
+	if got.PlayerName != name || got.PlayerID == "" {
+		t.Fatalf("unexpected authenticated account: %+v", got)
 	}
-}
-
-func errorCodeOrOk(t *testing.T, conn *websocket.Conn) string {
-	t.Helper()
-	env := nextEnvelope(t, conn)
-	if env.Type == messages.ERROR {
-		return decode[messages.ErrorPayload](t, env).Code
-	}
-	if env.Type != messages.CONNECT {
-		t.Fatalf("unexpected auth response: %s", env.Type)
-	}
-	return ""
 }
 
 func TestCreateAndJoinPublicRoom(t *testing.T) {

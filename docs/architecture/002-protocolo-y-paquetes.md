@@ -1,6 +1,6 @@
 # ADR 002 — Protocolo de red y formato de paquetes
 
-**Estado:** Aceptado · **Fecha:** 2026-12-23
+**Estado:** Aceptado · **Fecha:** 2026-12-23 (revisado 2026-12-24)
 
 ## Contexto
 
@@ -11,6 +11,8 @@ Los clientes deben descubrir mundos, entrar a salas con una versión exacta del 
 - **WebSocket sobre TLS** para la conexión persistente; **JSON** en el MVP y **Protobuf** solo si el volumen de mensajes lo justifica.
 - **HTTP/HTTPS** para catálogo y descarga de manifiestos y archivos distribuibles.
 - Mensajes definidos en `protocol/messages/`, separando tráfico de control, presencia e interacciones.
+- Cuentas persistentes: `REGISTER` recibe nombre, contraseña y confirmación; `LOGIN` recibe nombre y contraseña; `AUTHENTICATED` confirma la sesión. Las contraseñas se almacenan como PBKDF2-HMAC-SHA256 con salt aleatorio, nunca en texto plano. Salas y chat requieren autenticación.
+- WSS es obligatorio fuera de loopback. Se permite WS en loopback para desarrollo local.
 - **Manifiesto YAML versionado** por paquete con `package_id`, `package_version`, `sha256` de ROM base y ROM resultante, versión del adaptador y del core.
 - **Sin actualizaciones silenciosas:** una sala fija su `package_version`; una nueva versión del juego crea un paquete nuevo.
 - **ROM base aportada por el usuario**, parche aplicado localmente; el servidor no distribuye ROMs comerciales ni parcheadas.
