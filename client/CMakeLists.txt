@@ -56,6 +56,10 @@ add_executable(presence_test ../tests/client/presence_test.cpp)
 target_link_libraries(presence_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME presence_test COMMAND presence_test)
 
+add_executable(websocket_client_test ../tests/client/websocket_client_test.cpp)
+target_link_libraries(websocket_client_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME websocket_client_test COMMAND websocket_client_test)
+
 add_executable(unbound_adapter_test ../tests/adapters/unbound_adapter_test.cpp)
 target_link_libraries(unbound_adapter_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME unbound_adapter_test COMMAND unbound_adapter_test)

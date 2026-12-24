@@ -110,6 +110,40 @@ func auth(t *testing.T, conn *websocket.Conn, name string) {
 	}
 }
 
+func TestLoginAndRegistrationRequireValidCredentials(t *testing.T) {
+	ts := newTestServer(t)
+	registration := dial(t, ts)
+	send(t, registration, messages.REGISTER, messages.RegisterPayload{
+		PlayerName: "Pikachu", Password: "correct-horse-42", PasswordConfirmation: "different-horse-42",
+	})
+	if code := errorCode(t, registration); code != messages.ErrCodePasswordMismatch {
+		t.Fatalf("registration mismatch code = %q, want %q", code, messages.ErrCodePasswordMismatch)
+	}
+	send(t, registration, messages.REGISTER, messages.RegisterPayload{
+		PlayerName: "Pikachu", Password: "correct-horse-42", PasswordConfirmation: "correct-horse-42",
+	})
+	registered := decode[messages.AuthenticatedPayload](t, waitForType(t, registration, messages.AUTHENTICATED))
+	if registered.PlayerName != "Pikachu" || registered.PlayerID == "" {
+		t.Fatalf("unexpected registration response: %+v", registered)
+	}
+
+	login := dial(t, ts)
+	send(t, login, messages.LOGIN, messages.LoginPayload{PlayerName: "Pikachu", Password: "wrong-password-42"})
+	if code := errorCode(t, login); code != messages.ErrCodeInvalidCredentials {
+		t.Fatalf("wrong password code = %q, want %q", code, messages.ErrCodeInvalidCredentials)
+	}
+	send(t, login, messages.GET_SERVERS, nil)
+	if code := errorCode(t, login); code != messages.ErrCodeNotAuthenticated {
+		t.Fatalf("wrong-password connection got code %q, want %q", code, messages.ErrCodeNotAuthenticated)
+	}
+
+	send(t, login, messages.LOGIN, messages.LoginPayload{PlayerName: "Pikachu", Password: "correct-horse-42"})
+	loggedIn := decode[messages.AuthenticatedPayload](t, waitForType(t, login, messages.AUTHENTICATED))
+	if loggedIn.PlayerName != "Pikachu" || loggedIn.PlayerID == "" {
+		t.Fatalf("unexpected login response: %+v", loggedIn)
+	}
+}
+
 func TestCreateAndJoinPublicRoom(t *testing.T) {
 	ts := newTestServer(t)
 	a := dial(t, ts)

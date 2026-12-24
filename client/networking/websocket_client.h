@@ -45,6 +45,7 @@ private:
     QString roomSHA256_;
     QUrl serverURL_;
     bool reconnectEnabled_ = false;
+    bool authenticationPending_ = false;
 };
 
 #endif

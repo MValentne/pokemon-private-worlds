@@ -60,19 +60,20 @@ export LD_LIBRARY_PATH=/tmp/opencode/tools/qt/6.8.0/gcc_64/lib:${LD_LIBRARY_PATH
 En las dos ventanas:
 
 1. Para cada ventana, pulsa **Crear cuenta**, escribe un nombre distinto y la misma contraseña en ambos campos. La contraseña debe tener entre 8 y 128 caracteres.
-2. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
-3. Usa `ws://127.0.0.1:8080/ws` para el servidor local. Si ya existe una cuenta, inicia sesión con nombre y contraseña.
-4. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
-5. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
-6. En **Configuración**, confirma que la primera cuenta ve su sala propia y la segunda no. **Editar sala** y **Eliminar sala** deben estar disponibles solo para el propietario.
-7. Cambia el nombre y el cupo desde **Configuración**. Actualiza la lista en la segunda y confirma los cambios. El servidor no debe permitir bajar el cupo por debajo de los jugadores presentes.
-8. Crea una sala temporal, selecciónala y elimínala como su creador. Debe desaparecer de ambas listas y notificar a quienes estén dentro.
-9. Intenta crear o renombrar una sala con el mismo nombre que otra, cambiando solo mayúsculas/minúsculas. El servidor debe rechazarlo con un mensaje claro.
-10. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
-11. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
-12. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
-13. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
-14. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
+2. En una cuenta ya registrada, prueba una contraseña incorrecta: debe aparecer el error, la ventana debe quedar sin sesión y el botón volver a **Iniciar sesión**. Luego inicia sesión con la contraseña correcta; solo después debe aparecer **Desconectar** y habilitarse las salas.
+3. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
+4. Usa `ws://127.0.0.1:8080/ws` para el servidor local. Si ya existe una cuenta, inicia sesión con nombre y contraseña.
+5. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
+6. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
+7. En **Configuración**, confirma que la primera cuenta ve su sala propia y la segunda no. **Editar sala** y **Eliminar sala** deben estar disponibles solo para el propietario.
+8. Cambia el nombre y el cupo desde **Configuración**. Actualiza la lista en la segunda y confirma los cambios. El servidor no debe permitir bajar el cupo por debajo de los jugadores presentes.
+9. Crea una sala temporal, selecciónala y elimínala como su creador. Debe desaparecer de ambas listas y notificar a quienes estén dentro.
+10. Intenta crear o renombrar una sala con el mismo nombre que otra, cambiando solo mayúsculas/minúsculas. El servidor debe rechazarlo con un mensaje claro.
+11. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
+12. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+13. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
+14. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
+15. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
 
 ## Alcance de la prueba
 

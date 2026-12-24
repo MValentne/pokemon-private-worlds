@@ -124,8 +124,8 @@ public:
 
         connect(&network_, &WebSocketClient::connected, this, [this]() {
             authenticated_ = false;
-            ui_->connectionStatus->setText(tr("Conectado; verificando la cuenta…"));
-            connectButton_->setText(tr("Desconectar"));
+            ui_->connectionStatus->setText(tr("Conexión abierta; verificando credenciales…"));
+            connectButton_->setText(tr("Cancelar"));
             registerButton_->setEnabled(false);
             ui_->createWorldButton->setEnabled(false);
             refreshRoomsButton_->setEnabled(false);
@@ -134,8 +134,17 @@ public:
         });
         connect(&network_, &WebSocketClient::disconnected, this, [this]() {
             authenticated_ = false;
-            ui_->connectionStatus->setText(tr("Conexión interrumpida; intentando reconectar…"));
+            if (authRejectedDisconnect_) {
+                ui_->connectionStatus->setText(tr("Sesión no iniciada. Revisa el nombre y la contraseña."));
+            } else if (userRequestedDisconnect_) {
+                ui_->connectionStatus->setText(tr("Desconectado."));
+            } else {
+                ui_->connectionStatus->setText(tr("Conexión interrumpida; intentando reconectar…"));
+            }
+            authRejectedDisconnect_ = false;
+            userRequestedDisconnect_ = false;
             connectButton_->setText(tr("Iniciar sesión"));
+            connectButton_->setEnabled(true);
             registerButton_->setEnabled(true);
             ui_->createWorldButton->setEnabled(false);
             refreshRoomsButton_->setEnabled(false);
@@ -229,6 +238,7 @@ private:
 
     void toggleConnection() {
         if (network_.isConnected()) {
+            userRequestedDisconnect_ = true;
             network_.disconnectFromServer();
             return;
         }
@@ -439,6 +449,7 @@ private:
     void handleMessage(const QString& type, const QJsonObject& payload) {
         if (type == QStringLiteral("AUTHENTICATED")) {
             authenticated_ = true;
+            connectButton_->setText(tr("Desconectar"));
             playerName_->setText(payload.value(QStringLiteral("player_name")).toString());
             playerID_ = payload.value(QStringLiteral("player_id")).toString();
             roomName_->setText(tr("Sala de %1").arg(playerName_->text()));
@@ -518,6 +529,16 @@ private:
                 ? tr("Ya existe una sala con ese nombre en este servidor.")
                 : payload.value(QStringLiteral("message")).toString();
             ui_->statusbar->showMessage(message, 7000);
+            if (!authenticated_ && network_.isConnected()) {
+                authRejectedDisconnect_ = true;
+                connectButton_->setText(tr("Cerrando sesión…"));
+                connectButton_->setEnabled(false);
+                ui_->connectionStatus->setText(tr("Autenticación rechazada; cerrando la conexión."));
+                registerButton_->setEnabled(true);
+                ui_->createWorldButton->setEnabled(false);
+                refreshRoomsButton_->setEnabled(false);
+                ui_->chatInput->setEnabled(false);
+            }
         }
     }
 
@@ -570,6 +591,8 @@ private:
     bool romLoaded_ = false;
     bool authenticated_ = false;
     bool joinedRoom_ = false;
+    bool authRejectedDisconnect_ = false;
+    bool userRequestedDisconnect_ = false;
     uint32_t keys_ = 0;
 };
 

@@ -79,6 +79,7 @@ private slots:
         layer.removePlayer("a");
         QVERIFY(layer.visiblePlayers().empty());
     }
+
 };
 
 QTEST_MAIN(PresenceTest)

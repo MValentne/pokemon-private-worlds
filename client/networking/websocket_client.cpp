@@ -41,6 +41,7 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
         const QString type = envelope.value(QStringLiteral("type")).toString();
         const QJsonObject payload = envelope.value(QStringLiteral("payload")).toObject();
         if (type == QStringLiteral("AUTHENTICATED")) {
+            authenticationPending_ = false;
             playerName_ = payload.value(QStringLiteral("player_name")).toString();
             createAccount_ = false;
             passwordConfirmation_.clear();
@@ -62,6 +63,13 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
             }
         }
         emit messageReceived(type, payload);
+        if (type == QStringLiteral("ERROR") && authenticationPending_) {
+            // The WebSocket transport opened, but the account was not accepted.
+            // Stop retries and close so UI cannot mistake transport for a session.
+            authenticationPending_ = false;
+            reconnectEnabled_ = false;
+            socket_.close();
+        }
     });
     connect(&socket_, &QWebSocket::errorOccurred, this, [this](QAbstractSocket::SocketError) {
         emit errorOccurred(socket_.errorString());
@@ -77,12 +85,14 @@ void WebSocketClient::connectToServer(const QUrl& url, const QString& playerName
     passwordConfirmation_ = passwordConfirmation;
     createAccount_ = createAccount;
     reconnectEnabled_ = true;
+    authenticationPending_ = true;
     reconnectTimer_.stop();
     socket_.open(url);
 }
 
 void WebSocketClient::disconnectFromServer() {
     reconnectEnabled_ = false;
+    authenticationPending_ = false;
     reconnectTimer_.stop();
     roomID_.clear();
     roomSHA256_.clear();
