@@ -19,7 +19,7 @@
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
 | Task 4 — adaptador Unbound | **Completada** | #1, #6 | Tasks 1, 3 y Fase 0 |
-| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (avatar pixelado provisional; usuario confirma facing adecuado) | #6 | Tasks 2, 4 |
+| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (sprites por género; orientación y movimiento visual; variantes de transporte pendientes de validación manual) | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
@@ -98,6 +98,17 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 - Publicar artefactos y una guía de instalación/versionado; ARM64 queda fuera salvo que se priorice aparte.
 
 **Criterio de cierre:** cada plataforma objetivo instala/arranca el cliente y completa una sesión de prueba con el mismo protocolo y hash.
+
+### Iteración F — modos y animación de avatares remotos
+
+**Objetivo:** que los jugadores remotos reflejen caminar/correr y estados de bicicleta/surf usando la ROM local idéntica de cada cliente.
+
+- Extender `PLAYER_STATE_UPDATE` con `avatar_mode` opcional; el servidor lo reenvía sin interpretar el juego.
+- Precargar variantes de ambos géneros desde la tabla local de Unbound; reconocer bicicleta/surf comparando el OBJ en OAM contra esas variantes.
+- Representar correr mientras B y una dirección estén pulsados; mejorar el ciclo de pasos con evidencia del juego y no con direcciones inventadas.
+- Probar walking/running/bike/surf en dos clientes con una partida local, y comprobar cambios de género, dirección, mapa y transiciones.
+
+**Avance parcial (2026-12-24):** protocolo y atlas admiten `walk`, `run`, bicicleta Mach/Acro, surf y otros gráficos de campo; carrera usa un bob provisional y bicicleta/surf se detectan por similitud de píxeles. `cmake --build build` pasó y el test opcional `TestLoadAndClassifyModesFromLocalUnboundROM` pasó contra la ROM local aportada, cubriendo 56 combinaciones género/modo/dirección, detección de bici/surf y rechazo de falso positivo caminando. Falta una prueba de OAM con partida en overworld y verificar los ciclos animados en ejecución; no se requiere avanzar una partida para validar la carga/decodificación local.
 
 ### Fuera de estas iteraciones del MVP
 
@@ -336,3 +347,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-24 | Fix clonación de sprite remoto (género/dirección): `UnboundAdapter` ahora lee `SaveBlock2.playerGender` (`*gSaveBlock2Ptr + 0x08`, `0 = male`, `1 = female`, layout FireRed/pokeemerald) en `GameState.gender`; `Session::serializeStateUpdate` y `main.cpp` envían/reciben `gender` en `PLAYER_STATE_UPDATE`. Añadido `SpriteAtlas` en `sprite_extractor.{h,cpp}` y `SpriteOverlay::drawWithAtlas` para cachear capturas por `(gender, direction)`, espejando solo `left <-> right` dentro del mismo género y usando el avatar direccional de fallback si falta el género/dirección del jugador remoto (evita clonar el sprite local sobre otro género). Tests ampliados en `unbound_adapter_test`, `presence_test` y `sprite_overlay_test`; `ctest` **5/5 PASS** (0.28s). Nota: precargar ambos géneros desde la tabla de gráficos de la ROM queda como siguiente paso. |
 | 2026-12-24 | Fix atlas envenenado en cambio de género: en una partida nueva de Unbound `SaveBlock2.playerGender` arranca en `0` (`male`) y durante la creación de personaje se capturaban frames de vista previa bajo `male:*` antes de confirmar `female`, causando que el cliente femenino dibujara una mujer para el jugador masculino. `SpriteAtlas::store` ahora limpia capturas previas al cambiar `activeGender_`. Añadido `TestSpriteAtlasClearsPoisonedGenderOnSwitch`; `ctest` **5/5 PASS** (0.06s). Confirmado manualmente por el usuario: ambos clientes (hombre y mujer) ahora son simétricos y reflejan correctamente la dirección (usando fallback al ser distinto género). |
 | 2026-12-24 | Precarga de sprites de ambos géneros desde ROM local: localizadas empíricamente en Unbound 2.1.1+ `gObjectEventGraphicsInfoPointers` @ `0x088110E0` (`male=[0]`, `female=[7]`, `32×32`, `palTag=0x1100`) y `gObjectEventSpritePalettes` @ `0x08EB9E9C` (`tag 0x1100` → `0x08EF66C8`). Añadido `GbaSpriteExtractor::loadPairFromROM` + `decode4bppFrame` + `SpriteAtlas::storePreloaded` y conectado en `EmulatorCore::loadROM` (sin assets del juego en el repo). Añadido `TestLoadPairFromSyntheticROM`; `ctest` **5/5 PASS** (0.07s). Pendiente prueba visual real con dos clientes (hombre y mujer) en el overworld. |
+| 2026-12-24 | Iteración F parcial: `avatar_mode` viaja en `PLAYER_STATE_UPDATE`; el cliente precarga variantes locales para ambos géneros, deriva `run` de B + dirección y clasifica bicicleta/surf por comparación del sprite OAM. La primera prueba con ROM real encontró un falso positivo entre caminar y transporte; se añadió margen mínimo de 4 puntos porcentuales contra caminar. Test de ROM local: 56 combinaciones válidas, bici/surf detectadas y caminar sin falsos positivos. Correr usa bob provisional; queda el ciclo de pasos original y la prueba de OAM durante overworld. |

@@ -224,8 +224,9 @@ SpriteSnapshot SpriteSnapshot::flippedHorizontal() const {
     return out;
 }
 
-std::string SpriteAtlas::makeKey(const std::string& gender, const std::string& direction) {
-    return gender + ":" + direction;
+std::string SpriteAtlas::makeKey(const std::string& gender, const std::string& direction,
+                                 const std::string& avatarMode) {
+    return gender + ":" + avatarMode + ":" + direction;
 }
 
 void SpriteAtlas::store(const std::string& gender, const std::string& direction, SpriteSnapshot sprite) {
@@ -239,20 +240,26 @@ void SpriteAtlas::store(const std::string& gender, const std::string& direction,
         clear();
     }
     activeGender_ = gender;
-    const std::string key = makeKey(gender, direction);
+    const std::string key = makeKey(gender, direction, "walk");
     frames_[key] = std::move(sprite);
     mirroredCache_.erase(key);
-    if (direction == "left") mirroredCache_.erase(makeKey(gender, "right"));
-    else if (direction == "right") mirroredCache_.erase(makeKey(gender, "left"));
+    if (direction == "left") mirroredCache_.erase(makeKey(gender, "right", "walk"));
+    else if (direction == "right") mirroredCache_.erase(makeKey(gender, "left", "walk"));
 }
 
 const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std::string& direction) const {
+    return resolve(gender, direction, "walk");
+}
+
+const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std::string& direction,
+                                           const std::string& avatarMode) const {
     if (gender != "male" && gender != "female") return nullptr;
     const std::string dir = (direction == "down" || direction == "up" ||
                              direction == "left" || direction == "right")
                                 ? direction
                                 : "down";
-    const std::string key = makeKey(gender, dir);
+    const std::string mode = avatarMode == "run" ? "walk" : avatarMode;
+    const std::string key = makeKey(gender, dir, mode);
     if (const auto it = frames_.find(key); it != frames_.end()) {
         return &it->second;
     }
@@ -262,7 +269,7 @@ const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std:
             return &mit->second;
         }
         const std::string opposite = (dir == "left") ? "right" : "left";
-        if (const auto oit = frames_.find(makeKey(gender, opposite)); oit != frames_.end()) {
+        if (const auto oit = frames_.find(makeKey(gender, opposite, mode)); oit != frames_.end()) {
             SpriteSnapshot flipped = oit->second.flippedHorizontal();
             if (flipped.valid()) {
                 auto [inserted, ok] = mirroredCache_.emplace(key, std::move(flipped));
@@ -275,15 +282,15 @@ const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std:
 }
 
 void SpriteAtlas::storePreloaded(const std::string& gender, const std::string& direction,
-                                 SpriteSnapshot sprite) {
+                                 SpriteSnapshot sprite, const std::string& avatarMode) {
     if (!sprite.valid()) return;
     if (gender != "male" && gender != "female") return;
     if (direction != "down" && direction != "up" && direction != "left" && direction != "right") return;
-    const std::string key = makeKey(gender, direction);
+    const std::string key = makeKey(gender, direction, avatarMode);
     frames_[key] = std::move(sprite);
     mirroredCache_.erase(key);
-    if (direction == "left") mirroredCache_.erase(makeKey(gender, "right"));
-    else if (direction == "right") mirroredCache_.erase(makeKey(gender, "left"));
+    if (direction == "left") mirroredCache_.erase(makeKey(gender, "right", avatarMode));
+    else if (direction == "right") mirroredCache_.erase(makeKey(gender, "left", avatarMode));
     preloaded_ = true;
 }
 
@@ -334,6 +341,7 @@ bool loadCharacterDirections(IMemoryReader& reader,
                              uint32_t index,
                              uint32_t paletteTableAddr,
                              const std::string& gender,
+                             const std::string& avatarMode,
                              SpriteAtlas& atlas) {
     const uint32_t infoPtr = readReaderLE32(reader, gfxTableAddr + index * 4u);
     if (!isValidRomPtr(infoPtr)) return false;
@@ -369,9 +377,9 @@ bool loadCharacterDirections(IMemoryReader& reader,
             width, height, tiles.data(), tiles.size(), palette.data(), palette.size());
         if (!snap.valid()) return false;
         if (std::string(kDirs[f]) == "left") {
-            atlas.storePreloaded(gender, "right", snap.flippedHorizontal());
+            atlas.storePreloaded(gender, "right", snap.flippedHorizontal(), avatarMode);
         }
-        atlas.storePreloaded(gender, kDirs[f], std::move(snap));
+        atlas.storePreloaded(gender, kDirs[f], std::move(snap), avatarMode);
     }
     return true;
 }
@@ -401,12 +409,64 @@ bool GbaSpriteExtractor::loadPairFromROM(IMemoryReader& reader,
         return false;
     }
     SpriteAtlas loaded;
-    if (!loadCharacterDirections(reader, gfxTableAddr, maleIndex, paletteTableAddr, "male", loaded)) {
+    if (!loadCharacterDirections(reader, gfxTableAddr, maleIndex, paletteTableAddr, "male", "walk", loaded)) {
         return false;
     }
-    if (!loadCharacterDirections(reader, gfxTableAddr, femaleIndex, paletteTableAddr, "female", loaded)) {
+    if (!loadCharacterDirections(reader, gfxTableAddr, femaleIndex, paletteTableAddr, "female", "walk", loaded)) {
         return false;
     }
     atlas = std::move(loaded);
     return true;
+}
+
+bool GbaSpriteExtractor::loadPlayerModesFromROM(IMemoryReader& reader,
+                                                 uint32_t gfxTableAddr,
+                                                 uint32_t paletteTableAddr,
+                                                 SpriteAtlas& atlas) {
+    if (!isValidRomPtr(gfxTableAddr) || !isValidRomPtr(paletteTableAddr)) return false;
+    static constexpr std::array<const char*, 7> kModes = {{
+        "walk", "mach_bike", "acro_bike", "surf", "field_move", "fishing", "watering"
+    }};
+    SpriteAtlas loaded;
+    for (uint32_t i = 0; i < kModes.size(); ++i) {
+        if (!loadCharacterDirections(reader, gfxTableAddr, i, paletteTableAddr,
+                                     "male", kModes[i], loaded) ||
+            !loadCharacterDirections(reader, gfxTableAddr, i + 7u, paletteTableAddr,
+                                     "female", kModes[i], loaded)) return false;
+    }
+    atlas = std::move(loaded);
+    return true;
+}
+
+std::string GbaSpriteExtractor::detectAvatarMode(const SpriteSnapshot& current,
+                                                  const std::string& gender,
+                                                  const SpriteAtlas& atlas) {
+    if (!current.valid()) return {};
+    static constexpr std::array<const char*, 3> kModes = {{"mach_bike", "acro_bike", "surf"}};
+    std::string bestMode;
+    double bestScore = 0.0;
+    double bestWalkScore = 0.0;
+    const auto similarity = [&current](const SpriteSnapshot* candidate) {
+        if (!candidate || candidate->width != current.width || candidate->height != current.height) return 0.0;
+        size_t matches = 0;
+        for (size_t i = 0; i < current.pixels.size(); ++i) {
+            if (current.pixels[i] == candidate->pixels[i]) ++matches;
+        }
+        return static_cast<double>(matches) / static_cast<double>(current.pixels.size());
+    };
+    for (const char* mode : kModes) {
+        for (const char* direction : {"down", "up", "left", "right"}) {
+            bestWalkScore = std::max(bestWalkScore, similarity(atlas.resolve(gender, direction, "walk")));
+            const double score = similarity(atlas.resolve(gender, direction, mode));
+            if (score > bestScore) {
+                bestScore = score;
+                bestMode = mode;
+            }
+        }
+    }
+    // Walking poses can share most pixels with bike/surf variants. Require
+    // both an absolute match and a meaningful margin over the walking atlas.
+    return bestScore >= 0.78 && bestScore >= bestWalkScore + 0.04
+               ? bestMode
+               : std::string{};
 }

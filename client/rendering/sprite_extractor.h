@@ -30,13 +30,17 @@ struct SpriteSnapshot {
 class SpriteAtlas {
 public:
     void store(const std::string& gender, const std::string& direction, SpriteSnapshot sprite);
-    void storePreloaded(const std::string& gender, const std::string& direction, SpriteSnapshot sprite);
+    void storePreloaded(const std::string& gender, const std::string& direction, SpriteSnapshot sprite,
+                        const std::string& avatarMode = "walk");
     const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction) const;
+    const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction,
+                                  const std::string& avatarMode) const;
     bool hasPreloaded() const { return preloaded_; }
     void clear();
 
 private:
-    static std::string makeKey(const std::string& gender, const std::string& direction);
+    static std::string makeKey(const std::string& gender, const std::string& direction,
+                               const std::string& avatarMode);
     std::string activeGender_;
     bool preloaded_ = false;
     std::map<std::string, SpriteSnapshot> frames_;
@@ -70,6 +74,19 @@ public:
                                 uint32_t femaleIndex,
                                 uint32_t paletteTableAddr,
                                 SpriteAtlas& atlas);
+
+    // Precarga variantes del jugador desde las entradas consecutivas de la
+    // tabla de gráficos validada para Unbound 2.1.1+.
+    static bool loadPlayerModesFromROM(IMemoryReader& reader,
+                                       uint32_t gfxTableAddr,
+                                       uint32_t paletteTableAddr,
+                                       SpriteAtlas& atlas);
+
+    // Reconoce modos con gráficos distintos (bicicleta/surf) comparando el
+    // OBJ actual con las variantes locales precargadas. Nunca exporta píxeles.
+    static std::string detectAvatarMode(const SpriteSnapshot& current,
+                                        const std::string& gender,
+                                        const SpriteAtlas& atlas);
 
     // Lee DISPCNT, OAM, OBJ VRAM y paleta desde el lector de memoria del core.
     static SpriteSnapshot extractFromMemory(IMemoryReader& reader);

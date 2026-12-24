@@ -97,12 +97,10 @@ bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath)
     loaded_ = true;
     // Precarga ambos géneros y las 4 direcciones directamente desde la ROM local
     // (sin assets en el repo). Si falla, se mantiene fallback al atlas OAM/avatar.
-    GbaSpriteExtractor::loadPairFromROM(*this,
-                                        UnboundAdapter::ADDR_GFX_TABLE,
-                                        UnboundAdapter::GFX_INDEX_MALE,
-                                        UnboundAdapter::GFX_INDEX_FEMALE,
-                                        UnboundAdapter::ADDR_PAL_TABLE,
-                                        spriteAtlas_);
+    GbaSpriteExtractor::loadPlayerModesFromROM(*this,
+                                               UnboundAdapter::ADDR_GFX_TABLE,
+                                               UnboundAdapter::ADDR_PAL_TABLE,
+                                               spriteAtlas_);
     return true;
 }
 
@@ -152,6 +150,12 @@ void EmulatorCore::stepFrame() {
     if (core_ && loaded_ && core_->runFrame) {
         core_->runFrame(core_);
     }
+}
+
+std::string EmulatorCore::detectAvatarMode(const std::string& gender) {
+    if (!core_ || !loaded_ || !spriteAtlas_.hasPreloaded()) return {};
+    return GbaSpriteExtractor::detectAvatarMode(GbaSpriteExtractor::extractFromMemory(*this),
+                                                gender, spriteAtlas_);
 }
 
 FrameBuffer EmulatorCore::renderFrame(const RemotePlayerLayer& layer, uint16_t localX,

@@ -68,6 +68,7 @@ GameState UnboundAdapter::readGameState() {
     else if (dirKeys & kKeyDown) lastDirection_ = "down";
     state.direction = lastDirection_;
     state.movement = dirKeys ? "moving" : "idle";
+    state.avatar_mode = dirKeys && (keys & KEY_B) != 0u ? "run" : "walk";
 
     state.map_id = (static_cast<uint32_t>(mapGroup) << 8) | static_cast<uint32_t>(mapNum);
     state.x = x;

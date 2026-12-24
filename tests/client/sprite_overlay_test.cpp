@@ -1,6 +1,11 @@
 #include <QtTest/QtTest>
 
+#include <algorithm>
+#include <cstddef>
+#include <cstdlib>
 #include <cstdint>
+#include <fstream>
+#include <iterator>
 #include <vector>
 
 #include "client/rendering/remote_players.h"
@@ -223,7 +228,7 @@ private slots:
     void TestLoadPairFromSyntheticROM() {
         class FakeRomReader : public IMemoryReader {
         public:
-            std::vector<uint8_t> rom = std::vector<uint8_t>(0x4000, 0u);
+            std::vector<uint8_t> rom = std::vector<uint8_t>(0x8000, 0u);
             uint32_t read8(uint32_t addr) override {
                 if (addr >= 0x08000000u && addr < 0x08000000u + rom.size()) {
                     return rom[addr - 0x08000000u];
@@ -290,6 +295,144 @@ private slots:
         // Right es espejado horizontal de Left.
         QCOMPARE(atlas.resolve("male", "left")->pixels[0], 0xFF0000FFu);
         QCOMPARE(atlas.resolve("male", "right")->pixels[31], 0xFF0000FFu);
+    }
+
+    void TestSpriteAtlasResolvesAvatarModesAndDetectsVehicle() {
+        SpriteAtlas atlas;
+        SpriteSnapshot walk;
+        walk.width = 2;
+        walk.height = 2;
+        walk.pixels = {1u, 1u, 1u, 1u};
+        SpriteSnapshot bike;
+        bike.width = 2;
+        bike.height = 2;
+        bike.pixels = {2u, 2u, 2u, 2u};
+        atlas.storePreloaded("male", "down", walk);
+        atlas.storePreloaded("male", "down", bike, "mach_bike");
+        QVERIFY(atlas.resolve("male", "down", "run") != nullptr);
+        QCOMPARE(atlas.resolve("male", "down", "run")->pixels[0], 1u);
+        QCOMPARE(atlas.resolve("male", "down", "mach_bike")->pixels[0], 2u);
+        QCOMPARE(GbaSpriteExtractor::detectAvatarMode(bike, "male", atlas), std::string("mach_bike"));
+    }
+
+    void TestLoadAllPlayerModesFromSyntheticROM() {
+        class FakeRomReader : public IMemoryReader {
+        public:
+            std::vector<uint8_t> rom = std::vector<uint8_t>(0x8000, 0u);
+            uint32_t read8(uint32_t addr) override {
+                if (addr >= 0x08000000u && addr < 0x08000000u + rom.size())
+                    return rom[addr - 0x08000000u];
+                return 0u;
+            }
+            void put16(uint32_t addr, uint16_t value) {
+                const size_t offset = addr - 0x08000000u;
+                rom[offset] = static_cast<uint8_t>(value & 0xFFu);
+                rom[offset + 1u] = static_cast<uint8_t>(value >> 8);
+            }
+            void put32(uint32_t addr, uint32_t value) {
+                for (int i = 0; i < 4; ++i)
+                    rom[addr - 0x08000000u + static_cast<size_t>(i)] = static_cast<uint8_t>(value >> (i * 8));
+            }
+        } reader;
+
+        constexpr uint32_t kGfxTable = 0x08000100u;
+        constexpr uint32_t kPalTable = 0x08000200u;
+        constexpr uint32_t kPalData = 0x08000300u;
+        reader.put32(kPalTable, kPalData);
+        reader.put16(kPalTable + 4u, 0x1100u);
+        for (uint16_t color = 1; color < 16u; ++color)
+            reader.put16(kPalData + color * 2u, static_cast<uint16_t>(color * 0x421u));
+
+        for (uint32_t index = 0; index < 14u; ++index) {
+            const uint32_t info = 0x08000400u + index * 0x40u;
+            const uint32_t images = 0x08000A00u + index * 0x20u;
+            reader.put32(kGfxTable + index * 4u, info);
+            reader.put16(info + 2u, 0x1100u);
+            reader.put16(info + 6u, 0x0200u);
+            reader.put16(info + 8u, 32u);
+            reader.put16(info + 10u, 32u);
+            reader.put32(info + 0x1Cu, images);
+            for (uint32_t direction = 0; direction < 3u; ++direction) {
+                const uint32_t tiles = 0x08001000u + index * 0x600u + direction * 0x200u;
+                reader.put32(images + direction * 8u, tiles);
+                reader.put16(images + direction * 8u + 4u, 0x0200u);
+                const uint8_t pixelIndex = static_cast<uint8_t>((index % 14u) + 1u);
+                std::fill_n(reader.rom.begin() + static_cast<std::ptrdiff_t>(tiles - 0x08000000u),
+                            0x0200u, static_cast<uint8_t>(pixelIndex | (pixelIndex << 4)));
+            }
+        }
+
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, kGfxTable, kPalTable, atlas));
+        QVERIFY(atlas.hasPreloaded());
+        QVERIFY(atlas.resolve("male", "down", "mach_bike") != nullptr);
+        QVERIFY(atlas.resolve("female", "up", "surf") != nullptr);
+        const SpriteSnapshot* bike = atlas.resolve("male", "down", "mach_bike");
+        QCOMPARE(GbaSpriteExtractor::detectAvatarMode(*bike, "male", atlas), std::string("mach_bike"));
+    }
+
+    void TestLoadAndClassifyModesFromLocalUnboundROM() {
+        const char* romPath = std::getenv("PPW_UNBOUND_ROM");
+        if (!romPath || !*romPath) QSKIP("Set PPW_UNBOUND_ROM to a user-owned Unbound ROM for this local integration check.");
+
+        std::ifstream input(romPath, std::ios::binary);
+        QVERIFY(input.good());
+        class FileRomReader : public IMemoryReader {
+        public:
+            explicit FileRomReader(std::vector<uint8_t> bytes) : bytes_(std::move(bytes)) {}
+            uint32_t read8(uint32_t addr) override {
+                if (addr < 0x08000000u) return 0u;
+                const size_t offset = static_cast<size_t>(addr - 0x08000000u);
+                return offset < bytes_.size() ? bytes_[offset] : 0u;
+            }
+        private:
+            std::vector<uint8_t> bytes_;
+        } reader(std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {}));
+
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(
+            reader, UnboundAdapter::ADDR_GFX_TABLE, UnboundAdapter::ADDR_PAL_TABLE, atlas));
+        static const char* const genders[] = {"male", "female"};
+        static const char* const modes[] = {
+            "walk", "mach_bike", "acro_bike", "surf", "field_move", "fishing", "watering"
+        };
+        static const char* const directions[] = {"down", "up", "left", "right"};
+        for (const char* gender : genders) {
+            for (const char* mode : modes) {
+                for (const char* direction : directions) {
+                    const SpriteSnapshot* sprite = atlas.resolve(gender, direction, mode);
+                    QVERIFY2(sprite && sprite->valid(), mode);
+                }
+            }
+            for (const char* direction : directions) {
+                const SpriteSnapshot* walking = atlas.resolve(gender, direction, "walk");
+                QVERIFY(walking && walking->valid());
+                QVERIFY(GbaSpriteExtractor::detectAvatarMode(*walking, gender, atlas).empty());
+                for (const char* mode : {"mach_bike", "acro_bike", "surf"}) {
+                    const SpriteSnapshot* sprite = atlas.resolve(gender, direction, mode);
+                    QVERIFY(sprite && sprite->valid());
+                    QCOMPARE(GbaSpriteExtractor::detectAvatarMode(*sprite, gender, atlas), std::string(mode));
+                }
+            }
+        }
+
+        RemotePlayerLayer layer;
+        GameState local;
+        local.valid = true;
+        local.map_id = 1u;
+        local.x = 10u;
+        local.y = 10u;
+        layer.updateLocal(local);
+        GameState remote = local;
+        remote.gender = "female";
+        remote.direction = "down";
+        remote.movement = "moving";
+        remote.avatar_mode = "surf";
+        layer.onPlayerStateUpdate(PlayerState{"remote", remote, 1000u});
+        std::vector<uint32_t> framebuffer(240u * 160u, 0u);
+        FrameBuffer frame{framebuffer.data(), 240u, 240, 160};
+        SpriteOverlay::drawWithAtlas(frame, layer, 10u, 10u, 1000u, atlas);
+        QVERIFY(countChanged(framebuffer) > 0u);
     }
 };
 

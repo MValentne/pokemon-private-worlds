@@ -148,7 +148,8 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
         const auto pos = layer.interpolate(player, now_ms);
         const auto origin = tileToScreen(pos.first, pos.second, localX, localY,
                                          frame.width, frame.height);
-        const SpriteSnapshot* sprite = atlas.resolve(player.state.gender, player.state.direction);
+        const SpriteSnapshot* sprite = atlas.resolve(player.state.gender, player.state.direction,
+                                                      player.state.avatar_mode);
         const bool useSnapshot = sprite && sprite->valid();
         const int spriteW = useSnapshot ? sprite->width : kTileSize;
         const int spriteH = useSnapshot ? sprite->height : kTileSize;
@@ -161,7 +162,10 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
         if (x0 >= x1 || y0 >= y1) continue;
         const uint32_t color = playerColor(player.player_id);
         if (useSnapshot) {
-            drawSnapshot(frame, origin.first, origin.second, *sprite, color);
+            const int runBob = player.state.avatar_mode == "run" && player.state.movement == "moving"
+                                   ? static_cast<int>((now_ms / 100u) % 2u)
+                                   : 0;
+            drawSnapshot(frame, origin.first, origin.second + runBob, *sprite, color);
         } else {
             drawAvatar(frame, origin.first, origin.second, player.state.direction, color);
         }

@@ -28,6 +28,7 @@ public:
                             uint16_t localY, uint64_t now_ms,
                             const std::string& localGender = {},
                             const std::string& localDirection = {});
+    std::string detectAvatarMode(const std::string& gender);
     bool saveState(const std::string& path);
     bool closeROM();
     bool isLoaded() const;

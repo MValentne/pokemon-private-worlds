@@ -14,6 +14,9 @@ struct GameState {
     std::string movement;
     bool valid = false;
     std::string gender = "unknown";
+    // Estado visual independiente de las coordenadas: walk/run/mach_bike/
+    // acro_bike/surf/field_move/fishing/watering.
+    std::string avatar_mode = "walk";
 };
 
 class IGameAdapter {
@@ -44,6 +47,7 @@ public:
     static constexpr uint32_t ADDR_SAVE_BLOCK1_PTR = 0x03005008;
     static constexpr uint32_t ADDR_SAVE_BLOCK2_PTR = 0x0300500C;
     static constexpr uint32_t ADDR_HELD_KEYS = 0x03003118;
+    static constexpr uint16_t KEY_B = 0x0002;
     static constexpr uint32_t ADDR_GFX_TABLE = 0x088110E0;
     static constexpr uint32_t ADDR_PAL_TABLE = 0x08EB9E9C;
     static constexpr uint32_t GFX_INDEX_MALE = 0;

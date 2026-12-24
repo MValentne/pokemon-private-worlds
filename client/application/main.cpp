@@ -498,6 +498,8 @@ private:
             player.state.movement = payload.value(QStringLiteral("movement")).toString().toStdString();
             const QString gender = payload.value(QStringLiteral("gender")).toString().trimmed();
             player.state.gender = gender.isEmpty() ? "unknown" : gender.toStdString();
+            const QString avatarMode = payload.value(QStringLiteral("avatar_mode")).toString().trimmed();
+            player.state.avatar_mode = avatarMode.isEmpty() ? "walk" : avatarMode.toStdString();
             player.state.valid = true;
             // Usa tiempo local de recepción para timeout/interpolación: el reloj del otro cliente
             // puede tener un desfase distinto aunque el payload incluya su timestamp.
@@ -521,7 +523,9 @@ private:
 
     void updateGame() {
         if (!emulator_.isLoaded() || !adapter_) return;
-        const auto state = adapter_->readGameState();
+        auto state = adapter_->readGameState();
+        const std::string detectedAvatar = emulator_.detectAvatarMode(state.gender);
+        if (!detectedAvatar.empty()) state.avatar_mode = detectedAvatar;
         remotePlayers_.updateLocal(state);
         if (joinedRoom_ && network_.isConnected() && session_.shouldBroadcast(elapsed_.elapsed(), state)) {
             PlayerState local{playerID_.toStdString(), state,
