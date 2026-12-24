@@ -28,6 +28,7 @@ std::string Session::serializeStateUpdate(const PlayerState& player) const {
     obj.insert("y", player.state.y);
     obj.insert("direction", QString::fromStdString(player.state.direction));
     obj.insert("movement", QString::fromStdString(player.state.movement));
+    obj.insert("gender", QString::fromStdString(player.state.gender.empty() ? "unknown" : player.state.gender));
     obj.insert("timestamp_ms", static_cast<qint64>(player.timestamp_ms));
     return QJsonDocument(obj).toJson(QJsonDocument::Compact).toStdString();
 }

@@ -3,7 +3,9 @@ package packages
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
+	"hash/crc32"
 	"os"
 	"path/filepath"
 	"testing"
@@ -116,5 +118,150 @@ func TestApplyIPSProducesExpectedBytes(t *testing.T) {
 	want := []byte("original XXse rom")
 	if !bytes.Equal(got, want) {
 		t.Fatalf("patched = %q, want %q", got, want)
+	}
+}
+
+func writeUPSVarInt(buf *bytes.Buffer, v uint64) {
+	for {
+		x := byte(v & 0x7f)
+		v >>= 7
+		if v == 0 {
+			buf.WriteByte(x | 0x80)
+			return
+		}
+		buf.WriteByte(x)
+		v--
+	}
+}
+
+func buildUPSPatch(base, target []byte) []byte {
+	var buf bytes.Buffer
+	buf.WriteString("UPS1")
+	writeUPSVarInt(&buf, uint64(len(base)))
+	writeUPSVarInt(&buf, uint64(len(target)))
+
+	var offset int
+	maxLen := len(target)
+	i := 0
+	for i < maxLen {
+		var b byte
+		if i < len(base) {
+			b = base[i]
+		}
+		if b == target[i] {
+			i++
+			continue
+		}
+		writeUPSVarInt(&buf, uint64(i-offset))
+		for i < maxLen {
+			var src byte
+			if i < len(base) {
+				src = base[i]
+			}
+			diff := src ^ target[i]
+			if diff == 0 {
+				break
+			}
+			buf.WriteByte(diff)
+			i++
+		}
+		buf.WriteByte(0)
+		offset = i + 1
+		i++
+	}
+
+	var crc [4]byte
+	binary.LittleEndian.PutUint32(crc[:], crc32.ChecksumIEEE(base))
+	buf.Write(crc[:])
+	binary.LittleEndian.PutUint32(crc[:], crc32.ChecksumIEEE(target))
+	buf.Write(crc[:])
+	binary.LittleEndian.PutUint32(crc[:], crc32.ChecksumIEEE(buf.Bytes()))
+	buf.Write(crc[:])
+	return buf.Bytes()
+}
+
+func TestApplyUPSProducesExpectedBytes(t *testing.T) {
+	baseData := []byte("original base rom")
+	want := []byte("orXXinal base rYZ")
+	base := writeTemp(t, baseData)
+	patch := writeTemp(t, buildUPSPatch(baseData, want))
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err != nil {
+		t.Fatalf("ApplyPatch UPS: %v", err)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read result: %v", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("patched = %q, want %q", got, want)
+	}
+}
+
+func TestApplyUPSExpandsTargetSize(t *testing.T) {
+	baseData := []byte("short")
+	want := []byte("short-and-longer-rom")
+	base := writeTemp(t, baseData)
+	patch := writeTemp(t, buildUPSPatch(baseData, want))
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err != nil {
+		t.Fatalf("ApplyPatch UPS expand: %v", err)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read result: %v", err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatalf("patched = %q, want %q", got, want)
+	}
+}
+
+func TestApplyUPSRejectsWrongBaseCRC(t *testing.T) {
+	baseData := []byte("original base rom")
+	patchData := buildUPSPatch([]byte("otherXXX base rom"), []byte("otherXXX base rYZ"))
+	base := writeTemp(t, baseData)
+	patch := writeTemp(t, patchData)
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err == nil {
+		t.Fatal("expected error when UPS input CRC does not match base ROM")
+	}
+	if _, statErr := os.Stat(out); !os.IsNotExist(statErr) {
+		t.Fatalf("output file should not exist on CRC mismatch, stat err = %v", statErr)
+	}
+}
+
+func TestApplyUPSRejectsCorruptPatchCRC(t *testing.T) {
+	baseData := []byte("original base rom")
+	patchData := buildUPSPatch(baseData, []byte("original XXse rom"))
+	patchData[4] ^= 0x01
+	base := writeTemp(t, baseData)
+	patch := writeTemp(t, patchData)
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err == nil {
+		t.Fatal("expected error when UPS patch CRC is corrupt")
+	}
+}
+
+func TestApplyUPSRejectsWrongOutputCRC(t *testing.T) {
+	baseData := []byte("original base rom")
+	patchData := buildUPSPatch(baseData, []byte("original XXse rom"))
+	footerStart := len(patchData) - 12
+	patchData[footerStart+4] ^= 0xff // corrompe output CRC32
+	binary.LittleEndian.PutUint32(patchData[len(patchData)-4:], crc32.ChecksumIEEE(patchData[:len(patchData)-4]))
+	base := writeTemp(t, baseData)
+	patch := writeTemp(t, patchData)
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err == nil {
+		t.Fatal("expected error when UPS output CRC does not match result")
+	}
+}
+
+func TestApplyPatchRejectsUnknownFormat(t *testing.T) {
+	baseData := []byte("original base rom")
+	base := writeTemp(t, baseData)
+	patch := writeTemp(t, []byte("BPS1not-supported-yet"))
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err == nil {
+		t.Fatal("expected error for unsupported patch format")
 	}
 }

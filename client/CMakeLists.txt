@@ -28,6 +28,8 @@ add_library(ppw_client_core STATIC
   networking/websocket_client.h
   rendering/remote_players.cpp
   rendering/remote_players.h
+  rendering/sprite_extractor.cpp
+  rendering/sprite_extractor.h
   rendering/sprite_overlay.cpp
   rendering/sprite_overlay.h)
 target_include_directories(ppw_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_INCLUDE_DIR})

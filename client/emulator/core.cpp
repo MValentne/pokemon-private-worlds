@@ -80,16 +80,19 @@ bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath)
     if (!savePath.empty()) {
         const std::filesystem::path target(savePath);
         std::error_code ec;
-        std::filesystem::create_directories(target.parent_path(), ec);
-        const bool exists = !ec && std::filesystem::exists(target, ec);
-        const uintmax_t size = exists && !ec ? std::filesystem::file_size(target, ec) : 0;
-        if (ec || (exists && size > 0 && !backupSave(savePath)) ||
-            !mCoreLoadSaveFile(core_, savePath.c_str(), false)) {
+        if (!target.parent_path().empty()) {
+            std::filesystem::create_directories(target.parent_path(), ec);
+        }
+        const SaveFileStatus saveStatus = ec ? SaveFileStatus::IOError : validateSaveFile(savePath);
+        const bool backupOk = (saveStatus == SaveFileStatus::Missing) ||
+                              (saveStatus == SaveFileStatus::Valid && backupSave(savePath));
+        if (!backupOk || !mCoreLoadSaveFile(core_, savePath.c_str(), false)) {
             core_->unloadROM(core_);
             return false;
         }
     }
     framebufferReady_ = false;
+    spriteAtlas_.clear();
     ensureFramebuffer();
     loaded_ = true;
     return true;
@@ -107,6 +110,7 @@ bool EmulatorCore::closeROM() {
     core_->unloadROM(core_);
     loaded_ = false;
     framebufferReady_ = false;
+    spriteAtlas_.clear();
     return true;
 }
 
@@ -143,7 +147,9 @@ void EmulatorCore::stepFrame() {
 }
 
 FrameBuffer EmulatorCore::renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
-                                      uint16_t localY, uint64_t now_ms) {
+                                      uint16_t localY, uint64_t now_ms,
+                                      const std::string& localGender,
+                                      const std::string& localDirection) {
     stepFrame();
     ensureFramebuffer();
     if (!framebufferReady_) {
@@ -151,7 +157,17 @@ FrameBuffer EmulatorCore::renderFrame(const RemotePlayerLayer& layer, uint16_t l
     }
     FrameBuffer frame{framebuffer_.data(), static_cast<size_t>(kGBAWidth),
                       kGBAWidth, kGBAHeight};
-    SpriteOverlay::draw(frame, layer, localX, localY, now_ms);
+    if ((localGender == "male" || localGender == "female") &&
+        (localDirection == "down" || localDirection == "up" ||
+         localDirection == "left" || localDirection == "right")) {
+        SpriteSnapshot localSprite = GbaSpriteExtractor::extractFromMemory(*this);
+        if (localSprite.valid()) {
+            spriteAtlas_.store(localGender, localDirection, std::move(localSprite));
+        }
+    }
+    if (!layer.visiblePlayers().empty()) {
+        SpriteOverlay::drawWithAtlas(frame, layer, localX, localY, now_ms, spriteAtlas_);
+    }
     return frame;
 }
 

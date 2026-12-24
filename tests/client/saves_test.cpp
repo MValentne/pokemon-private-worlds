@@ -61,6 +61,43 @@ private slots:
         QVERIFY(!backupSave(empty));
         QVERIFY(backupsIn(dir.path().toStdString(), "vacio.sav").empty());
     }
+
+    void TestValidateSaveFileStates() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string base = dir.path().toStdString();
+
+        QCOMPARE(validateSaveFile(""), SaveFileStatus::IOError);
+        QCOMPARE(validateSaveFile(base + "/nuevo.sav"), SaveFileStatus::Missing);
+
+        const std::string valid = base + "/valido.sav";
+        {
+            std::ofstream out(valid, std::ios::binary);
+            std::string data(131072, '\x11');
+            out.write(data.data(), static_cast<std::streamsize>(data.size()));
+        }
+        QCOMPARE(validateSaveFile(valid), SaveFileStatus::Valid);
+
+        const std::string empty = base + "/vacio.sav";
+        {
+            std::ofstream out(empty, std::ios::binary);
+        }
+        QCOMPARE(validateSaveFile(empty), SaveFileStatus::Empty);
+
+        const std::string folder = base + "/carpeta.sav";
+        std::filesystem::create_directory(folder);
+        QCOMPARE(validateSaveFile(folder), SaveFileStatus::NotRegular);
+        QVERIFY(!backupSave(folder));
+
+        const std::string tooLarge = base + "/gigante.sav";
+        {
+            std::ofstream out(tooLarge, std::ios::binary);
+            std::string data(256u * 1024u + 1u, '\x22');
+            out.write(data.data(), static_cast<std::streamsize>(data.size()));
+        }
+        QCOMPARE(validateSaveFile(tooLarge), SaveFileStatus::TooLarge);
+        QVERIFY(!backupSave(tooLarge));
+    }
 };
 
 QTEST_MAIN(SavesTest)

@@ -95,6 +95,38 @@ void drawAvatar(FrameBuffer& frame, int originX, int originY,
     }
 }
 
+void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
+                  const SpriteSnapshot& sprite, uint32_t badgeColor) {
+    // Ancla la base del sprite al borde inferior del tile (16x32 / 32x32 en Gen III).
+    const int drawX = tileOriginX + (SpriteOverlay::kTileSize - sprite.width) / 2;
+    const int drawY = tileOriginY + SpriteOverlay::kTileSize - sprite.height;
+
+    for (int y = 0; y < sprite.height; ++y) {
+        const int py = drawY + y;
+        if (py < 0 || py >= frame.height) continue;
+        for (int x = 0; x < sprite.width; ++x) {
+            const uint32_t color = sprite.pixels[static_cast<size_t>(y) * static_cast<size_t>(sprite.width) +
+                                                 static_cast<size_t>(x)];
+            if (color == 0u) continue;
+            const int px = drawX + x;
+            if (px < 0 || px >= frame.width) continue;
+            frame.pixels[static_cast<size_t>(py) * frame.stride + static_cast<size_t>(px)] = color;
+        }
+    }
+
+    // Marcador mínimo sobre la cabeza para distinguir al jugador remoto del local.
+    const int markerX = tileOriginX + SpriteOverlay::kTileSize / 2;
+    const int markerY = drawY - 2;
+    if (markerY >= 0 && markerY < frame.height) {
+        for (int dx = -1; dx <= 1; ++dx) {
+            const int px = markerX + dx;
+            if (px >= 0 && px < frame.width) {
+                frame.pixels[static_cast<size_t>(markerY) * frame.stride + static_cast<size_t>(px)] = badgeColor;
+            }
+        }
+    }
+}
+
 } // namespace
 
 std::pair<int, int> SpriteOverlay::tileToScreen(double tileX, double tileY,
@@ -105,8 +137,9 @@ std::pair<int, int> SpriteOverlay::tileToScreen(double tileX, double tileY,
     return {x, y};
 }
 
-void SpriteOverlay::draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
-                         uint16_t localX, uint16_t localY, uint64_t now_ms) {
+void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& layer,
+                                  uint16_t localX, uint16_t localY, uint64_t now_ms,
+                                  const SpriteAtlas& atlas) {
     if (!frame.pixels || frame.stride < static_cast<size_t>(frame.width) ||
         frame.width <= 0 || frame.height <= 0) {
         return;
@@ -115,12 +148,52 @@ void SpriteOverlay::draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
         const auto pos = layer.interpolate(player, now_ms);
         const auto origin = tileToScreen(pos.first, pos.second, localX, localY,
                                          frame.width, frame.height);
-        const int x0 = std::max(0, origin.first);
-        const int y0 = std::max(0, origin.second);
-        const int x1 = std::min(frame.width, origin.first + kTileSize);
-        const int y1 = std::min(frame.height, origin.second + kTileSize);
+        const SpriteSnapshot* sprite = atlas.resolve(player.state.gender, player.state.direction);
+        const bool useSnapshot = sprite && sprite->valid();
+        const int spriteW = useSnapshot ? sprite->width : kTileSize;
+        const int spriteH = useSnapshot ? sprite->height : kTileSize;
+        const int drawX = useSnapshot ? (origin.first + (kTileSize - spriteW) / 2) : origin.first;
+        const int drawY = useSnapshot ? (origin.second + kTileSize - spriteH) : origin.second;
+        const int x0 = std::max(0, drawX);
+        const int y0 = std::max(0, drawY);
+        const int x1 = std::min(frame.width, drawX + spriteW);
+        const int y1 = std::min(frame.height, drawY + spriteH);
         if (x0 >= x1 || y0 >= y1) continue;
-        drawAvatar(frame, origin.first, origin.second, player.state.direction,
-                   playerColor(player.player_id));
+        const uint32_t color = playerColor(player.player_id);
+        if (useSnapshot) {
+            drawSnapshot(frame, origin.first, origin.second, *sprite, color);
+        } else {
+            drawAvatar(frame, origin.first, origin.second, player.state.direction, color);
+        }
+    }
+}
+
+void SpriteOverlay::draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
+                         uint16_t localX, uint16_t localY, uint64_t now_ms,
+                         const SpriteSnapshot* remoteSprite) {
+    if (!frame.pixels || frame.stride < static_cast<size_t>(frame.width) ||
+        frame.width <= 0 || frame.height <= 0) {
+        return;
+    }
+    const bool useSnapshot = remoteSprite && remoteSprite->valid();
+    for (const auto& player : layer.visiblePlayers()) {
+        const auto pos = layer.interpolate(player, now_ms);
+        const auto origin = tileToScreen(pos.first, pos.second, localX, localY,
+                                         frame.width, frame.height);
+        const int spriteW = useSnapshot ? remoteSprite->width : kTileSize;
+        const int spriteH = useSnapshot ? remoteSprite->height : kTileSize;
+        const int drawX = useSnapshot ? (origin.first + (kTileSize - spriteW) / 2) : origin.first;
+        const int drawY = useSnapshot ? (origin.second + kTileSize - spriteH) : origin.second;
+        const int x0 = std::max(0, drawX);
+        const int y0 = std::max(0, drawY);
+        const int x1 = std::min(frame.width, drawX + spriteW);
+        const int y1 = std::min(frame.height, drawY + spriteH);
+        if (x0 >= x1 || y0 >= y1) continue;
+        const uint32_t color = playerColor(player.player_id);
+        if (useSnapshot) {
+            drawSnapshot(frame, origin.first, origin.second, *remoteSprite, color);
+        } else {
+            drawAvatar(frame, origin.first, origin.second, player.state.direction, color);
+        }
     }
 }

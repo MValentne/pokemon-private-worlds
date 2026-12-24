@@ -13,6 +13,7 @@ struct GameState {
     std::string direction;
     std::string movement;
     bool valid = false;
+    std::string gender = "unknown";
 };
 
 class IGameAdapter {

@@ -3,12 +3,16 @@
 package packages
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -95,8 +99,8 @@ func VerifySHA256(path, expected string) (bool, error) {
 	return subtle.ConstantTimeCompare([]byte(strings.ToLower(got)), []byte(strings.ToLower(expected))) == 1, nil
 }
 
-// ApplyPatch valida el hash de la ROM base antes de aplicar un parche IPS y
-// escribe el resultado de forma atómica. Otros formatos (p. ej. BPS) requieren
+// ApplyPatch valida el hash de la ROM base antes de aplicar un parche IPS o UPS1
+// y escribe el resultado de forma atómica. Otros formatos (p. ej. BPS) requieren
 // soporte explícito antes de habilitarse.
 func ApplyPatch(basePath, patchPath, outPath, expectedBaseSHA256 string) error {
 	ok, err := VerifySHA256(basePath, expectedBaseSHA256)
@@ -114,7 +118,15 @@ func ApplyPatch(basePath, patchPath, outPath, expectedBaseSHA256 string) error {
 	if err != nil {
 		return err
 	}
-	result, err := applyIPS(base, patch)
+	var result []byte
+	switch {
+	case bytes.HasPrefix(patch, []byte("PATCH")):
+		result, err = applyIPS(base, patch)
+	case bytes.HasPrefix(patch, []byte("UPS1")):
+		result, err = applyUPS(base, patch)
+	default:
+		err = errors.New("formato de parche no soportado: se requiere IPS o UPS1")
+	}
 	if err != nil {
 		return err
 	}
@@ -161,4 +173,114 @@ func applyIPS(base, patch []byte) ([]byte, error) {
 		i += size
 	}
 	return nil, errors.New("parche IPS sin marcador EOF")
+}
+
+const maxUPSROMSize = 128 << 20
+
+func readUPSVarInt(data []byte, pos int) (uint64, int, error) {
+	var result uint64
+	var shift uint64 = 1
+	for {
+		if pos >= len(data) {
+			return 0, pos, errors.New("parche UPS truncado en entero variable")
+		}
+		x := uint64(data[pos])
+		pos++
+		add := (x & 0x7f) * shift
+		if math.MaxUint64-result < add {
+			return 0, pos, errors.New("parche UPS con entero variable fuera de rango")
+		}
+		result += add
+		if x&0x80 != 0 {
+			return result, pos, nil
+		}
+		if shift > math.MaxUint64>>7 {
+			return 0, pos, errors.New("parche UPS con entero variable fuera de rango")
+		}
+		shift <<= 7
+		if math.MaxUint64-result < shift {
+			return 0, pos, errors.New("parche UPS con entero variable fuera de rango")
+		}
+		result += shift
+	}
+}
+
+func applyUPS(base, patch []byte) ([]byte, error) {
+	const footerSize = 12
+	if len(patch) < 4+2+footerSize || string(patch[:4]) != "UPS1" {
+		return nil, errors.New("formato de parche no soportado o truncado: se requiere UPS1")
+	}
+	footerStart := len(patch) - footerSize
+	expectedInputCRC := binary.LittleEndian.Uint32(patch[footerStart : footerStart+4])
+	expectedOutputCRC := binary.LittleEndian.Uint32(patch[footerStart+4 : footerStart+8])
+	expectedPatchCRC := binary.LittleEndian.Uint32(patch[footerStart+8 : footerStart+12])
+
+	if crc32.ChecksumIEEE(patch[:len(patch)-4]) != expectedPatchCRC {
+		return nil, errors.New("parche UPS corrupto: CRC32 del parche inválido")
+	}
+	if crc32.ChecksumIEEE(base) != expectedInputCRC {
+		return nil, errors.New("la rom base no coincide con el CRC32 esperado por el parche UPS")
+	}
+
+	pos := 4
+	body := patch[:footerStart]
+	sourceSize, nextPos, err := readUPSVarInt(body, pos)
+	if err != nil {
+		return nil, err
+	}
+	pos = nextPos
+	targetSize, nextPos, err := readUPSVarInt(body, pos)
+	if err != nil {
+		return nil, err
+	}
+	pos = nextPos
+
+	if uint64(len(base)) != sourceSize {
+		return nil, errors.New("el tamaño de la rom base no coincide con el parche UPS")
+	}
+	if targetSize > maxUPSROMSize {
+		return nil, errors.New("el tamaño de salida declarado por el parche UPS excede el límite soportado")
+	}
+
+	out := make([]byte, int(targetSize))
+	copy(out, base)
+
+	var offset uint64
+	for pos < len(body) {
+		rel, nextPos, err := readUPSVarInt(body, pos)
+		if err != nil {
+			return nil, err
+		}
+		pos = nextPos
+		if math.MaxUint64-offset < rel {
+			return nil, errors.New("parche UPS con desplazamiento fuera de rango")
+		}
+		offset += rel
+		if offset >= targetSize {
+			return nil, errors.New("parche UPS con desplazamiento fuera del tamaño de salida")
+		}
+		terminated := false
+		for pos < len(body) {
+			b := body[pos]
+			pos++
+			if b == 0 {
+				offset++
+				terminated = true
+				break
+			}
+			if offset >= targetSize {
+				return nil, errors.New("parche UPS excede el tamaño de salida")
+			}
+			out[int(offset)] ^= b
+			offset++
+		}
+		if !terminated {
+			return nil, errors.New("parche UPS truncado: bloque sin terminador")
+		}
+	}
+
+	if crc32.ChecksumIEEE(out) != expectedOutputCRC {
+		return nil, errors.New("la rom resultante no coincide con el CRC32 esperado por el parche UPS")
+	}
+	return out, nil
 }

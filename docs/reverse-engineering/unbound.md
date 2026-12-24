@@ -40,6 +40,7 @@ Unbound; la primera entrada apunta a `SaveBlock2` (`size=0x0F24`) y la segunda a
 | Dirección provisional | `0x03003118` (`gMain.heldKeys`, bits `0x10/0x20/0x40/0x80`) | máscara `u16` → `right/left/up/down`; conserva la última dirección al soltar | derivada de entrada, no de `ObjectEvent` | Entrada de juego verificada; facing real pendiente |
 | Estado de movimiento provisional | `0x03003118` (`gMain.heldKeys`, bits direccionales) | máscara `u16` → `moving/idle` | `moving` si alguna direccional activa; `idle` si no | Derivada de entrada; movimiento real del avatar pendiente |
 | Estado de warp / transición | `*gSaveBlock1Ptr + 0x06` (`warpId`) | `s8` | `0xFF` = sin warp activo; `0..254` = warp en curso | En estado estable: `warpId = 0xFF` (`location` byte `+0x06`) |
+| Género del jugador | `*gSaveBlock2Ptr + 0x08` (`playerGender`) | `u8` | `0 = male`, `1 = female` | Verificado empíricamente con dos clientes locales (uno masculino y otro femenino): el atlas por género dejó de clonar el sprite opuesto y ambos mostraron dirección simétrica |
 
 **Limitación documentada:** `direction` y `movement` se derivan de `gMain.heldKeys`
 (entrada verificada), no del `facingDirection`/`movementActionId` de `struct ObjectEvent`.
@@ -66,6 +67,7 @@ libmgba (sonda C++ local) · Ghidra · ImHex · Python · Git
 ## Notas
 
 - La estrategia del MVP es externa (leer memoria del emulador, sin modificar la ROM).
+- Para mostrar el sprite del personaje sin incluir assets del juego en el repo, `GbaSpriteExtractor` lee en tiempo de ejecución el OBJ centrado desde hardware GBA estándar: `DISPCNT` (`0x04000000`), paleta OBJ (`0x05000200`), VRAM OBJ (`0x06010000`) y OAM (`0x07000000`). Si no hay un OBJ válido centrado (p. ej. menús o combate), el overlay usa el avatar pixelado original.
 - Todo cambio de versión de Unbound exige una nueva ficha y un nuevo `package_version`, con su propio SHA-256.
 - Copias locales de trabajo del usuario (fuera del repo, **nunca versionar**): `~/Games/Pokemon Private Worlds/roms/unbound-2.1.1-patched.gba`, `~/Games/Pokemon Private Worlds/roms/firered-base.gba`, `~/Games/Pokemon Private Worlds/patches/Pokemon Unbound Official.ups`. Ver `README.md` de esa carpeta para hashes e inventario.
-- El parche oficial de Unbound 2.1.1+ está en formato **UPS**; `server/packages/manifest.go` implementa solo IPS por ahora.
+- El parche oficial de Unbound 2.1.1+ está en formato **UPS**; `server/packages/manifest.go` soporta ahora IPS y UPS1 (`go test ./server/packages/...` 12/12 en verde; falta integrar el flujo guiado en la UI).

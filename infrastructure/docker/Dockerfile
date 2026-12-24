@@ -4,7 +4,8 @@ FROM golang:1.24-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
-COPY protocol server ./
+COPY protocol ./protocol
+COPY server ./server
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/ppw-server ./server/cmd/server
 
 FROM gcr.io/distroless/static-debian12:nonroot

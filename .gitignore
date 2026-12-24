@@ -1,19 +1,59 @@
 # Build outputs
-build/, out/, dist/, *.o, *.obj, *.a, *.so, *.dylib, *.dll, *.exe
-CMakeCache.txt, CMakeFiles/, Makefile, *.qm, moc_*, ui_*.h
+build/
+out/
+dist/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.dll
+*.exe
+CMakeCache.txt
+CMakeFiles/
+Makefile
+*.qm
+moc_*
+ui_*.h
 
 # IDE / editor
-.vscode/, .idea/, *.user, *.suo, .DS_Store, *.swp
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+*.swp
 
 # Secretos y configuración local
-.env, *.env, *.pem, *.key, credentials.json
+.env
+*.env
+*.pem
+*.key
+credentials.json
 
 # ROMs, parches protegidos, guardados y artefactos de juego
 # Nunca commitear archivos de juegos comerciales ni ROMs parcheadas.
-*.gba, *.gb, *.gbc, *.nds, *.sav, *.srm, *.rtc, *.state, *.ss1, *.ss2
-*.ips, *.bps, *.ups, *.xdelta, *.xdelta3
+*.gba
+*.gb
+*.gbc
+*.nds
+*.sav
+*.srm
+*.rtc
+*.state
+*.ss1
+*.ss2
+*.ips
+*.bps
+*.ups
+*.xdelta
+*.xdelta3
 packages/patches/*
 !packages/patches/.gitkeep
 
 # Runtime / logs
-*.log, .cache/, coverage/, .pytest_cache/, __pycache__/
+*.log
+.cache/
+coverage/
+.pytest_cache/
+__pycache__/

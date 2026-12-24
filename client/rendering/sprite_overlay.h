@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "client/rendering/remote_players.h"
+#include "client/rendering/sprite_extractor.h"
 
 // Frame GBA en formato mColor de mGBA (32 bits, 240x160).
 struct FrameBuffer {
@@ -27,7 +28,12 @@ public:
                                             int width, int height);
 
     static void draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
-                     uint16_t localX, uint16_t localY, uint64_t now_ms);
+                     uint16_t localX, uint16_t localY, uint64_t now_ms,
+                     const SpriteSnapshot* remoteSprite = nullptr);
+
+    static void drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& layer,
+                              uint16_t localX, uint16_t localY, uint64_t now_ms,
+                              const SpriteAtlas& atlas);
 };
 
 #endif // PPW_CLIENT_RENDERING_SPRITE_OVERLAY_H

@@ -1,0 +1,68 @@
+#ifndef PPW_CLIENT_RENDERING_SPRITE_EXTRACTOR_H
+#define PPW_CLIENT_RENDERING_SPRITE_EXTRACTOR_H
+
+#include <cstdint>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+
+// Sprite RGBA/RGBX capturado en tiempo de ejecución desde la memoria de video
+// local de GBA (OAM + OBJ VRAM + OBJ Palette RAM). El valor 0x00000000 indica
+// píxel transparente. No se distribuye ni se envía por red.
+struct SpriteSnapshot {
+    int width = 0;
+    int height = 0;
+    std::vector<uint32_t> pixels; // width * height en formato RGBX de mGBA (0 = transparente).
+
+    bool valid() const {
+        return width > 0 && height > 0 &&
+               pixels.size() == static_cast<size_t>(width) * static_cast<size_t>(height);
+    }
+
+    SpriteSnapshot flippedHorizontal() const;
+};
+
+// Caché local en memoria de sprites capturados por (gender, direction).
+// Nunca reutiliza un sprite de otro género ni de una dirección incompatible
+// (solo espeja horizontalmente left <-> right dentro del mismo género).
+class SpriteAtlas {
+public:
+    void store(const std::string& gender, const std::string& direction, SpriteSnapshot sprite);
+    const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction) const;
+    void clear();
+
+private:
+    static std::string makeKey(const std::string& gender, const std::string& direction);
+    std::string activeGender_;
+    std::map<std::string, SpriteSnapshot> frames_;
+    mutable std::map<std::string, SpriteSnapshot> mirroredCache_;
+};
+
+// Extrae en tiempo de ejecución el sprite OBJ del jugador local centrado en la
+// pantalla GBA (240x160). Si la pantalla no muestra un personaje (p. ej. título,
+// transición o menú), devuelve un SpriteSnapshot vacío (valid() == false).
+class GbaSpriteExtractor {
+public:
+    static constexpr uint32_t kDispcntAddr = 0x04000000u;
+    static constexpr uint32_t kObjPaletteAddr = 0x05000200u;
+    static constexpr uint32_t kObjVramAddr = 0x06010000u;
+    static constexpr uint32_t kOamAddr = 0x07000000u;
+
+    static constexpr size_t kObjPaletteSize = 512u; // 16 bancos * 16 colores * 2 bytes
+    static constexpr size_t kObjVramSize = 32768u;  // 1024 tiles 4bpp * 32 bytes
+    static constexpr size_t kOamSize = 1024u;       // 128 entradas * 8 bytes
+
+    // Lee DISPCNT, OAM, OBJ VRAM y paleta desde el lector de memoria del core.
+    static SpriteSnapshot extractFromMemory(IMemoryReader& reader);
+
+    // Extrae el sprite desde buffers crudos de hardware GBA (facilita pruebas
+    // sintéticas sin depender de mGBA ni de archivos de juego).
+    static SpriteSnapshot extractFromBuffers(uint16_t dispcnt,
+                                             const uint8_t* oam, size_t oamSize,
+                                             const uint8_t* objVram, size_t vramSize,
+                                             const uint8_t* objPalette, size_t paletteSize);
+};
+
+#endif // PPW_CLIENT_RENDERING_SPRITE_EXTRACTOR_H

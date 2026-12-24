@@ -55,7 +55,8 @@ private slots:
         QVERIFY(!session.shouldBroadcast(1099, state, 100));
         QVERIFY(session.shouldBroadcast(1100, state, 100));
 
-        const GameState moved = makeState(3, 11, 20);
+        GameState moved = makeState(3, 11, 20);
+        moved.gender = "female";
         QVERIFY(!session.shouldBroadcast(1110, moved, 100));
         QVERIFY(session.shouldBroadcast(1200, moved, 100));
 
@@ -65,6 +66,7 @@ private slots:
         QCOMPARE(obj.value("map_id").toInt(), 3);
         QCOMPARE(obj.value("x").toInt(), 11);
         QCOMPARE(obj.value("y").toInt(), 20);
+        QCOMPARE(obj.value("gender").toString().toStdString(), std::string("female"));
         QCOMPARE(obj.value("timestamp_ms").toDouble(), 1200.0);
     }
 

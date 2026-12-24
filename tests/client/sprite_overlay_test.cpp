@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "client/rendering/remote_players.h"
+#include "client/rendering/sprite_extractor.h"
 #include "client/rendering/sprite_overlay.h"
 
 namespace {
@@ -43,13 +44,17 @@ private slots:
         QCOMPARE(countChanged(storage), static_cast<size_t>(16 * 16));
 
         const auto origin = SpriteOverlay::tileToScreen(9, 4, 8, 4, 240, 160);
-        const uint32_t color = storage[static_cast<size_t>(origin.second) * frame.stride + origin.first];
-        QCOMPARE(color == 0u, false);
+        const uint32_t borderColor = storage[static_cast<size_t>(origin.second) * frame.stride + origin.first];
+        QCOMPARE(borderColor == 0u, false);
+        bool sawDistinctPixel = false;
         for (int y = 0; y < 16; ++y) {
             for (int x = 0; x < 16; ++x) {
-                QCOMPARE(storage[static_cast<size_t>(origin.second + y) * frame.stride + (origin.first + x)], color);
+                const uint32_t px = storage[static_cast<size_t>(origin.second + y) * frame.stride + (origin.first + x)];
+                QCOMPARE(px == 0u, false);
+                if (px != borderColor) sawDistinctPixel = true;
             }
         }
+        QVERIFY(sawDistinctPixel);
         QCOMPARE(storage[0], 0u);
     }
 
@@ -72,6 +77,147 @@ private slots:
                 QCOMPARE(storage[static_cast<size_t>(y) * frame.stride + x], 0u);
             }
         }
+    }
+
+    void TestExtractPlayerSpriteFromSyntheticOAM() {
+        std::vector<uint8_t> oam(GbaSpriteExtractor::kOamSize, 0u);
+        std::vector<uint8_t> vram(GbaSpriteExtractor::kObjVramSize, 0u);
+        std::vector<uint8_t> palette(GbaSpriteExtractor::kObjPaletteSize, 0u);
+
+        // DISPCNT: OBJ habilitado (0x1000) + mapeo 1D (0x0040).
+        const uint16_t dispcnt = 0x1040u;
+
+        // Banco 2, índice 1 = rojo puro BGR555 (0x001F), índice 2 = azul puro (0x7C00).
+        const size_t bankOffset = 2u * 16u * 2u;
+        palette[bankOffset + 2u] = 0x1Fu;
+        palette[bankOffset + 3u] = 0x00u;
+        palette[bankOffset + 4u] = 0x00u;
+        palette[bankOffset + 5u] = 0x7Cu;
+
+        // Sprite 0: 8x8 en el centro (debe ignorarse por tamaño de ícono/sombra).
+        oam[0] = 72u; // y=72
+        oam[2] = 116u; // x=116
+
+        // Sprite 1: 16x32 vertical centrado en (112, 56), tile base 0, banco 2.
+        const uint16_t attr0 = static_cast<uint16_t>(56u | (2u << 14)); // vertical
+        const uint16_t attr1 = static_cast<uint16_t>(112u | (2u << 14)); // 16x32
+        const uint16_t attr2 = static_cast<uint16_t>(0u | (2u << 12)); // banco 2
+        oam[8] = static_cast<uint8_t>(attr0 & 0xFFu);
+        oam[9] = static_cast<uint8_t>((attr0 >> 8) & 0xFFu);
+        oam[10] = static_cast<uint8_t>(attr1 & 0xFFu);
+        oam[11] = static_cast<uint8_t>((attr1 >> 8) & 0xFFu);
+        oam[12] = static_cast<uint8_t>(attr2 & 0xFFu);
+        oam[13] = static_cast<uint8_t>((attr2 >> 8) & 0xFFu);
+
+        // Tile 0 (esquina superior izquierda): píxel (0,0) = índice 1 (rojo), (1,0) = 0 (transparente).
+        vram[0] = 0x01u;
+        // Tile 7 (esquina inferior derecha, 2*4 - 1 = 7): píxel (7,7) = índice 2 (azul).
+        vram[7u * 32u + 7u * 4u + 3u] = 0x20u;
+
+        // Con OBJ deshabilitado no devuelve nada.
+        QVERIFY(!GbaSpriteExtractor::extractFromBuffers(0x0040u, oam.data(), oam.size(),
+                                                        vram.data(), vram.size(),
+                                                        palette.data(), palette.size()).valid());
+
+        const SpriteSnapshot snap = GbaSpriteExtractor::extractFromBuffers(
+            dispcnt, oam.data(), oam.size(), vram.data(), vram.size(),
+            palette.data(), palette.size());
+        QVERIFY(snap.valid());
+        QCOMPARE(snap.width, 16);
+        QCOMPARE(snap.height, 32);
+        QCOMPARE(snap.pixels[0], 0xFF0000FFu); // rojo en RGBX (R=0xFF)
+        QCOMPARE(snap.pixels[1], 0u);          // transparente
+        QCOMPARE(snap.pixels[31u * 16u + 15u], 0xFFFF0000u); // azul en RGBX (B=0xFF)
+    }
+
+    void TestRemoteDrawsCapturedSpriteBottomAligned() {
+        std::vector<uint32_t> storage;
+        FrameBuffer frame = makeFrame(storage, 240, 160);
+
+        SpriteSnapshot snap;
+        snap.width = 16;
+        snap.height = 32;
+        snap.pixels.assign(16u * 32u, 0u);
+        snap.pixels[0] = 0xFF112233u;               // cabeza arriba izquierda
+        snap.pixels[31u * 16u + 15u] = 0xFF445566u; // pie abajo derecha
+
+        RemotePlayerLayer layer;
+        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true});
+        layer.onPlayerStateUpdate(PlayerState{"p1", GameState{5, 9, 4, "down", "idle", true}, 1000});
+
+        SpriteOverlay::draw(frame, layer, 8, 4, 1000, &snap);
+        const auto origin = SpriteOverlay::tileToScreen(9, 4, 8, 4, 240, 160);
+        const int drawY = origin.second + SpriteOverlay::kTileSize - snap.height;
+        QCOMPARE(storage[static_cast<size_t>(drawY) * frame.stride + origin.first], 0xFF112233u);
+        QCOMPARE(storage[static_cast<size_t>(drawY + 31) * frame.stride + (origin.first + 15)], 0xFF445566u);
+    }
+
+    void TestSpriteAtlasPreventsWrongGenderOrDirectionClone() {
+        SpriteSnapshot femaleLeft;
+        femaleLeft.width = 16;
+        femaleLeft.height = 32;
+        femaleLeft.pixels.assign(16u * 32u, 0u);
+        femaleLeft.pixels[0] = 0xFFAA00AAu;
+
+        SpriteAtlas atlas;
+        atlas.store("female", "left", femaleLeft);
+
+        QVERIFY(atlas.resolve("female", "left") != nullptr);
+        QCOMPARE(atlas.resolve("female", "left")->pixels[0], 0xFFAA00AAu);
+
+        // Mismo género, dirección horizontal opuesta: espeja left -> right.
+        const SpriteSnapshot* femaleRight = atlas.resolve("female", "right");
+        QVERIFY(femaleRight != nullptr);
+        QCOMPARE(femaleRight->pixels[15], 0xFFAA00AAu);
+        QCOMPARE(femaleRight->pixels[0], 0u);
+
+        // Nunca clona el sprite femenino para un jugador masculino ni para up/down no capturado.
+        QVERIFY(atlas.resolve("male", "left") == nullptr);
+        QVERIFY(atlas.resolve("male", "right") == nullptr);
+        QVERIFY(atlas.resolve("female", "up") == nullptr);
+        QVERIFY(atlas.resolve("female", "down") == nullptr);
+        QVERIFY(atlas.resolve("unknown", "left") == nullptr);
+
+        std::vector<uint32_t> storage;
+        FrameBuffer frame = makeFrame(storage, 240, 160);
+        RemotePlayerLayer layer;
+        layer.updateLocal(GameState{5, 8, 4, "left", "idle", true, "female"});
+        layer.onPlayerStateUpdate(PlayerState{"same", GameState{5, 9, 4, "left", "idle", true, "female"}, 1000});
+        layer.onPlayerStateUpdate(PlayerState{"other", GameState{5, 10, 4, "left", "idle", true, "male"}, 1000});
+        SpriteOverlay::drawWithAtlas(frame, layer, 8, 4, 1000, atlas);
+
+        const auto sameOrigin = SpriteOverlay::tileToScreen(9, 4, 8, 4, 240, 160);
+        const int sameDrawY = sameOrigin.second + SpriteOverlay::kTileSize - 32;
+        QCOMPARE(storage[static_cast<size_t>(sameDrawY) * frame.stride + sameOrigin.first], 0xFFAA00AAu);
+
+        // El jugador masculino usa fallback 16x16 (no se dibuja el píxel femenino en drawY = -16).
+        const auto otherOrigin = SpriteOverlay::tileToScreen(10, 4, 8, 4, 240, 160);
+        const int otherDrawY = otherOrigin.second + SpriteOverlay::kTileSize - 32;
+        QCOMPARE(storage[static_cast<size_t>(otherDrawY) * frame.stride + otherOrigin.first], 0u);
+        QVERIFY(storage[static_cast<size_t>(otherOrigin.second) * frame.stride + otherOrigin.first] != 0u);
+    }
+
+    void TestSpriteAtlasClearsPoisonedGenderOnSwitch() {
+        SpriteSnapshot preview;
+        preview.width = 16;
+        preview.height = 32;
+        preview.pixels.assign(16u * 32u, 0xFFCC00CCu);
+
+        SpriteSnapshot confirmed;
+        confirmed.width = 16;
+        confirmed.height = 32;
+        confirmed.pixels.assign(16u * 32u, 0xFF00CCFFu);
+
+        SpriteAtlas atlas;
+        // Simula captura durante la creación de personaje cuando playerGender aún vale 0 (male).
+        atlas.store("male", "down", preview);
+        QVERIFY(atlas.resolve("male", "down") != nullptr);
+
+        // Al confirmarse como female, se descarta el slot male envenenado.
+        atlas.store("female", "down", confirmed);
+        QVERIFY(atlas.resolve("male", "down") == nullptr);
+        QVERIFY(atlas.resolve("female", "down") != nullptr);
+        QCOMPARE(atlas.resolve("female", "down")->pixels[0], 0xFF00CCFFu);
     }
 };
 

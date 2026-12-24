@@ -72,6 +72,18 @@ GameState UnboundAdapter::readGameState() {
     state.map_id = (static_cast<uint32_t>(mapGroup) << 8) | static_cast<uint32_t>(mapNum);
     state.x = x;
     state.y = y;
+
+    const uint32_t sb2 = read32(ADDR_SAVE_BLOCK2_PTR);
+    if (sb2 >= kEWRAMStart && sb2 <= kEWRAMEnd - 0x0C) {
+        // SaveBlock2.playerGender (layout FireRed/pokeemerald): 0 = male, 1 = female.
+        const uint32_t genderByte = read8(sb2 + 0x08);
+        if (genderByte == 0u) state.gender = "male";
+        else if (genderByte == 1u) state.gender = "female";
+        else state.gender = "unknown";
+    } else {
+        state.gender = "unknown";
+    }
+
     (void)warpId;
     state.valid = true;
     return state;

@@ -57,6 +57,7 @@ private slots:
         mem.set8(0x0202552C + 0x04, 31); // mapGroup
         mem.set8(0x0202552C + 0x05, 5);  // mapNum
         mem.set8(0x0202552C + 0x06, 0xFF);
+        mem.set8(0x02024588 + 0x08, 1);  // SaveBlock2.playerGender = female
         mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0010); // RIGHT
 
         UnboundAdapter adapter(mem);
@@ -67,6 +68,10 @@ private slots:
         QCOMPARE(s.y, static_cast<uint16_t>(4));
         QCOMPARE(s.direction, std::string("right"));
         QCOMPARE(s.movement, std::string("moving"));
+        QCOMPARE(s.gender, std::string("female"));
+
+        mem.set8(0x02024588 + 0x08, 0); // male
+        QCOMPARE(adapter.readGameState().gender, std::string("male"));
     }
 
     void TestAdapterMarksInvalidWhenOutOfRange() {

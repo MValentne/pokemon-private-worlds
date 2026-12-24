@@ -496,6 +496,8 @@ private:
             player.state.y = static_cast<uint16_t>(payload.value(QStringLiteral("y")).toInt());
             player.state.direction = payload.value(QStringLiteral("direction")).toString().toStdString();
             player.state.movement = payload.value(QStringLiteral("movement")).toString().toStdString();
+            const QString gender = payload.value(QStringLiteral("gender")).toString().trimmed();
+            player.state.gender = gender.isEmpty() ? "unknown" : gender.toStdString();
             player.state.valid = true;
             // Usa tiempo local de recepción para timeout/interpolación: el reloj del otro cliente
             // puede tener un desfase distinto aunque el payload incluya su timestamp.
@@ -528,7 +530,8 @@ private:
         }
         const auto now = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
         remotePlayers_.pruneStale(now);
-        const auto frame = emulator_.renderFrame(remotePlayers_, state.x, state.y, now);
+        const auto frame = emulator_.renderFrame(remotePlayers_, state.x, state.y, now,
+                                                 state.gender, state.direction);
         if (frame.pixels) {
             const QImage image(reinterpret_cast<const uchar*>(frame.pixels), frame.width, frame.height,
                                static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_RGBX8888);

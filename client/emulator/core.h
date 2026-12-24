@@ -25,7 +25,9 @@ public:
     void setKeys(uint32_t keys);
     void stepFrame();
     FrameBuffer renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
-                            uint16_t localY, uint64_t now_ms);
+                            uint16_t localY, uint64_t now_ms,
+                            const std::string& localGender = {},
+                            const std::string& localDirection = {});
     bool saveState(const std::string& path);
     bool closeROM();
     bool isLoaded() const;
@@ -37,6 +39,7 @@ private:
     bool loaded_ = false;
     std::vector<uint32_t> framebuffer_;
     bool framebufferReady_ = false;
+    SpriteAtlas spriteAtlas_;
 };
 
 #endif // PPW_EMULATOR_CORE_H
