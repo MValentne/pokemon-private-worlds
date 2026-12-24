@@ -1,0 +1,98 @@
+#include <QtTest/QtTest>
+#include <array>
+#include <cstdint>
+#include <cstring>
+#include <string>
+
+#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+
+namespace {
+
+class FixtureMemory : public IMemoryReader {
+public:
+    std::array<uint8_t, 0x40000> ewram{};
+    std::array<uint8_t, 0x8000> iwram{};
+
+    uint32_t read8(uint32_t addr) override {
+        if (addr >= 0x02000000 && addr < 0x02040000) return ewram[addr - 0x02000000] & 0xFFu;
+        if (addr >= 0x03000000 && addr < 0x03008000) return iwram[addr - 0x03000000] & 0xFFu;
+        return 0;
+    }
+    void set16(uint32_t addr, uint16_t value) {
+        uint8_t* p = ptr(addr);
+        if (!p) return;
+        p[0] = static_cast<uint8_t>(value & 0xFF);
+        p[1] = static_cast<uint8_t>(value >> 8);
+    }
+    void set32(uint32_t addr, uint32_t value) {
+        uint8_t* p = ptr(addr);
+        if (!p) return;
+        for (int i = 0; i < 4; ++i) p[i] = static_cast<uint8_t>((value >> (8 * i)) & 0xFF);
+    }
+    void set8(uint32_t addr, uint8_t value) {
+        uint8_t* p = ptr(addr);
+        if (p) *p = value;
+    }
+
+private:
+    uint8_t* ptr(uint32_t addr) {
+        if (addr >= 0x02000000 && addr + 1 < 0x02040000) return &ewram[addr - 0x02000000];
+        if (addr >= 0x03000000 && addr + 1 < 0x03008000) return &iwram[addr - 0x03000000];
+        return nullptr;
+    }
+};
+
+} // namespace
+
+class UnboundAdapterTest : public QObject {
+    Q_OBJECT
+
+private slots:
+    void TestAdapterReadsKnownStateFromFixture() {
+        FixtureMemory mem;
+        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK1_PTR, 0x0202552C);
+        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK2_PTR, 0x02024588);
+        mem.set16(0x0202552C + 0x00, 8);
+        mem.set16(0x0202552C + 0x02, 4);
+        mem.set8(0x0202552C + 0x04, 31); // mapGroup
+        mem.set8(0x0202552C + 0x05, 5);  // mapNum
+        mem.set8(0x0202552C + 0x06, 0xFF);
+        mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0010); // RIGHT
+
+        UnboundAdapter adapter(mem);
+        const GameState s = adapter.readGameState();
+        QVERIFY(s.valid);
+        QCOMPARE(s.map_id, static_cast<uint32_t>((31u << 8) | 5u));
+        QCOMPARE(s.x, static_cast<uint16_t>(8));
+        QCOMPARE(s.y, static_cast<uint16_t>(4));
+        QCOMPARE(s.direction, std::string("right"));
+        QCOMPARE(s.movement, std::string("moving"));
+    }
+
+    void TestAdapterMarksInvalidWhenOutOfRange() {
+        FixtureMemory mem;
+        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK1_PTR, 0x00000000); // fuera de EWRAM
+        UnboundAdapter adapter(mem);
+        QVERIFY(!adapter.readGameState().valid);
+
+        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK1_PTR, 0x0202552C);
+        mem.set16(0x0202552C + 0x00, 0xFFFF); // X fuera de rango
+        mem.set8(0x0202552C + 0x04, 31);
+        mem.set8(0x0202552C + 0x05, 5);
+        QVERIFY(!adapter.readGameState().valid);
+    }
+
+    void TestAdapterRejectsUnknownROMHash() {
+        FixtureMemory mem;
+        UnboundAdapter adapter(mem);
+        QVERIFY(adapter.isCompatible(UnboundAdapter::SUPPORTED_ROM_SHA256));
+        std::string upper = UnboundAdapter::SUPPORTED_ROM_SHA256;
+        for (char& c : upper) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+        QVERIFY(adapter.isCompatible(upper));
+        QVERIFY(!adapter.isCompatible(std::string(64, '0')));
+        QVERIFY(!adapter.isCompatible(""));
+    }
+};
+
+QTEST_MAIN(UnboundAdapterTest)
+#include "unbound_adapter_test.moc"

@@ -50,6 +50,10 @@ bool EmulatorCore::loadROM(const std::string& path) {
     if (!mCoreLoadFile(core_, path.c_str())) {
         return false;
     }
+    // Sin reset() la CPU queda en PC=0 y runFrame() entra en la BIOS en bucle.
+    if (core_->reset) {
+        core_->reset(core_);
+    }
     loaded_ = true;
     return true;
 }

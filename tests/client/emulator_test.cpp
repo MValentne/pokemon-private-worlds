@@ -49,6 +49,17 @@ private slots:
         QVERIFY(!core.isLoaded());
     }
 
+    void TestLoadROMResetsCoreBeforeReadingMemory() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string rom = writeHomebrewROM(dir.path().toStdString());
+        EmulatorCore core;
+        QVERIFY(core.loadROM(rom));
+        core.stepFrame();
+        QCOMPARE(core.read8(0x080000B2), 0x96u);
+        QCOMPARE(core.read8(0x08000003), 0xEAu);
+    }
+
     void TestVerifyHashRejectsMismatch() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

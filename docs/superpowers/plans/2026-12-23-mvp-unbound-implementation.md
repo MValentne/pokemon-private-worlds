@@ -14,11 +14,11 @@
 
 | Tarea | Estado | Issue | Depende de |
 |---|---|---|---|
-| Fase 0 — investigación (hashes, memoria, licencias, hosting) | En curso (sin ROM aún) | #1 | — |
+| Fase 0 — investigación (hashes, memoria, licencias, hosting) | **Completada** (empírica con ROM local del usuario; facing/movement del avatar pendiente de profundizar) | #1 | — |
 | Task 1 — manifiesto y SHA-256 | **Completada** | #5 | — |
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
-| Task 4 — adaptador Unbound | Pendiente | #1, #6 | Tasks 1, 3 y Fase 0 |
+| Task 4 — adaptador Unbound | **Completada** | #1, #6 | Tasks 1, 3 y Fase 0 |
 | Task 5 — presencia y sprites remotos | **Parcial** (lógica de presencia en verde; dibujo sobre framebuffer y validación visual pendientes) | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 
@@ -140,15 +140,15 @@
 
 **Criterio de done:** ficha con evidencia empírica completa y los 3 tests del adaptador en verde con fixtures de memoria (sin ROMs en el repo).
 
-- [ ] **Step 1: Completar Fase 0 y escribir el test**
+- [x] **Step 1: Completar Fase 0 y escribir el test**
   Documentar SHA-256 y direcciones obtenidas con mGBA Debugger en `docs/reverse-engineering/unbound.md`. Escribir `TestAdapterReadsKnownStateFromFixture`, `TestAdapterMarksInvalidWhenOutOfRange`, `TestAdapterRejectsUnknownROMHash`. Criterio: ficha sin `PENDIENTE` en las tablas y tests creados.
-- [ ] **Step 2: Run test to verify it fails**
+- [x] **Step 2: Run test to verify it fails**
   Run: `cmake --build build && ctest --test-dir build -R unbound` · Expected: FAIL.
-- [ ] **Step 3: Implementar `UnboundAdapter`**
+- [x] **Step 3: Implementar `UnboundAdapter`**
   Lectura de mapa, coordenadas, dirección y movimiento desde las direcciones documentadas; validación de rangos y de hash antes de declarar `valid = true`. Criterio: build sin errores.
-- [ ] **Step 4: Run test to verify it passes**
+- [x] **Step 4: Run test to verify it passes**
   Run: `cmake --build build && ctest --test-dir build -R unbound` · Expected: PASS (3/3).
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
   `git add adapters tests/adapters docs/reverse-engineering && git commit -m "feat(adapters): adaptador de memoria para Unbound"`
 
 ### Task 5: Presencia y renderizado de jugadores remotos
@@ -212,4 +212,5 @@
 | 2026-12-23 | Task 2 completada: `protocol/messages` + `server/{api,directory,chat,persistence,cmd/server}` con 19 tests en verde (`go test ./server/... -v`, `go test -race` limpio, `go build ./...` OK), incluidos los 5 tests WebSocket reales. Ruling: `NewRoom(name, packageID, packageVersion, maxPlayers)` conserva la firma del plan y se añade `SetResultSHA256` + `result_sha256` en `CREATE_ROOM`/`JOIN_ROOM` para exigir coincidencia exacta antes de entrar (spec §5.2 y Global Constraints); `Chat.Post`/`PostInRoom` limita a 5 mensajes cada 2 s y 500 caracteres (spec §7.3); catálogo SQLite con `modernc.org/sqlite` sin CGO. Coste si es incorrecto: ajustar los payloads del cliente en Task 3, antes de que exista consumidor. |
 | 2026-12-23 | Task 3 completada: `client/{CMakeLists.txt,application/main.cpp,emulator/core,package-manager/verify,ui/MainWindow.ui}` + `tests/client/emulator_test.cpp`, 3/3 tests Qt Test en verde (`ctest --test-dir build --output-on-failure`) y `ppw_client` arranca en `QT_QPA_PLATFORM=offscreen`. Ruling: toolchain portátil sin sudo (Qt 6.8.0 vía aqtinstall, libmgba estática vía CMake, sysroot OpenGL local) documentado en Preparación del entorno; `saveState` crea `<estado>.bak.<timestamp_ms>` antes de sobrescribir y escribe atómicamente (spec §7.4); `EmulatorCore::~EmulatorCore()` **no** llama a `free(core_)` porque `core_->deinit()` ya libera el `mCore` (verificado en `_GBACoreDeinit`, evita doble free). Coste si es incorrecto: ajustar los flags de CMake en el entorno de cada agente o el backup de guardados en Task 6. |
 | 2026-12-23 | Task 6 completada: `client/application/saves.{h,cpp}` (`backupSave`, reutilizada por `EmulatorCore::saveState`), `infrastructure/docker/Dockerfile`, `infrastructure/deployment/README.md` y `tests/client/saves_test.cpp` (2 tests); `ctest --test-dir build` 2/2 y `go test ./...` en verde. Ruling: `backupSave` rechaza archivos inexistentes o vacíos y se usa también desde `saveState` para tener una sola fuente de backups; el Dockerfile multi-stage no se construyó con `docker build` en este entorno (sin daemon Docker), por lo que su verificación es estática y queda pendiente ejecutarla en el servidor de despliegue. Coste si es incorrecto: ajustar el Dockerfile o el volumen `/data` antes del primer despliegue. |
+| 2026-12-23 | Fase 0 y Task 4 completadas: ficha `docs/reverse-engineering/unbound.md` sin `PENDIENTE` en tablas, hashes reales en `packages/manifests/unbound.yaml` (`LoadManifest` verificado) y `UnboundAdapter` con 3 tests (`unbound_adapter_test`) + `TestLoadROMResetsCoreBeforeReadingMemory`; `ctest --test-dir build` 4/4 y `go test ./...` en verde. Evidencia empírica con la ROM local del usuario: `gSaveBlock1Ptr` @ `0x03005008` → `0x0202552C`, `gSaveBlock2Ptr` @ `0x0300500C` → `0x02024588` (`playerName` verificado), `SaveBlock1.pos` en +0 y `location` en +4 (`mapGroup=31, mapNum=5, warpId=0xFF`), `gMain.heldKeys` @ `0x03003118`. Ruling: `IMemoryReader` extrae `EmulatorCore::read8` para que el adaptador se pruebe con fixtures sin cargar una ROM; `direction`/`movement` se derivan de `gMain.heldKeys` (dirección de entrada verificada) porque la secuencia reproducida no alcanzó el overworld interactivo y no se inventaron direcciones de `ObjectEvent`; `EmulatorCore::loadROM` llama ahora a `core_->reset(core_)` tras `mCoreLoadFile` (sin reset, `stepFrame` hacía SIGSEGV en `ARMRunLoop`, detectado por TDD). Coste si es incorrecto: al disponer de un `.sav` o partida iniciada, sustituir la derivación de `direction`/`movement` por `ObjectEvent::facingDirection`/`movementActionId` y actualizar la ficha, sin cambiar `GameState`. |
 | 2026-12-23 | Task 5 parcial: `adapters/gba/pokemon-unbound/unbound_adapter.h` (`GameState`, `IGameAdapter`), `client/networking/session.{h,cpp}`, `client/rendering/remote_players.{h,cpp}` y `tests/client/presence_test.cpp` (3 tests); `ctest --test-dir build` 3/3 en verde. Ruling: la serialización JSON de `PLAYER_STATE_UPDATE` vive en `Session::serializeStateUpdate` (no en `protocol/messages/state.cpp`), porque el servidor Go reenvía el payload sin interpretarlo; se define `GameState`/`IGameAdapter` sin direcciones ni hashes inventados, y el dibujo real de sprites sobre el framebuffer de mGBA queda pendiente de integrar el callback de video. **Fase 0:** se rechazó buscar/descargar una ROM de Unbound por internet (copyright; el proyecto no distribuye ROMs ni parches). Para completar Task 4 hace falta que el usuario aporte su propia ROM volcada legalmente y los datos del mGBA Debugger. Coste si es incorrecto: ajustar el esquema JSON del cliente antes de conectar dos instancias reales. |

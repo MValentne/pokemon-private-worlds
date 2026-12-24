@@ -1,13 +1,13 @@
-# Plantilla de manifiesto — completar con valores verificados en Fase 0.
-# Ningún hash ni dirección se inventa; "PENDIENTE" bloquea el ingreso a la sala.
+# Manifiesto verificado en Fase 0 con copias legítimas del usuario.
+# Ninguna ROM ni parche se distribuye en este repositorio.
 package_id: pokemon_unbound
-package_version: "PENDIENTE"
+package_version: "2.1.1+"
 platform: gba
 
 rom:
   filename: pokemon_unbound.gba
-  base_sha256: "PENDIENTE"
-  result_sha256: "PENDIENTE"
+  base_sha256: "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac"
+  result_sha256: "7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7"
 
 adapter:
   id: pokemon_unbound
@@ -15,7 +15,7 @@ adapter:
 
 emulator:
   core: mgba
-  version: "PENDIENTE"
+  version: "d77f1f6"
 
 compatibility:
   presence: true

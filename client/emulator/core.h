@@ -4,10 +4,12 @@
 #include <cstdint>
 #include <string>
 
+#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+
 struct mCore;
 
 // Envoltorio del core GBA de libmgba. La emulación siempre es local.
-class EmulatorCore {
+class EmulatorCore : public IMemoryReader {
 public:
     EmulatorCore();
     ~EmulatorCore();
@@ -16,7 +18,7 @@ public:
     EmulatorCore& operator=(const EmulatorCore&) = delete;
 
     bool loadROM(const std::string& path);
-    uint32_t read8(uint32_t addr);
+    uint32_t read8(uint32_t addr) override;
     void stepFrame();
     bool saveState(const std::string& path);
     bool isLoaded() const;

@@ -21,6 +21,7 @@ add_library(ppw_client_core STATIC
   application/saves.cpp
   application/saves.h
   ../adapters/gba/pokemon-unbound/unbound_adapter.h
+  ../adapters/gba/pokemon-unbound/unbound_adapter.cpp
   networking/session.cpp
   networking/session.h
   rendering/remote_players.cpp
@@ -48,3 +49,7 @@ add_test(NAME saves_test COMMAND saves_test)
 add_executable(presence_test ../tests/client/presence_test.cpp)
 target_link_libraries(presence_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME presence_test COMMAND presence_test)
+
+add_executable(unbound_adapter_test ../tests/adapters/unbound_adapter_test.cpp)
+target_link_libraries(unbound_adapter_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME unbound_adapter_test COMMAND unbound_adapter_test)
