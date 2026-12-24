@@ -1,22 +1,322 @@
 #include <QApplication>
+#include <QDateTime>
+#include <QElapsedTimer>
+#include <QEvent>
+#include <QFileDialog>
+#include <QHBoxLayout>
+#include <QImage>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QMessageBox>
+#include <QPushButton>
+#include <QPixmap>
+#include <QTimer>
+#include <QUrl>
+
+#include <memory>
 
 #include "ui_MainWindow.h"
+#include "client/emulator/core.h"
+#include "client/networking/session.h"
+#include "client/networking/websocket_client.h"
+#include "client/package-manager/verify.h"
+
+namespace {
+constexpr auto kResultSHA256 = "7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7";
+constexpr auto kPackageVersion = "2.1.1+";
+}
 
 class MainWindow : public QMainWindow {
 public:
-    explicit MainWindow(QWidget* parent = nullptr) : QMainWindow(parent), ui_(new Ui::MainWindow) {
+    explicit MainWindow(QWidget* parent = nullptr)
+        : QMainWindow(parent), ui_(new Ui::MainWindow), network_() {
         ui_->setupUi(this);
-        connect(ui_->createWorldButton, &QPushButton::clicked, this, [this]() {
-            QMessageBox::information(this, tr("Crear mundo"),
-                tr("La publicación de mundos se habilitará al conectar con el servicio central."));
+        ui_->serversHint->setText(tr("Conecta con el servicio y carga una ROM resultante que coincida con el SHA-256 del paquete."));
+        ui_->createWorldButton->setEnabled(false);
+        ui_->chatInput->setEnabled(false);
+
+        auto* connectionRow = new QHBoxLayout;
+        serverURL_ = new QLineEdit(QStringLiteral("ws://127.0.0.1:8080/ws"), this);
+        serverURL_->setPlaceholderText(tr("WebSocket del servidor"));
+        playerName_ = new QLineEdit(this);
+        playerName_->setPlaceholderText(tr("Nombre (2–24 caracteres)"));
+        connectButton_ = new QPushButton(tr("Conectar"), this);
+        connectionRow->addWidget(serverURL_, 2);
+        connectionRow->addWidget(playerName_, 1);
+        connectionRow->addWidget(connectButton_);
+        ui_->serversLayout->insertLayout(0, connectionRow);
+
+        auto* romRow = new QHBoxLayout;
+        romPath_ = new QLineEdit(this);
+        romPath_->setReadOnly(true);
+        romPath_->setPlaceholderText(tr("ROM resultante verificada"));
+        auto* chooseROM = new QPushButton(tr("Abrir ROM…"), this);
+        romRow->addWidget(romPath_, 1);
+        romRow->addWidget(chooseROM);
+        ui_->serversLayout->insertLayout(1, romRow);
+
+        roomName_ = new QLineEdit(QStringLiteral("Mundo Unbound"), this);
+        roomName_->setPlaceholderText(tr("Nombre de sala"));
+        ui_->serversLayout->insertWidget(2, roomName_);
+        rooms_ = new QListWidget(this);
+        ui_->serversLayout->insertWidget(3, rooms_, 1);
+
+        gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
+        gameFrame_->setAlignment(Qt::AlignCenter);
+        gameFrame_->setFocusPolicy(Qt::StrongFocus);
+        gameFrame_->setMinimumSize(480, 320);
+        gameFrame_->setStyleSheet(QStringLiteral("background: #111; color: #eee; border: 1px solid #555;"));
+        gameFrame_->setToolTip(tr("Controles: flechas, Z=A, X=B, Enter=Start, Backspace=Select, A=L, S=R. Haz clic en el juego para jugar."));
+        gameFrame_->installEventFilter(this);
+        ui_->rootLayout->insertWidget(0, gameFrame_);
+
+        connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
+        connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
+        connect(ui_->createWorldButton, &QPushButton::clicked, this, [this]() { createRoom(); });
+        connect(rooms_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) { joinRoom(item); });
+        connect(ui_->chatInput, &QLineEdit::returnPressed, this, [this]() { sendChat(); });
+
+        connect(&network_, &WebSocketClient::connected, this, [this]() {
+            ui_->connectionStatus->setText(tr("Conectado como %1").arg(playerName_->text().trimmed()));
+            connectButton_->setText(tr("Desconectar"));
+            ui_->createWorldButton->setEnabled(romLoaded_);
+            ui_->chatInput->setEnabled(true);
         });
+        connect(&network_, &WebSocketClient::disconnected, this, [this]() {
+            ui_->connectionStatus->setText(tr("Conexión interrumpida; intentando reconectar…"));
+            connectButton_->setText(tr("Conectar"));
+            ui_->createWorldButton->setEnabled(false);
+            ui_->chatInput->setEnabled(false);
+            joinedRoom_ = false;
+        });
+        connect(&network_, &WebSocketClient::errorOccurred, this, [this](const QString& message) {
+            ui_->statusbar->showMessage(message, 7000);
+        });
+        connect(&network_, &WebSocketClient::messageReceived, this,
+                [this](const QString& type, const QJsonObject& payload) { handleMessage(type, payload); });
+
+        frameTimer_.setInterval(16);
+        connect(&frameTimer_, &QTimer::timeout, this, [this]() { updateGame(); });
+        frameTimer_.start();
+        elapsed_.start();
     }
+
     ~MainWindow() override { delete ui_; }
 
 private:
+    bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched == gameFrame_ && event->type() == QEvent::FocusOut && keys_ != 0) {
+            keys_ = 0;
+            emulator_.setKeys(keys_);
+        }
+        return QMainWindow::eventFilter(watched, event);
+    }
+
+    void keyPressEvent(QKeyEvent* event) override {
+        if (focusWidget() != gameFrame_) {
+            QMainWindow::keyPressEvent(event);
+            return;
+        }
+        if (!event->isAutoRepeat()) {
+            const uint32_t key = gbaKeyForQt(event->key());
+            if (key) {
+                keys_ |= key;
+                emulator_.setKeys(keys_);
+                event->accept();
+                return;
+            }
+        }
+        QMainWindow::keyPressEvent(event);
+    }
+
+    void keyReleaseEvent(QKeyEvent* event) override {
+        if (focusWidget() != gameFrame_) {
+            QMainWindow::keyReleaseEvent(event);
+            return;
+        }
+        if (!event->isAutoRepeat()) {
+            const uint32_t key = gbaKeyForQt(event->key());
+            if (key) {
+                keys_ &= ~key;
+                emulator_.setKeys(keys_);
+                event->accept();
+                return;
+            }
+        }
+        QMainWindow::keyReleaseEvent(event);
+    }
+
+    static uint32_t gbaKeyForQt(int key) {
+        switch (key) {
+        case Qt::Key_Right: return 1u << GBA_KEY_RIGHT;
+        case Qt::Key_Left: return 1u << GBA_KEY_LEFT;
+        case Qt::Key_Up: return 1u << GBA_KEY_UP;
+        case Qt::Key_Down: return 1u << GBA_KEY_DOWN;
+        case Qt::Key_Z: return 1u << GBA_KEY_A;
+        case Qt::Key_X: return 1u << GBA_KEY_B;
+        case Qt::Key_Return: return 1u << GBA_KEY_START;
+        case Qt::Key_Backspace: return 1u << GBA_KEY_SELECT;
+        case Qt::Key_A: return 1u << GBA_KEY_L;
+        case Qt::Key_S: return 1u << GBA_KEY_R;
+        default: return 0;
+        }
+    }
+
+    void toggleConnection() {
+        if (network_.isConnected()) {
+            network_.disconnectFromServer();
+            return;
+        }
+        const auto url = QUrl::fromUserInput(serverURL_->text().trimmed());
+        if ((url.scheme() != QStringLiteral("ws") && url.scheme() != QStringLiteral("wss")) || url.host().isEmpty()) {
+            QMessageBox::warning(this, tr("Dirección inválida"), tr("Usa una dirección ws:// o wss:// válida."));
+            return;
+        }
+        if (playerName_->text().trimmed().size() < 2 || playerName_->text().trimmed().size() > 24) {
+            QMessageBox::warning(this, tr("Nombre inválido"), tr("El nombre debe tener entre 2 y 24 caracteres."));
+            return;
+        }
+        network_.connectToServer(url, playerName_->text());
+        ui_->connectionStatus->setText(tr("Conectando…"));
+    }
+
+    void chooseROMFile() {
+        const QString path = QFileDialog::getOpenFileName(this, tr("Elegir ROM resultante"), {},
+                                                          tr("Archivos GBA (*.gba);;Todos los archivos (*)"));
+        if (path.isEmpty()) return;
+        PackageVerifier verifier;
+        if (!verifier.matches(path.toStdString(), kResultSHA256)) {
+            QMessageBox::warning(this, tr("SHA-256 incorrecto"),
+                                 tr("La ROM no coincide con el SHA-256 del paquete Unbound %1. La emulación y el ingreso a salas quedan bloqueados.").arg(kPackageVersion));
+            return;
+        }
+        if (!emulator_.loadROM(path.toStdString())) {
+            QMessageBox::warning(this, tr("No se pudo cargar"), tr("mGBA no pudo cargar el archivo seleccionado."));
+            return;
+        }
+        romPath_->setText(path);
+        romLoaded_ = true;
+        adapter_ = std::make_unique<UnboundAdapter>(emulator_);
+        ui_->createWorldButton->setEnabled(network_.isConnected());
+        ui_->statusbar->showMessage(tr("ROM verificada: SHA-256 coincide con el paquete Unbound %1.").arg(kPackageVersion), 5000);
+    }
+
+    void createRoom() {
+        if (!romLoaded_ || !network_.isConnected()) return;
+        network_.createRoom(roomName_->text().trimmed(), QString::fromLatin1(kResultSHA256));
+    }
+
+    void joinRoom(QListWidgetItem* item) {
+        if (!network_.isConnected() || !romLoaded_ || !item) return;
+        network_.joinRoom(item->data(Qt::UserRole).toString(), QString::fromLatin1(kResultSHA256));
+    }
+
+    void sendChat() {
+        const QString text = ui_->chatInput->text().trimmed();
+        if (text.isEmpty() || !network_.isConnected()) return;
+        network_.sendChat(text);
+        ui_->chatInput->clear();
+    }
+
+    void appendChat(const QJsonObject& payload) {
+        ui_->chatLog->appendPlainText(QStringLiteral("%1: %2")
+            .arg(payload.value(QStringLiteral("user")).toString(), payload.value(QStringLiteral("text")).toString()));
+    }
+
+    void handleMessage(const QString& type, const QJsonObject& payload) {
+        if (type == QStringLiteral("SERVER_LIST")) {
+            rooms_->clear();
+            const auto rooms = payload.value(QStringLiteral("rooms")).toArray();
+            for (const auto& value : rooms) {
+                const auto room = value.toObject();
+                auto* item = new QListWidgetItem(QStringLiteral("%1  (%2/%3)")
+                    .arg(room.value(QStringLiteral("name")).toString())
+                    .arg(room.value(QStringLiteral("players")).toInt())
+                    .arg(room.value(QStringLiteral("max_players")).toInt()), rooms_);
+                item->setData(Qt::UserRole, room.value(QStringLiteral("id")).toString());
+            }
+        } else if (type == QStringLiteral("ROOM_CREATED")) {
+            const auto room = payload.value(QStringLiteral("room")).toObject();
+            network_.joinRoom(room.value(QStringLiteral("id")).toString(), QString::fromLatin1(kResultSHA256));
+            network_.requestRooms();
+        } else if (type == QStringLiteral("ROOM_JOINED")) {
+            joinedRoom_ = true;
+            session_.reset();
+            ui_->tabs->setCurrentWidget(ui_->tabChat);
+            ui_->statusbar->showMessage(tr("Entraste a la sala %1").arg(payload.value(QStringLiteral("room_id")).toString()), 5000);
+        } else if (type == QStringLiteral("PLAYER_JOINED")) {
+            session_.reset();
+        } else if (type == QStringLiteral("PLAYER_STATE_UPDATE")) {
+            PlayerState player;
+            player.player_id = payload.value(QStringLiteral("player_id")).toString().toStdString();
+            player.state.map_id = static_cast<uint32_t>(payload.value(QStringLiteral("map_id")).toInt());
+            player.state.x = static_cast<uint16_t>(payload.value(QStringLiteral("x")).toInt());
+            player.state.y = static_cast<uint16_t>(payload.value(QStringLiteral("y")).toInt());
+            player.state.direction = payload.value(QStringLiteral("direction")).toString().toStdString();
+            player.state.movement = payload.value(QStringLiteral("movement")).toString().toStdString();
+            player.state.valid = true;
+            // Usa tiempo local de recepción para timeout/interpolación: el reloj del otro cliente
+            // puede tener un desfase distinto aunque el payload incluya su timestamp.
+            player.timestamp_ms = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
+            remotePlayers_.onPlayerStateUpdate(player);
+        } else if (type == QStringLiteral("PLAYER_LEFT")) {
+            remotePlayers_.removePlayer(payload.value(QStringLiteral("player_id")).toString().toStdString());
+        } else if (type == QStringLiteral("CHAT_MESSAGE")) {
+            appendChat(payload);
+        } else if (type == QStringLiteral("CHAT_HISTORY")) {
+            ui_->chatLog->clear();
+            for (const auto& message : payload.value(QStringLiteral("messages")).toArray()) appendChat(message.toObject());
+        } else if (type == QStringLiteral("ERROR")) {
+            ui_->statusbar->showMessage(payload.value(QStringLiteral("message")).toString(), 7000);
+        } else if (type == QStringLiteral("CONNECT")) {
+            playerID_ = payload.value(QStringLiteral("player_id")).toString();
+        }
+    }
+
+    void updateGame() {
+        if (!emulator_.isLoaded() || !adapter_) return;
+        const auto state = adapter_->readGameState();
+        remotePlayers_.updateLocal(state);
+        if (joinedRoom_ && network_.isConnected() && session_.shouldBroadcast(elapsed_.elapsed(), state)) {
+            PlayerState local{playerID_.toStdString(), state,
+                              static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch())};
+            network_.sendPlayerState(QString::fromStdString(session_.serializeStateUpdate(local)));
+        }
+        const auto now = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
+        remotePlayers_.pruneStale(now);
+        const auto frame = emulator_.renderFrame(remotePlayers_, state.x, state.y, now);
+        if (frame.pixels) {
+            const QImage image(reinterpret_cast<const uchar*>(frame.pixels), frame.width, frame.height,
+                               static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_ARGB32);
+            gameFrame_->setPixmap(QPixmap::fromImage(image).scaled(gameFrame_->size(), Qt::KeepAspectRatio,
+                                                                   Qt::FastTransformation));
+        }
+    }
+
     Ui::MainWindow* ui_;
+    WebSocketClient network_;
+    EmulatorCore emulator_;
+    std::unique_ptr<UnboundAdapter> adapter_;
+    RemotePlayerLayer remotePlayers_;
+    Session session_;
+    QElapsedTimer elapsed_;
+    QTimer frameTimer_;
+    QLineEdit* serverURL_ = nullptr;
+    QLineEdit* playerName_ = nullptr;
+    QLineEdit* romPath_ = nullptr;
+    QLineEdit* roomName_ = nullptr;
+    QPushButton* connectButton_ = nullptr;
+    QListWidget* rooms_ = nullptr;
+    QLabel* gameFrame_ = nullptr;
+    QString playerID_;
+    bool romLoaded_ = false;
+    bool joinedRoom_ = false;
+    uint32_t keys_ = 0;
 };
 
 int main(int argc, char* argv[]) {

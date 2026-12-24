@@ -22,6 +22,11 @@ void RemotePlayerLayer::onPlayerStateUpdate(const PlayerState& player) {
     players_[player.player_id] = player;
 }
 
+void RemotePlayerLayer::removePlayer(const std::string& playerId) {
+    players_.erase(playerId);
+    previousPositions_.erase(playerId);
+}
+
 void RemotePlayerLayer::pruneStale(uint64_t now_ms, uint64_t timeout_ms) {
     for (auto it = players_.begin(); it != players_.end();) {
         const uint64_t ts = it->second.timestamp_ms;

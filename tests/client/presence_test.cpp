@@ -56,15 +56,24 @@ private slots:
         QVERIFY(session.shouldBroadcast(1100, state, 100));
 
         const GameState moved = makeState(3, 11, 20);
-        QVERIFY(session.shouldBroadcast(1110, moved, 100));
+        QVERIFY(!session.shouldBroadcast(1110, moved, 100));
+        QVERIFY(session.shouldBroadcast(1200, moved, 100));
 
-        const std::string json = session.serializeStateUpdate(PlayerState{"p1", moved, 1110});
+        const std::string json = session.serializeStateUpdate(PlayerState{"p1", moved, 1200});
         const QJsonObject obj = QJsonDocument::fromJson(QByteArray::fromStdString(json)).object();
         QCOMPARE(obj.value("player_id").toString().toStdString(), std::string("p1"));
         QCOMPARE(obj.value("map_id").toInt(), 3);
         QCOMPARE(obj.value("x").toInt(), 11);
         QCOMPARE(obj.value("y").toInt(), 20);
-        QCOMPARE(obj.value("timestamp_ms").toDouble(), 1110.0);
+        QCOMPARE(obj.value("timestamp_ms").toDouble(), 1200.0);
+    }
+
+    void TestPlayerLeftRemovesPresence() {
+        RemotePlayerLayer layer;
+        layer.updateLocal(makeState(3, 10, 20));
+        layer.onPlayerStateUpdate(PlayerState{"a", makeState(3, 12, 20), 1000});
+        layer.removePlayer("a");
+        QVERIFY(layer.visiblePlayers().empty());
     }
 };
 

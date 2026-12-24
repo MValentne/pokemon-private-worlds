@@ -22,6 +22,7 @@ public:
 
     bool loadROM(const std::string& path);
     uint32_t read8(uint32_t addr) override;
+    void setKeys(uint32_t keys);
     void stepFrame();
     FrameBuffer renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
                             uint16_t localY, uint64_t now_ms);

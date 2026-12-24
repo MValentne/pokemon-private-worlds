@@ -15,6 +15,7 @@ class RemotePlayerLayer {
 public:
     void updateLocal(const GameState& local);
     void onPlayerStateUpdate(const PlayerState& player);
+    void removePlayer(const std::string& playerId);
     void pruneStale(uint64_t now_ms, uint64_t timeout_ms = 3000);
     std::vector<PlayerState> visiblePlayers() const;
     std::pair<double, double> interpolate(const PlayerState& player, uint64_t now_ms) const;

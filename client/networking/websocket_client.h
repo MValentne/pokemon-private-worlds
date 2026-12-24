@@ -1,0 +1,43 @@
+#ifndef PPW_WEBSOCKET_CLIENT_H
+#define PPW_WEBSOCKET_CLIENT_H
+
+#include <QObject>
+#include <QJsonObject>
+#include <QTimer>
+#include <QUrl>
+#include <QWebSocket>
+
+// Transporte Qt del protocolo JSON definido por el servicio Go.
+class WebSocketClient : public QObject {
+    Q_OBJECT
+public:
+    explicit WebSocketClient(QObject* parent = nullptr);
+
+    void connectToServer(const QUrl& url, const QString& playerName);
+    void disconnectFromServer();
+    bool isConnected() const;
+    void requestRooms();
+    void createRoom(const QString& name, const QString& resultSHA256);
+    void joinRoom(const QString& roomID, const QString& resultSHA256);
+    void leaveRoom();
+    void sendChat(const QString& text);
+    void sendPlayerState(const QString& jsonPayload);
+
+signals:
+    void connected();
+    void disconnected();
+    void messageReceived(const QString& type, const QJsonObject& payload);
+    void errorOccurred(const QString& message);
+
+private:
+    void sendEnvelope(const QString& type, const QJsonObject& payload = {});
+    QWebSocket socket_;
+    QTimer reconnectTimer_;
+    QString playerName_;
+    QString roomID_;
+    QString roomSHA256_;
+    QUrl serverURL_;
+    bool reconnectEnabled_ = false;
+};
+
+#endif

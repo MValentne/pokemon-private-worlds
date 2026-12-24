@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network WebSockets Test)
 find_path(MGBA_INCLUDE_DIR mgba/core/core.h HINTS "${MGBA_ROOT}/include" ENV MGBA_ROOT)
 find_library(MGBA_LIBRARY NAMES mgba HINTS "${MGBA_ROOT}/lib" ENV MGBA_ROOT)
 if(NOT MGBA_INCLUDE_DIR OR NOT MGBA_LIBRARY)
@@ -24,13 +24,15 @@ add_library(ppw_client_core STATIC
   ../adapters/gba/pokemon-unbound/unbound_adapter.cpp
   networking/session.cpp
   networking/session.h
+  networking/websocket_client.cpp
+  networking/websocket_client.h
   rendering/remote_players.cpp
   rendering/remote_players.h
   rendering/sprite_overlay.cpp
   rendering/sprite_overlay.h)
 target_include_directories(ppw_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_INCLUDE_DIR})
 target_compile_definitions(ppw_client_core PUBLIC ENABLE_VFS ENABLE_DIRECTORIES)
-target_link_libraries(ppw_client_core PUBLIC Qt6::Core ${MGBA_LIBRARY} pthread)
+target_link_libraries(ppw_client_core PUBLIC Qt6::Core Qt6::Network Qt6::WebSockets ${MGBA_LIBRARY} pthread)
 
 qt6_wrap_ui(MAIN_WINDOW_UI_H ui/MainWindow.ui)
 add_executable(ppw_client

@@ -3,26 +3,20 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
-namespace {
-
-bool sameGameState(const GameState& a, const GameState& b) {
-    return a.valid == b.valid && a.map_id == b.map_id && a.x == b.x && a.y == b.y &&
-           a.direction == b.direction && a.movement == b.movement;
+void Session::reset() {
+    hasLast_ = false;
+    lastSentMs_ = 0;
 }
-
-} // namespace
 
 bool Session::shouldBroadcast(uint64_t now_ms, const GameState& state, uint64_t min_interval_ms) {
     if (!state.valid) {
         return false;
     }
-    const bool changed = !hasLast_ || !sameGameState(lastState_, state);
-    if (!changed && (now_ms < lastSentMs_ || now_ms - lastSentMs_ < min_interval_ms)) {
+    if (hasLast_ && (now_ms < lastSentMs_ || now_ms - lastSentMs_ < min_interval_ms)) {
         return false;
     }
     hasLast_ = true;
     lastSentMs_ = now_ms;
-    lastState_ = state;
     return true;
 }
 

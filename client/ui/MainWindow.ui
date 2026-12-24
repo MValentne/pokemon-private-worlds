@@ -18,7 +18,7 @@
        <layout class="QVBoxLayout" name="serversLayout">
         <item>
          <widget class="QLabel" name="serversHint">
-          <property name="text"><string>Listado de mundos disponibles (conexión al servicio central en preparación).</string></property>
+          <property name="text"><string>Conecta al servicio central y carga una ROM resultante verificada para crear o entrar a una sala.</string></property>
          </widget>
         </item>
         <item>
@@ -54,7 +54,7 @@
        <layout class="QVBoxLayout" name="settingsLayout">
         <item>
          <widget class="QLabel" name="settingsHint">
-          <property name="text"><string>Ruta del ROM base, parche y guardados locales.</string></property>
+          <property name="text"><string>La ROM resultante se valida localmente por SHA-256; los guardados permanecen en este equipo.</string></property>
          </widget>
         </item>
        </layout>

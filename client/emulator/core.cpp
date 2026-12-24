@@ -3,6 +3,7 @@
 
 #include <mgba/core/core.h>
 #include <mgba/internal/gba/gba.h>
+#include <mgba/internal/gba/input.h>
 #undef CXX_GUARD_START
 #undef CXX_GUARD_END
 #define CXX_GUARD_START
@@ -100,6 +101,12 @@ uint32_t EmulatorCore::read8(uint32_t addr) {
         return 0;
     }
     return core_->busRead8(core_, addr);
+}
+
+void EmulatorCore::setKeys(uint32_t keys) {
+    if (core_ && loaded_ && core_->setKeys) {
+        core_->setKeys(core_, keys);
+    }
 }
 
 void EmulatorCore::stepFrame() {

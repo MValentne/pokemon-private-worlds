@@ -1,0 +1,73 @@
+# Prueba manual del MVP
+
+Esta guía levanta el servidor local y abre dos clientes en la misma computadora para revisar conexión, salas, chat y presencia. No requiere desplegar nada en Internet.
+
+## Requisitos
+
+- Linux x86-64 con pantalla gráfica.
+- Go 1.24.
+- Qt 6.8 con `Core`, `Gui`, `Widgets`, `Network`, `WebSockets` y `Test`.
+- libmgba construida como biblioteca.
+- Una copia propia de la ROM resultante de Unbound con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
+
+El entorno portátil existente tiene Go y libmgba bajo `/tmp/opencode/tools`, pero su instalación de Qt no incluye Qt WebSockets. CMake se detiene en `find_package(Qt6 ... WebSockets)` hasta instalar ese módulo de la misma versión y prefijo de Qt. Si tienes Internet, el `aqt` que ya existe en este entorno puede instalar el módulo así:
+
+```bash
+PYTHONPATH=/tmp/opencode/tools/pylibs \
+  /tmp/opencode/tools/pylibs/bin/aqt install-qt \
+  --outputdir /tmp/opencode/tools/qt linux desktop 6.8.0 linux_gcc_64 \
+  -m qtwebsockets
+```
+
+La opción `-m` de aqt instala módulos adicionales de una versión Qt existente; aquí se pide `qtwebsockets` para Qt 6.8.0.
+
+## 1. Iniciar el servidor
+
+En una terminal, desde la raíz del repositorio:
+
+```bash
+mkdir -p /tmp/ppw-manual
+GOCACHE=/tmp/ppw-gocache GOPATH=/home/valentino/go GOPROXY=off \
+  /tmp/opencode/tools/go/bin/go run ./server/cmd/server \
+  -addr 127.0.0.1:8080 -db /tmp/ppw-manual/catalog.sqlite
+```
+
+Debe aparecer `servidor escuchando en 127.0.0.1:8080`. Mantén esa terminal abierta.
+
+## 2. Compilar el cliente
+
+Después de instalar Qt WebSockets en la instalación portátil de Qt 6.8:
+
+```bash
+cmake -S client -B /tmp/ppw-client-build \
+  -DCMAKE_PREFIX_PATH="/tmp/opencode/tools/qt/6.8.0/gcc_64;/tmp/opencode/tools/sysroot/usr" \
+  -DMGBA_ROOT=/tmp/opencode/tools/mgba \
+  -DOPENGL_INCLUDE_DIR=/tmp/opencode/tools/sysroot/usr/include \
+  -DOPENGL_opengl_LIBRARY=/tmp/opencode/tools/sysroot/usr/lib/x86_64-linux-gnu/libGL.so \
+  -DOPENGL_glx_LIBRARY=/tmp/opencode/tools/sysroot/usr/lib/x86_64-linux-gnu/libGLX.so
+cmake --build /tmp/ppw-client-build -j4
+```
+
+## 3. Probar con dos clientes
+
+Abre dos terminales gráficas desde la raíz del repo. En cada una, configura la ruta de bibliotecas Qt y ejecuta el cliente:
+
+```bash
+export LD_LIBRARY_PATH=/tmp/opencode/tools/qt/6.8.0/gcc_64/lib:${LD_LIBRARY_PATH:-}
+/tmp/ppw-client-build/ppw_client
+```
+
+En las dos ventanas:
+
+1. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
+2. Usa `ws://127.0.0.1:8080/ws`. Conecta cada ventana con un nombre distinto.
+3. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
+4. Abre la segunda ventana después de crear la sala y haz doble clic en ella.
+5. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
+6. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+7. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar un bloque de color para el otro jugador; en mapas distintos no debe dibujarlo.
+8. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
+
+## Alcance de la prueba
+
+La UI verifica y carga una ROM resultante ya preparada; todavía no aplica un parche a una ROM base. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas ni la prueba de TLS detrás de un proxy.
