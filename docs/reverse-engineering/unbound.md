@@ -67,7 +67,10 @@ libmgba (sonda C++ local) · Ghidra · ImHex · Python · Git
 ## Notas
 
 - La estrategia del MVP es externa (leer memoria del emulador, sin modificar la ROM).
-- Para mostrar el sprite del personaje sin incluir assets del juego en el repo, `GbaSpriteExtractor` lee en tiempo de ejecución el OBJ centrado desde hardware GBA estándar: `DISPCNT` (`0x04000000`), paleta OBJ (`0x05000200`), VRAM OBJ (`0x06010000`) y OAM (`0x07000000`). Si no hay un OBJ válido centrado (p. ej. menús o combate), el overlay usa el avatar pixelado original.
+- Para mostrar el sprite del personaje sin incluir assets del juego en el repo, `GbaSpriteExtractor::loadPairFromROM` precarga ambos géneros (`down`, `up`, `left` y `right` espejado) directamente desde la ROM local al abrirla:
+  - `gObjectEventGraphicsInfoPointers` @ `0x088110E0` (referenciado en `0x0805F2F4`, 141 entradas válidas): `[0]` = jugador masculino (`32×32`, `size=0x200`, `palTag=0x1100`, `images=0x08EC0FF0`), `[7]` = jugadora femenina (`32×32`, `size=0x200`, `palTag=0x1100`, `images=0x08EC0C20`).
+  - `gObjectEventSpritePalettes` @ `0x08EB9E9C` (`tag 0x1100` → paleta 16 colores BGR555 en `0x08EF66C8`).
+  - Evidencia adicional: `0x08EF42C8` (`male frame[2]`) y `0x08FCAFA8` (`female frame[2]`) observados cargándose a VRAM `0x06010000` vía SWI `0x0B` durante ejecución en mGBA. Si falla la precarga, se mantiene el fallback OAM/avatar pixelado.
 - Todo cambio de versión de Unbound exige una nueva ficha y un nuevo `package_version`, con su propio SHA-256.
 - Copias locales de trabajo del usuario (fuera del repo, **nunca versionar**): `~/Games/Pokemon Private Worlds/roms/unbound-2.1.1-patched.gba`, `~/Games/Pokemon Private Worlds/roms/firered-base.gba`, `~/Games/Pokemon Private Worlds/patches/Pokemon Unbound Official.ups`. Ver `README.md` de esa carpeta para hashes e inventario.
 - El parche oficial de Unbound 2.1.1+ está en formato **UPS**; `server/packages/manifest.go` soporta ahora IPS y UPS1 (`go test ./server/packages/...` 12/12 en verde; falta integrar el flujo guiado en la UI).

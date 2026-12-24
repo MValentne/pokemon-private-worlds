@@ -274,8 +274,139 @@ const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std:
     return nullptr;
 }
 
+void SpriteAtlas::storePreloaded(const std::string& gender, const std::string& direction,
+                                 SpriteSnapshot sprite) {
+    if (!sprite.valid()) return;
+    if (gender != "male" && gender != "female") return;
+    if (direction != "down" && direction != "up" && direction != "left" && direction != "right") return;
+    const std::string key = makeKey(gender, direction);
+    frames_[key] = std::move(sprite);
+    mirroredCache_.erase(key);
+    if (direction == "left") mirroredCache_.erase(makeKey(gender, "right"));
+    else if (direction == "right") mirroredCache_.erase(makeKey(gender, "left"));
+    preloaded_ = true;
+}
+
 void SpriteAtlas::clear() {
     activeGender_.clear();
+    preloaded_ = false;
     frames_.clear();
     mirroredCache_.clear();
+}
+
+namespace {
+
+constexpr uint32_t kRomStart = 0x08000000u;
+constexpr uint32_t kRomEnd = 0x0A000000u;
+
+bool isValidRomPtr(uint32_t addr) {
+    return addr >= kRomStart && addr < kRomEnd && (addr & 3u) == 0u;
+}
+
+uint32_t readReaderLE32(IMemoryReader& reader, uint32_t addr) {
+    return (reader.read8(addr) & 0xFFu) |
+           ((reader.read8(addr + 1u) & 0xFFu) << 8) |
+           ((reader.read8(addr + 2u) & 0xFFu) << 16) |
+           ((reader.read8(addr + 3u) & 0xFFu) << 24);
+}
+
+bool findPaletteByTag(IMemoryReader& reader, uint32_t paletteTableAddr,
+                      uint16_t targetTag, std::vector<uint8_t>& outPalette) {
+    if (!isValidRomPtr(paletteTableAddr)) return false;
+    for (uint32_t i = 0; i < 256u; ++i) {
+        const uint32_t entryAddr = paletteTableAddr + i * 8u;
+        const uint32_t palPtr = readReaderLE32(reader, entryAddr);
+        const uint16_t tag = readReaderLE16(reader, entryAddr + 4u);
+        if (palPtr == 0u && tag == 0u) break;
+        if (tag == targetTag && isValidRomPtr(palPtr)) {
+            outPalette.resize(32u);
+            for (size_t b = 0; b < 32u; ++b) {
+                outPalette[b] = static_cast<uint8_t>(reader.read8(palPtr + static_cast<uint32_t>(b)) & 0xFFu);
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+bool loadCharacterDirections(IMemoryReader& reader,
+                             uint32_t gfxTableAddr,
+                             uint32_t index,
+                             uint32_t paletteTableAddr,
+                             const std::string& gender,
+                             SpriteAtlas& atlas) {
+    const uint32_t infoPtr = readReaderLE32(reader, gfxTableAddr + index * 4u);
+    if (!isValidRomPtr(infoPtr)) return false;
+
+    const uint16_t palTag = readReaderLE16(reader, infoPtr + 2u);
+    const uint16_t size = readReaderLE16(reader, infoPtr + 6u);
+    const int width = static_cast<int16_t>(readReaderLE16(reader, infoPtr + 8u));
+    const int height = static_cast<int16_t>(readReaderLE16(reader, infoPtr + 10u));
+    const uint32_t imagesPtr = readReaderLE32(reader, infoPtr + 0x1Cu);
+    if (width <= 0 || height <= 0 || width > 64 || height > 64 ||
+        static_cast<int>(size) != (width * height) / 2 || !isValidRomPtr(imagesPtr)) {
+        return false;
+    }
+
+    std::vector<uint8_t> palette;
+    if (!findPaletteByTag(reader, paletteTableAddr, palTag, palette)) {
+        return false;
+    }
+
+    // Orden estándar Gen III (FireRed/Unbound): frame 0 = down, 1 = up, 2 = left.
+    constexpr std::array<const char*, 3> kDirs = {{"down", "up", "left"}};
+    std::vector<uint8_t> tiles(size);
+    for (uint32_t f = 0; f < 3u; ++f) {
+        const uint32_t framePtr = readReaderLE32(reader, imagesPtr + f * 8u);
+        const uint16_t frameSize = readReaderLE16(reader, imagesPtr + f * 8u + 4u);
+        if (!isValidRomPtr(framePtr) || frameSize != size) {
+            return false;
+        }
+        for (size_t b = 0; b < size; ++b) {
+            tiles[b] = static_cast<uint8_t>(reader.read8(framePtr + static_cast<uint32_t>(b)) & 0xFFu);
+        }
+        SpriteSnapshot snap = GbaSpriteExtractor::decode4bppFrame(
+            width, height, tiles.data(), tiles.size(), palette.data(), palette.size());
+        if (!snap.valid()) return false;
+        if (std::string(kDirs[f]) == "left") {
+            atlas.storePreloaded(gender, "right", snap.flippedHorizontal());
+        }
+        atlas.storePreloaded(gender, kDirs[f], std::move(snap));
+    }
+    return true;
+}
+
+} // namespace
+
+SpriteSnapshot GbaSpriteExtractor::decode4bppFrame(int width, int height,
+                                                   const uint8_t* tiles, size_t tilesSize,
+                                                   const uint8_t* palette, size_t paletteSize) {
+    if (!tiles || !palette || width <= 0 || height <= 0 ||
+        (width % 8) != 0 || (height % 8) != 0) {
+        return SpriteSnapshot{};
+    }
+    size_t opaque = 0;
+    SpriteSnapshot snap = decodeObj(0x1040u, 0u, 0u, 0u, width, height,
+                                    tiles, tilesSize, palette, paletteSize, opaque);
+    return (opaque > 0) ? snap : SpriteSnapshot{};
+}
+
+bool GbaSpriteExtractor::loadPairFromROM(IMemoryReader& reader,
+                                         uint32_t gfxTableAddr,
+                                         uint32_t maleIndex,
+                                         uint32_t femaleIndex,
+                                         uint32_t paletteTableAddr,
+                                         SpriteAtlas& atlas) {
+    if (!isValidRomPtr(gfxTableAddr) || !isValidRomPtr(paletteTableAddr)) {
+        return false;
+    }
+    SpriteAtlas loaded;
+    if (!loadCharacterDirections(reader, gfxTableAddr, maleIndex, paletteTableAddr, "male", loaded)) {
+        return false;
+    }
+    if (!loadCharacterDirections(reader, gfxTableAddr, femaleIndex, paletteTableAddr, "female", loaded)) {
+        return false;
+    }
+    atlas = std::move(loaded);
+    return true;
 }

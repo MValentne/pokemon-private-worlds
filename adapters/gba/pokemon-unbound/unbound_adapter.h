@@ -44,6 +44,10 @@ public:
     static constexpr uint32_t ADDR_SAVE_BLOCK1_PTR = 0x03005008;
     static constexpr uint32_t ADDR_SAVE_BLOCK2_PTR = 0x0300500C;
     static constexpr uint32_t ADDR_HELD_KEYS = 0x03003118;
+    static constexpr uint32_t ADDR_GFX_TABLE = 0x088110E0;
+    static constexpr uint32_t ADDR_PAL_TABLE = 0x08EB9E9C;
+    static constexpr uint32_t GFX_INDEX_MALE = 0;
+    static constexpr uint32_t GFX_INDEX_FEMALE = 7;
 
     explicit UnboundAdapter(IMemoryReader& memory,
                             std::string expectedSHA256 = SUPPORTED_ROM_SHA256);

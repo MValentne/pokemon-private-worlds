@@ -219,6 +219,78 @@ private slots:
         QVERIFY(atlas.resolve("female", "down") != nullptr);
         QCOMPARE(atlas.resolve("female", "down")->pixels[0], 0xFF00CCFFu);
     }
+
+    void TestLoadPairFromSyntheticROM() {
+        class FakeRomReader : public IMemoryReader {
+        public:
+            std::vector<uint8_t> rom = std::vector<uint8_t>(0x4000, 0u);
+            uint32_t read8(uint32_t addr) override {
+                if (addr >= 0x08000000u && addr < 0x08000000u + rom.size()) {
+                    return rom[addr - 0x08000000u];
+                }
+                return 0u;
+            }
+            void put16(uint32_t addr, uint16_t v) {
+                const size_t o = addr - 0x08000000u;
+                rom[o] = static_cast<uint8_t>(v & 0xFFu);
+                rom[o + 1] = static_cast<uint8_t>(v >> 8);
+            }
+            void put32(uint32_t addr, uint32_t v) {
+                const size_t o = addr - 0x08000000u;
+                for (int i = 0; i < 4; ++i) rom[o + i] = static_cast<uint8_t>((v >> (8 * i)) & 0xFFu);
+            }
+        } reader;
+
+        constexpr uint32_t kGfxTable = 0x08000100u;
+        constexpr uint32_t kPalTable = 0x08000200u;
+        constexpr uint32_t kPalData = 0x08000300u;
+        constexpr uint32_t kMaleInfo = 0x08000400u;
+        constexpr uint32_t kFemaleInfo = 0x08000440u;
+        constexpr uint32_t kMaleImages = 0x08000500u;
+        constexpr uint32_t kFemaleImages = 0x08000540u;
+
+        // Paleta tag 0x1100: índice 1 = rojo, índice 2 = verde.
+        reader.put32(kPalTable, kPalData);
+        reader.put16(kPalTable + 4u, 0x1100u);
+        reader.put16(kPalData + 2u, 0x001Fu); // rojo BGR555
+        reader.put16(kPalData + 4u, 0x03E0u); // verde BGR555
+
+        auto writeChar = [&](uint32_t infoAddr, uint32_t imagesAddr, uint32_t tilesBase, uint8_t colorIdx) {
+            reader.put16(infoAddr + 2u, 0x1100u); // palTag
+            reader.put16(infoAddr + 6u, 0x0200u); // size 32x32 4bpp
+            reader.put16(infoAddr + 8u, 32u);
+            reader.put16(infoAddr + 10u, 32u);
+            reader.put32(infoAddr + 0x1Cu, imagesAddr);
+            for (uint32_t f = 0; f < 3u; ++f) {
+                const uint32_t frameAddr = tilesBase + f * 0x200u;
+                reader.put32(imagesAddr + f * 8u, frameAddr);
+                reader.put16(imagesAddr + f * 8u + 4u, 0x0200u);
+                // Marca el píxel (0,0) del tile 0 con colorIdx distinto por frame.
+                reader.rom[(frameAddr - 0x08000000u)] = colorIdx;
+                reader.rom[(frameAddr - 0x08000000u) + 1u] = static_cast<uint8_t>(f + 1u);
+            }
+        };
+
+        reader.put32(kGfxTable + 0u * 4u, kMaleInfo);
+        reader.put32(kGfxTable + 7u * 4u, kFemaleInfo);
+        writeChar(kMaleInfo, kMaleImages, 0x08001000u, 1u);
+        writeChar(kFemaleInfo, kFemaleImages, 0x08002000u, 2u);
+
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPairFromROM(reader, kGfxTable, 0u, 7u, kPalTable, atlas));
+        QVERIFY(atlas.hasPreloaded());
+
+        for (const char* dir : {"down", "up", "left", "right"}) {
+            QVERIFY(atlas.resolve("male", dir) != nullptr);
+            QVERIFY(atlas.resolve("female", dir) != nullptr);
+        }
+        // Male tiene rojo (R=0xFF) y Female tiene verde (G=0xFF).
+        QCOMPARE(atlas.resolve("male", "down")->pixels[0], 0xFF0000FFu);
+        QCOMPARE(atlas.resolve("female", "down")->pixels[0], 0xFF00FF00u);
+        // Right es espejado horizontal de Left.
+        QCOMPARE(atlas.resolve("male", "left")->pixels[0], 0xFF0000FFu);
+        QCOMPARE(atlas.resolve("male", "right")->pixels[31], 0xFF0000FFu);
+    }
 };
 
 QTEST_MAIN(SpriteOverlayTest)

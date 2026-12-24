@@ -30,12 +30,15 @@ struct SpriteSnapshot {
 class SpriteAtlas {
 public:
     void store(const std::string& gender, const std::string& direction, SpriteSnapshot sprite);
+    void storePreloaded(const std::string& gender, const std::string& direction, SpriteSnapshot sprite);
     const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction) const;
+    bool hasPreloaded() const { return preloaded_; }
     void clear();
 
 private:
     static std::string makeKey(const std::string& gender, const std::string& direction);
     std::string activeGender_;
+    bool preloaded_ = false;
     std::map<std::string, SpriteSnapshot> frames_;
     mutable std::map<std::string, SpriteSnapshot> mirroredCache_;
 };
@@ -53,6 +56,20 @@ public:
     static constexpr size_t kObjPaletteSize = 512u; // 16 bancos * 16 colores * 2 bytes
     static constexpr size_t kObjVramSize = 32768u;  // 1024 tiles 4bpp * 32 bytes
     static constexpr size_t kOamSize = 1024u;       // 128 entradas * 8 bytes
+
+    // Decodifica un frame 4bpp lineal (mapeo 1D, paleta de 16 colores BGR555).
+    static SpriteSnapshot decode4bppFrame(int width, int height,
+                                          const uint8_t* tiles, size_t tilesSize,
+                                          const uint8_t* palette, size_t paletteSize);
+
+    // Precarga ambos géneros (down/up/left y right espejado) directamente desde
+    // las tablas de gráficos y paletas de la ROM local cargada en el core.
+    static bool loadPairFromROM(IMemoryReader& reader,
+                                uint32_t gfxTableAddr,
+                                uint32_t maleIndex,
+                                uint32_t femaleIndex,
+                                uint32_t paletteTableAddr,
+                                SpriteAtlas& atlas);
 
     // Lee DISPCNT, OAM, OBJ VRAM y paleta desde el lector de memoria del core.
     static SpriteSnapshot extractFromMemory(IMemoryReader& reader);
