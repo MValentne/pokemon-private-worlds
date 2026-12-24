@@ -20,6 +20,8 @@
 
 #include <memory>
 
+#include <mgba/internal/gba/input.h>
+
 #include "ui_MainWindow.h"
 #include "client/emulator/core.h"
 #include "client/networking/session.h"

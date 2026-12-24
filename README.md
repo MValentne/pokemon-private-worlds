@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** MVP en integración · cliente, servidor y render conectados en código; faltan build y validación entre dos clientes
+> **Estado:** MVP en integración · cliente compilado y tests en verde; falta validar dos clientes jugando
 > **Primer juego objetivo:** Pokémon Unbound (GBA, Generación III)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
@@ -68,7 +68,7 @@ pokemon-private-worlds/
 | Fase | Objetivo | Estado |
 |---|---|---|
 | 0 | Investigación: mGBA, Unbound, direcciones de memoria, licencias, hosting | Hecha; dirección y movimiento del avatar requieren más evidencia |
-| 1 | Cliente Qt 6 + libmgba ejecutando GBA | Base y controles implementados; integración escrita, build pendiente |
+| 1 | Cliente Qt 6 + libmgba ejecutando GBA | Integrado, compilado y con tests en verde |
 | 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta la conexión; falta validar desde clientes reales |
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante implementada; aplicación de parches en UI pendiente |

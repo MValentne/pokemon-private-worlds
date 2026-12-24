@@ -10,7 +10,7 @@ Esta guía levanta el servidor local y abre dos clientes en la misma computadora
 - libmgba construida como biblioteca.
 - Una copia propia de la ROM resultante de Unbound con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
 
-El entorno portátil existente tiene Go y libmgba bajo `/tmp/opencode/tools`, pero su instalación de Qt no incluye Qt WebSockets. CMake se detiene en `find_package(Qt6 ... WebSockets)` hasta instalar ese módulo de la misma versión y prefijo de Qt. Si tienes Internet, el `aqt` que ya existe en este entorno puede instalar el módulo así:
+El entorno portátil tiene Go y libmgba bajo `/tmp/opencode/tools`. Durante la preparación de esta prueba se instaló Qt WebSockets 6.8 en el mismo prefijo de Qt. En otro entorno, instala el módulo de la misma versión y prefijo; si tienes Internet y `aqt`, el comando es:
 
 ```bash
 PYTHONPATH=/tmp/opencode/tools/pylibs \
