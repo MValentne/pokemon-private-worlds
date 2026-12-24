@@ -7,7 +7,7 @@
 
 #include "client/rendering/remote_players.h"
 
-// Frame GBA en formato mColor (ABGR de 32 bits, 240x160).
+// Frame GBA en formato mColor de mGBA (32 bits, 240x160).
 struct FrameBuffer {
     uint32_t* pixels = nullptr;
     size_t stride = 0;

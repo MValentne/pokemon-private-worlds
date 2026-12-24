@@ -294,7 +294,7 @@ private:
         const auto frame = emulator_.renderFrame(remotePlayers_, state.x, state.y, now);
         if (frame.pixels) {
             const QImage image(reinterpret_cast<const uchar*>(frame.pixels), frame.width, frame.height,
-                               static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_ARGB32);
+                               static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_RGBX8888);
             gameFrame_->setPixmap(QPixmap::fromImage(image).scaled(gameFrame_->size(), Qt::KeepAspectRatio,
                                                                    Qt::FastTransformation));
         }

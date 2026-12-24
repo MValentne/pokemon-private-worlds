@@ -5,7 +5,7 @@
 
 namespace {
 
-// Color ABGR opaco derivado del id de jugador, siempre distinguishable del negro.
+// Color RGBX derivado del id de jugador, distinguible del fondo negro.
 uint32_t playerColor(const std::string& playerId) {
     const size_t hash = std::hash<std::string>{}(playerId);
     const uint32_t r = static_cast<uint32_t>((hash >> 0) & 0x7Fu) | 0x80u;
