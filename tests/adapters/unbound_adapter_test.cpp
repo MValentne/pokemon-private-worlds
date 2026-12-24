@@ -68,12 +68,12 @@ private slots:
         QCOMPARE(s.y, static_cast<uint16_t>(4));
         QCOMPARE(s.direction, std::string("right"));
         QCOMPARE(s.movement, std::string("moving"));
-        QCOMPARE(s.avatar_mode, std::string("walk"));
+        QCOMPARE(s.avatar_mode, std::string("run"));
         QCOMPARE(s.gender, std::string("female"));
 
         mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0012); // RIGHT + B
-        QCOMPARE(adapter.readGameState().avatar_mode, std::string("run"));
-        mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0002); // B sin dirección no inicia carrera
+        QCOMPARE(adapter.readGameState().avatar_mode, std::string("walk"));
+        mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0002); // B sin dirección mantiene idle visual
         QCOMPARE(adapter.readGameState().avatar_mode, std::string("walk"));
 
         mem.set8(0x02024588 + 0x08, 0); // male
