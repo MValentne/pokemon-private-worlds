@@ -19,11 +19,11 @@
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
 | Task 4 — adaptador Unbound | **Completada** | #1, #6 | Tasks 1, 3 y Fase 0 |
-| Task 5 — presencia y sprites remotos | **Componentes completados** (falta validación visual con dos clientes conectados) | #6 | Tasks 2, 4 |
+| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (marcador actual: cuadro de color) | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
-| Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; prueba manual con dos clientes pendiente** | nueva | Tasks 2–5 |
+| Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con transporte WebSocket, autenticación temporal por nombre, listado/creación/entrada a salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y sprites remotos sobre el framebuffer. `go test ./...` pasa con el toolchain portable y el cliente compiló con Qt WebSockets instalado en el prefijo portable; `ctest` pasa 5/5. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: probar dos clientes con la ROM del usuario; confirmar datos de dirección/movimiento del avatar; probar el Dockerfile donde exista daemon Docker.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas y chat; cliente Qt con transporte WebSocket, autenticación temporal por nombre, listado/creación/entrada a salas, botón para refrescar salas, chat global, verificación del SHA-256 resultante, emulación con teclado y envío/recepción de presencia; `UnboundAdapter`, interpolación y marcadores remotos sobre el framebuffer. `go test ./...` pasa con el toolchain portable y el cliente compiló con Qt WebSockets instalado en el prefijo portable; `ctest` pasa 5/5. Dos clientes locales ya se conectaron, chatearon y vieron moverse los marcadores. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; reemplazar el cuadro provisional por un sprite de avatar; confirmar datos de dirección/movimiento del avatar; probar el Dockerfile donde exista daemon Docker.**
 
 ## Preparación del entorno
 
@@ -211,10 +211,12 @@
 - [x] Añadir controles de teclado GBA (flechas, Z/X, Enter/Backspace, A/S) al área de juego.
 - [x] Mantener heartbeat de presencia limitado a 10 Hz, reiniciar el envío al entrar jugadores y quitar presencia con `PLAYER_LEFT`.
 - [x] Reintentar la conexión tras una desconexión y volver a autenticar/reingresar a la sala actual.
+- [x] Añadir botón para refrescar salas y actualizar al volver a la pestaña de servidores.
+- [x] Validar manualmente dos clientes locales: misma sala, chat y movimiento de marcadores.
 - [x] Actualizar roadmap y limitaciones comprobables en README y este plan.
 - [x] Documentar el smoke test local de dos clientes en `docs/testing/manual-smoke-test.md`.
 - [x] Compilar y correr `ctest` con el toolchain Qt 6/libmgba documentado (5/5).
-- [ ] Validar dos clientes y el ciclo de salas/chat con un servidor accesible.
+- [x] Validar dos clientes locales y el ciclo de salas/chat con un servidor accesible.
 
 **Ruling:** el cliente abre una ROM resultante ya preparada por el usuario y verifica el hash del manifiesto. El flujo de parcheo local desde la ROM base no se añade porque el repo no incluye el parche del juego y la UI no dispone de una fuente autorizada para obtenerlo.
 
@@ -238,3 +240,4 @@
 | 2026-12-23 | Task 5 completada a nivel de componentes: `client/rendering/sprite_overlay.{h,cpp}` integra sprites al framebuffer mGBA; la cámara se deriva del tile local porque no se verificaron registros de cámara. La validación visual con dos clientes quedó como seguimiento explícito en Task 7. |
 | 2026-12-23 | Task 7 y smoke test: se instaló Qt WebSockets 6.8 en el prefijo portable; el cliente compiló y `ctest` pasó 5/5. `go test ./...` pasa. El servidor local quedó iniciado en `127.0.0.1:8080` y `ppw_client` está abierto; `/healthz` respondió `ok`. Ruling: para comprobar presencia visual y movimiento falta seleccionar la ROM resultante propia con hash exacto y ejecutar una segunda instancia; no se incluyen ROMs ni parches protegidos en el repo. |
 | 2026-12-23 | Fix de pantalla negra: al empezar la prueba manual se observó que el frame de juego se veía negro porque `mColor` de mGBA se interpretaba como `QImage::Format_ARGB32`, tomando el byte X como alfa. La UI ahora usa `Format_RGBX8888`, que conserva los canales RGB y descarta X. Build completo y `ctest` 5/5; se abrieron dos instancias nuevas. Falta confirmar el frame con la ROM resultante del usuario. |
+| 2026-12-23 | El usuario confirmó que dos clientes se conectan al mismo mundo, ejecutan el juego y ven moverse el marcador remoto. Se añadió `Actualizar salas` y una actualización automática al volver a la pestaña de servidores. Build completo y `ctest` 5/5. La prueba desde redes distintas y el sprite real del avatar siguen pendientes. |

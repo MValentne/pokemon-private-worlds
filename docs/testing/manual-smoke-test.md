@@ -62,7 +62,7 @@ En las dos ventanas:
 1. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
 2. Usa `ws://127.0.0.1:8080/ws`. Conecta cada ventana con un nombre distinto.
 3. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
-4. Abre la segunda ventana después de crear la sala y haz doble clic en ella.
+4. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
 5. Escribe un mensaje en la pestaña **Chat**; debe verse desde ambas ventanas.
 6. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 7. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar un bloque de color para el otro jugador; en mapas distintos no debe dibujarlo.

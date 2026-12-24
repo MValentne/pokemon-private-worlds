@@ -65,8 +65,11 @@ public:
         roomName_ = new QLineEdit(QStringLiteral("Mundo Unbound"), this);
         roomName_->setPlaceholderText(tr("Nombre de sala"));
         ui_->serversLayout->insertWidget(2, roomName_);
+        refreshRoomsButton_ = new QPushButton(tr("Actualizar salas"), this);
+        refreshRoomsButton_->setEnabled(false);
+        ui_->serversLayout->insertWidget(3, refreshRoomsButton_);
         rooms_ = new QListWidget(this);
-        ui_->serversLayout->insertWidget(3, rooms_, 1);
+        ui_->serversLayout->insertWidget(4, rooms_, 1);
 
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
         gameFrame_->setAlignment(Qt::AlignCenter);
@@ -80,19 +83,27 @@ public:
         connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
         connect(ui_->createWorldButton, &QPushButton::clicked, this, [this]() { createRoom(); });
+        connect(refreshRoomsButton_, &QPushButton::clicked, this, [this]() { network_.requestRooms(); });
         connect(rooms_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) { joinRoom(item); });
+        connect(ui_->tabs, &QTabWidget::currentChanged, this, [this](int) {
+            if (ui_->tabs->currentWidget() == ui_->tabServers && network_.isConnected()) {
+                network_.requestRooms();
+            }
+        });
         connect(ui_->chatInput, &QLineEdit::returnPressed, this, [this]() { sendChat(); });
 
         connect(&network_, &WebSocketClient::connected, this, [this]() {
             ui_->connectionStatus->setText(tr("Conectado como %1").arg(playerName_->text().trimmed()));
             connectButton_->setText(tr("Desconectar"));
             ui_->createWorldButton->setEnabled(romLoaded_);
+            refreshRoomsButton_->setEnabled(true);
             ui_->chatInput->setEnabled(true);
         });
         connect(&network_, &WebSocketClient::disconnected, this, [this]() {
             ui_->connectionStatus->setText(tr("Conexión interrumpida; intentando reconectar…"));
             connectButton_->setText(tr("Conectar"));
             ui_->createWorldButton->setEnabled(false);
+            refreshRoomsButton_->setEnabled(false);
             ui_->chatInput->setEnabled(false);
             joinedRoom_ = false;
         });
@@ -313,6 +324,7 @@ private:
     QLineEdit* romPath_ = nullptr;
     QLineEdit* roomName_ = nullptr;
     QPushButton* connectButton_ = nullptr;
+    QPushButton* refreshRoomsButton_ = nullptr;
     QListWidget* rooms_ = nullptr;
     QLabel* gameFrame_ = nullptr;
     QString playerID_;

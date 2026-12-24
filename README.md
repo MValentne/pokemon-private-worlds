@@ -69,14 +69,14 @@ pokemon-private-worlds/
 |---|---|---|
 | 0 | Investigación: mGBA, Unbound, direcciones de memoria, licencias, hosting | Hecha; dirección y movimiento del avatar requieren más evidencia |
 | 1 | Cliente Qt 6 + libmgba ejecutando GBA | Integrado, compilado y con tests en verde |
-| 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta la conexión; falta validar desde clientes reales |
+| 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante implementada; aplicación de parches en UI pendiente |
-| 5 | Presencia: adaptador Unbound y sprites remotos | Componentes implementados; validación con dos clientes pendiente |
+| 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven y mueven; el cuadro de color es provisional |
 | 6 | Guardados individuales | Backups implementados; intercambios y combates quedan fuera del MVP |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. La UI acepta una ROM resultante ya preparada por el usuario; aplicar el parche desde la ROM base todavía no está integrado.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo funcional ya se probó con dos clientes locales; falta validar desde redes distintas. La UI acepta una ROM resultante ya preparada por el usuario; aplicar el parche desde la ROM base todavía no está integrado.
 
 ## Legal
 
