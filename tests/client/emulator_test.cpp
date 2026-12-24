@@ -12,6 +12,8 @@
 #include <string>
 #include <vector>
 
+#include "client/rendering/remote_players.h"
+#include "client/rendering/sprite_overlay.h"
 #include "emulator/core.h"
 #include "package-manager/verify.h"
 
@@ -58,6 +60,36 @@ private slots:
         core.stepFrame();
         QCOMPARE(core.read8(0x080000B2), 0x96u);
         QCOMPARE(core.read8(0x08000003), 0xEAu);
+    }
+
+    void TestStepFrameProducesFrameWithRemoteSprites() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const std::string rom = writeHomebrewROM(dir.path().toStdString());
+        EmulatorCore core;
+        QVERIFY(core.loadROM(rom));
+
+        RemotePlayerLayer layer;
+        layer.updateLocal(GameState{5, 8, 4, "right", "idle", true});
+
+        const FrameBuffer baselineFrame = core.renderFrame(layer, 8, 4, 1000);
+        QVERIFY(baselineFrame.pixels != nullptr);
+        QCOMPARE(baselineFrame.width, 240);
+        QCOMPARE(baselineFrame.height, 160);
+        const std::vector<uint32_t> baseline(
+            baselineFrame.pixels, baselineFrame.pixels + baselineFrame.width * baselineFrame.height);
+
+        layer.onPlayerStateUpdate(PlayerState{"other", GameState{9, 9, 4, "down", "idle", true}, 1000});
+        const FrameBuffer otherMapFrame = core.renderFrame(layer, 8, 4, 1000);
+        QVERIFY(std::equal(baseline.begin(), baseline.end(), otherMapFrame.pixels));
+
+        layer.onPlayerStateUpdate(PlayerState{"same", GameState{5, 9, 4, "down", "idle", true}, 1000});
+        const FrameBuffer sameMapFrame = core.renderFrame(layer, 8, 4, 1000);
+        size_t changed = 0;
+        for (size_t i = 0; i < baseline.size(); ++i) {
+            if (sameMapFrame.pixels[i] != baseline[i]) ++changed;
+        }
+        QCOMPARE(changed, static_cast<size_t>(16 * 16));
     }
 
     void TestVerifyHashRejectsMismatch() {

@@ -2,6 +2,14 @@
 #include "application/saves.h"
 
 #include <mgba/core/core.h>
+#include <mgba/internal/gba/gba.h>
+#undef CXX_GUARD_START
+#undef CXX_GUARD_END
+#define CXX_GUARD_START
+#define CXX_GUARD_END
+#include <mgba/internal/gba/renderers/video-software.h>
+#undef CXX_GUARD_START
+#undef CXX_GUARD_END
 
 #include <chrono>
 #include <cstdio>
@@ -10,7 +18,21 @@
 #include <fstream>
 #include <vector>
 
+// Prefijo verificado de struct GBACore (src/gba/core.c): el mCore se asocia
+// inicialmente al dummy renderer, que devuelve un buffer nulo; necesitamos el
+// software renderer para compositar sprites sobre los píxeles del juego.
+struct LocalGBACore {
+    struct mCore d;
+    struct GBAVideoRenderer dummyRenderer;
+    struct GBAVideoSoftwareRenderer renderer;
+};
+
+extern "C" void GBAVideoAssociateRenderer(struct GBAVideo*, struct GBAVideoRenderer*);
+
 namespace {
+
+constexpr int kGBAWidth = 240;
+constexpr int kGBAHeight = 160;
 
 std::string timestampSuffix() {
     const auto now = std::chrono::system_clock::now().time_since_epoch();
@@ -54,8 +76,23 @@ bool EmulatorCore::loadROM(const std::string& path) {
     if (core_->reset) {
         core_->reset(core_);
     }
+    framebufferReady_ = false;
+    ensureFramebuffer();
     loaded_ = true;
     return true;
+}
+
+void EmulatorCore::ensureFramebuffer() {
+    if (!core_ || !core_->board || framebufferReady_) {
+        return;
+    }
+    framebuffer_.assign(static_cast<size_t>(kGBAWidth) * static_cast<size_t>(kGBAHeight), 0u);
+    auto* gc = reinterpret_cast<LocalGBACore*>(core_);
+    gc->renderer.outputBuffer = framebuffer_.data();
+    gc->renderer.outputBufferStride = kGBAWidth;
+    auto* gba = static_cast<struct GBA*>(core_->board);
+    GBAVideoAssociateRenderer(&gba->video, &gc->renderer.d);
+    framebufferReady_ = true;
 }
 
 uint32_t EmulatorCore::read8(uint32_t addr) {
@@ -69,6 +106,19 @@ void EmulatorCore::stepFrame() {
     if (core_ && loaded_ && core_->runFrame) {
         core_->runFrame(core_);
     }
+}
+
+FrameBuffer EmulatorCore::renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
+                                      uint16_t localY, uint64_t now_ms) {
+    stepFrame();
+    ensureFramebuffer();
+    if (!framebufferReady_) {
+        return FrameBuffer{};
+    }
+    FrameBuffer frame{framebuffer_.data(), static_cast<size_t>(kGBAWidth),
+                      kGBAWidth, kGBAHeight};
+    SpriteOverlay::draw(frame, layer, localX, localY, now_ms);
+    return frame;
 }
 
 bool EmulatorCore::saveState(const std::string& path) {

@@ -3,8 +3,11 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "client/rendering/remote_players.h"
+#include "client/rendering/sprite_overlay.h"
 
 struct mCore;
 
@@ -20,12 +23,18 @@ public:
     bool loadROM(const std::string& path);
     uint32_t read8(uint32_t addr) override;
     void stepFrame();
+    FrameBuffer renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
+                            uint16_t localY, uint64_t now_ms);
     bool saveState(const std::string& path);
     bool isLoaded() const;
 
 private:
+    void ensureFramebuffer();
+
     mCore* core_ = nullptr;
     bool loaded_ = false;
+    std::vector<uint32_t> framebuffer_;
+    bool framebufferReady_ = false;
 };
 
 #endif // PPW_EMULATOR_CORE_H

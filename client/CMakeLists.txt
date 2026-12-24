@@ -25,7 +25,9 @@ add_library(ppw_client_core STATIC
   networking/session.cpp
   networking/session.h
   rendering/remote_players.cpp
-  rendering/remote_players.h)
+  rendering/remote_players.h
+  rendering/sprite_overlay.cpp
+  rendering/sprite_overlay.h)
 target_include_directories(ppw_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_INCLUDE_DIR})
 target_compile_definitions(ppw_client_core PUBLIC ENABLE_VFS ENABLE_DIRECTORIES)
 target_link_libraries(ppw_client_core PUBLIC Qt6::Core ${MGBA_LIBRARY} pthread)
@@ -53,3 +55,7 @@ add_test(NAME presence_test COMMAND presence_test)
 add_executable(unbound_adapter_test ../tests/adapters/unbound_adapter_test.cpp)
 target_link_libraries(unbound_adapter_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME unbound_adapter_test COMMAND unbound_adapter_test)
+
+add_executable(sprite_overlay_test ../tests/client/sprite_overlay_test.cpp)
+target_link_libraries(sprite_overlay_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME sprite_overlay_test COMMAND sprite_overlay_test)
