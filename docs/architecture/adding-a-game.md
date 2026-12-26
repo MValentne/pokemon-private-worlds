@@ -25,8 +25,9 @@ Todo lo específico vive en el cliente, en `client/games/catalog.json`.
    debe cambiar una casilla por paso y el mapa al cruzar una puerta).
 5. Anota lo verificado en `docs/reverse-engineering/` y añade un manifiesto en
    `packages/manifests/`.
-6. Prueba con dos ventanas: moverse, ver al otro con su animación y entrar a una
-   sala.
+6. Prueba con dos ventanas contra un servidor local (`PPW_SERVER_URL`, ver la
+   [guía de prueba](../testing/manual-smoke-test.md)): entrar a una sala,
+   moverse y ver al otro con su animación.
 
 Un juego con una estructura de guardado distinta (no descendiente de FireRed o
 Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.

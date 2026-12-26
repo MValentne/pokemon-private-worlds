@@ -38,7 +38,9 @@ Actívalo **solo** si el puerto del servidor no es alcanzable sin pasar por el p
 2. En Render: **New → Blueprint**, autorizar el acceso al repo y aplicar.
 3. Comprobar `https://<servicio>.onrender.com/healthz` y usar `wss://<servicio>.onrender.com/ws` en el cliente.
 
-Los despliegues son manuales (`autoDeployTrigger: off`).
+Los despliegues son manuales (`autoDeployTrigger: off`): tras un push que toque `server/` o `protocol/`, usar **Manual Deploy** en Render. Cada despliegue borra cuentas y salas.
+
+El cliente trae esta dirección por defecto (`MainWindow::serverUrl` en `client/application/main_window.h`). Si el servicio cambia de nombre, hay que actualizarla y recompilar.
 
 Límites del [plan gratis](https://render.com/docs/free): el servicio se duerme tras 15 minutos sin tráfico, tarda en despertar y **pierde la base de datos** (cuentas y salas) al dormirse, reiniciarse o redesplegarse. Las partidas están en cada equipo y no se pierden; vuelve a crear la cuenta con el mismo nombre para recuperarlas. Sirve para probar entre dos redes, no como alojamiento permanente.
 

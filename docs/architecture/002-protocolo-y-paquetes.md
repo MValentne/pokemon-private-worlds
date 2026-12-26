@@ -1,6 +1,6 @@
 # ADR 002 — Protocolo de red y formato de paquetes
 
-**Estado:** Aceptado · **Fecha:** 2026-12-23 (revisado 2026-12-24)
+**Estado:** Aceptado · **Fecha:** 2026-12-23 (revisado 2026-12-26)
 
 ## Contexto
 
@@ -15,7 +15,8 @@ Los clientes deben descubrir mundos, entrar a salas con una versión exacta del 
 - El servidor reenvía `PLAYER_STATE_UPDATE` sin interpretarlo salvo por `player_name`, que rellena con el nombre de la sesión autenticada (sobrescribe lo que mande el cliente). El cliente lo dibuja sobre la cabeza del jugador.
 - Cuentas persistentes: `REGISTER` recibe nombre, contraseña y confirmación; `LOGIN` recibe nombre y contraseña; `AUTHENTICATED` confirma la sesión. Las contraseñas se almacenan como PBKDF2-HMAC-SHA256 con salt aleatorio, nunca en texto plano. Salas y chat requieren autenticación.
 - Abrir el WebSocket solo confirma transporte; la UI habilita funciones de cuenta/sala únicamente después de `AUTHENTICATED`. Un `ERROR` mientras `LOGIN`/`REGISTER` está pendiente cierra el transporte y cancela reconexiones automáticas. Un login incorrecto nunca crea sesión ni habilita acciones autenticadas.
-- WSS es obligatorio fuera de loopback. Se permite WS en loopback para desarrollo local.
+- WSS es obligatorio fuera de loopback. Se permite WS en loopback para desarrollo local. Detrás de un proxy que termina TLS, el modo proxy (`PPW_TRUST_PROXY`) acepta lo que este declare como `https` ([guía de despliegue](../../infrastructure/deployment/README.md)).
+- `ROOM_JOINED` incluye `players` (`player_id`, `name`) con quienes ya estaban en la sala, sin contar a quien entra. Después, `PLAYER_JOINED` y `PLAYER_LEFT` mantienen la lista; el cliente redacta con ellos los avisos del chat, que no se guardan en el historial.
 - La cuenta que crea una sala queda como propietaria persistente. `EDIT_ROOM` permite cambiar nombre y cupo; `DELETE_ROOM` la elimina. El servidor valida propiedad y no permite reducir el cupo por debajo de jugadores presentes. `ROOM_UPDATED`, `ROOM_DELETED` y `ROOM_LIST_CHANGED` mantienen la vista actualizada. Los nombres de sala son únicos por servidor, comparados sin distinguir mayúsculas/minúsculas; al cargar registros viejos duplicados, se conservan las salas y se renombran con sufijos estables.
 - **Manifiesto YAML versionado** por paquete con `package_id`, `package_version`, `sha256` de ROM base y ROM resultante, versión del adaptador y del core.
 - **Sin actualizaciones silenciosas:** una sala fija su `package_version`; una nueva versión del juego crea un paquete nuevo.
@@ -28,5 +29,5 @@ Los clientes deben descubrir mundos, entrar a salas con una versión exacta del 
 
 ## Consecuencias
 
-- El servidor permanece agnóstico del juego: todos los detalles de memoria viven en `adapters/gba/pokemon-unbound/`.
+- El servidor permanece agnóstico del juego: todos los detalles de memoria viven en `adapters/gba/gen3/` y `client/games/catalog.json`.
 - La verificación SHA-256 impide mezclar versiones en una misma sala y detecta archivos corruptos.

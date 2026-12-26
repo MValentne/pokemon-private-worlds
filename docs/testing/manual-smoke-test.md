@@ -91,7 +91,11 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 
 ## Alcance de la prueba
 
-La UI prepara (UPS) o abre la ROM resultante y la verifica. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas ni la prueba de TLS detrás de un proxy.
+La UI prepara (UPS) o abre la ROM resultante y la verifica. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas.
+
+## Desde dos redes
+
+Cada equipo ejecuta `./build/ppw_client` sin `PPW_SERVER_URL`, así usa el servidor de Render. Crear dos cuentas, cargar la misma ROM, crear y entrar a una sala, y repetir los pasos de chat, movimiento, reconexión y guardado. Si la primera conexión tarda, el servidor estaba dormido. Si aparece "demasiados intentos" sin haber fallado ninguno, anotarlo: el límite debe ser por jugador.
 
 ## Varios juegos
 

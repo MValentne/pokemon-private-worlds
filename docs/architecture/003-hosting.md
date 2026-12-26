@@ -15,7 +15,7 @@ Evaluar dos arquitecturas y decidir después de la Fase 2:
 
 El servidor local Debian existente se usa solo para desarrollo y pruebas.
 
-**Nota (2026-12-26):** para la primera prueba entre dos redes se usa el plan gratis de Render, a pedido del dueño. No cambia la elección del alojamiento permanente: Render gratis suspende el servicio y pierde SQLite.
+**Nota (2026-12-26):** para la primera prueba entre dos redes se usa el plan gratis de Render, a pedido del dueño. No cambia la elección del alojamiento permanente: Render gratis suspende el servicio y pierde SQLite. El servicio de prueba quedó desplegado ese día desde `render.yaml`.
 
 ## Riesgos y mitigación
 

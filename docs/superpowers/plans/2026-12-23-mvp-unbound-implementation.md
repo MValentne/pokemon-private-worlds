@@ -1,6 +1,6 @@
 # MVP Unbound — Plan de implementación
 
-> **Estado:** En curso · **Actualizado:** 2026-12-25 · **Punto de entrada para agentes:** `AGENTS.md`
+> **Estado:** En curso · **Actualizado:** 2026-12-26 · **Punto de entrada para agentes:** `AGENTS.md`
 > **Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` · **Informe base:** `docs/spec/Pokemon Private Worlds.md`  
 > **Ejecución:** `executing-plans` (inline) o `subagent-driven-development`. TDD en cada tarea: test rojo → implementación → test verde → commit. Marcar `- [x]` al completar.
 
@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (imagen construida y probada en local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto o la prepara desde la ROM base y el parche `.ups` del usuario (**Preparar ROM…**). **Pendiente: validar desde redes distintas; completar SRAM individual; desplegar la imagen con TLS.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto o la prepara desde la ROM base y el parche `.ups` del usuario (**Preparar ROM…**). El cliente usa por defecto el servidor de prueba en Render; la sala muestra la lista de jugadores. **Pendiente: validar desde redes distintas; confirmar el guardado individual en la app.**
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -31,7 +31,7 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 
 | Área del plan original | Estado comprobable | Trabajo pendiente |
 |---|---|---|
-| Fases 2–3: servicio, salas y chat global | Implementado y probado localmente con dos clientes | Desplegar con TLS y verificar catálogo/chat desde redes distintas |
+| Fases 2–3: servicio, salas y chat global | Implementado; probado localmente y desplegado en Render | Verificar catálogo/chat desde redes distintas |
 | Fase 4: paquetes | Manifiestos, hash y `ApplyPatch` IPS/UPS1 existen en Go | El cliente aplica UPS local y carga la ROM verificada; resolver dependencias descargables sigue sin implementarse |
 | Fase 5: presencia | Dos clientes ven y mueven un marcador provisional | Confirmar dirección/orientación real del jugador en Unbound y decidir/dibujar un avatar propio con una fuente de arte autorizada |
 | Fase 6: partidas | Hay backups de archivos y API de save state de mGBA | No se encontró un flujo de carga/guardado SRAM `.sav` conectado a la UI; no asumir que los save states cubren la partida persistente de Pokémon |

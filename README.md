@@ -2,22 +2,64 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo local funcional con dos clientes; faltan validación manual de guardados, validación remota y empaquetado
+> **Estado:** prototipo jugable en Linux con un servidor de prueba en Render; faltan la prueba desde dos redes, confirmar el guardado en la app y el empaquetado
 > **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
 
 No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye ROMs comerciales ni material protegido.
 
+## Cómo se juega
+
+1. **Cuenta:** crea una cuenta o inicia sesión. El cliente se conecta solo al servidor; no hay que escribir ninguna dirección.
+2. **ROM:** abre tu ROM, o genérala con **Preparar ROM…** a partir de tu ROM base y tu parche `.ups`. Al cargarla vuelves al menú con un aviso.
+3. **Salas:** crea un mundo o entra a uno del mismo juego.
+4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, que avisa quién entra y sale.
+
+Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**, todavía deshabilitados: no están implementados.
+
+Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+
 ## Cómo funciona
 
-- **Servicio central permanente:** catálogo de mundos, salas públicas, presencia y chat global.
-- **Cliente de escritorio:** integra el emulador, el menú inicial, la verificación de archivos y la conexión al servicio. El usuario no configura manualmente emuladores ni versiones.
-- **Mundo compartido, partidas individuales:** la posición y el movimiento se sincronizan; el progreso, los NPC y los eventos son propios de cada jugador.
-- **Cuentas:** crea una cuenta con nombre y contraseña confirmada, o inicia sesión; el servidor conserva un hash de contraseña con salt y requiere TLS para conexiones externas.
-- **Salas propias:** la pantalla **Mis salas** muestra las salas de la cuenta; su creador puede renombrarlas, cambiar el cupo o eliminarlas. Los nombres son únicos por servidor, sin distinguir mayúsculas. Otros jugadores pueden entrar, pero no administrarlas.
-- **Varios juegos:** cada ROM se reconoce por su hash; la lista muestra a qué juego pertenece cada sala y solo deja entrar con esa ROM cargada.
-- **Paquetes versionados:** cada sala exige un hash SHA-256 exacto. El cliente puede generar la ROM resultante a partir de tu ROM base y tu parche `.ups` (**Preparar ROM…**) y la comprueba localmente antes de entrar.
+- **Servicio central:** cuentas, catálogo de salas, presencia y chat global.
+- **Cliente de escritorio:** integra el emulador, verifica los archivos y se conecta al servicio.
+- **Mundo compartido, partidas individuales:** la posición y el movimiento se sincronizan; el progreso, los NPC y los eventos son propios de cada jugador. Las partidas se guardan en tu equipo.
+- **Cuentas:** el servidor conserva un hash de contraseña con salt y exige TLS para conexiones externas.
+- **Salas propias:** en **Mis salas** su creador puede renombrarlas, cambiar el cupo o eliminarlas. Los nombres son únicos por servidor, sin distinguir mayúsculas.
+- **Varios juegos:** cada ROM se reconoce por su SHA-256; solo se entra a una sala con la misma ROM cargada.
+
+## Compilar y ejecutar
+
+Hoy solo se compila para Linux x86-64. Las dependencias y los comandos de `cmake` están en la [guía de prueba](docs/testing/manual-smoke-test.md). Una vez compilado:
+
+```bash
+./build/ppw_client
+```
+
+Para usar un servidor local en lugar del de Render:
+
+```bash
+go run ./server/cmd/server -addr 127.0.0.1:8080 -db /tmp/ppw-manual/catalog.sqlite
+```
+
+```bash
+PPW_SERVER_URL=ws://127.0.0.1:8080/ws ./build/ppw_client
+```
+
+Tests:
+
+```bash
+go test ./...
+```
+
+```bash
+ctest --test-dir build
+```
+
+## Servidor de prueba
+
+El cliente usa por defecto `wss://ppw-server-kexs.onrender.com/ws`, desplegado desde [`render.yaml`](render.yaml). Es el plan gratis: se duerme tras 15 minutos sin tráfico (la primera conexión puede tardar un minuto) y **borra cuentas y salas** al dormirse o redesplegarse. Las partidas no se pierden; crea de nuevo la cuenta con el mismo nombre. Detalles en la [guía de despliegue](infrastructure/deployment/README.md).
 
 ## Stack elegido (Opción A)
 
@@ -27,7 +69,7 @@ No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye R
 | Servidor | Go + WebSocket sobre TLS + SQLite |
 | Protocolo | WebSocket + JSON en el MVP; Protobuf si hace falta optimizar |
 | Paquetes | Manifiestos YAML con SHA-256; parches y recursos distribuibles en repositorio externo |
-| Hosting | Servidor Go desplegable en VM; imagen Docker construida y probada en local; falta el despliegue con TLS |
+| Hosting | Imagen Docker; beta de prueba en Render gratis. Alojamiento permanente sin decidir ([ADR 003](docs/architecture/003-hosting.md)) |
 
 El servidor **no ejecuta el juego**: la emulación ocurre localmente en cada cliente. El servidor no conoce direcciones de memoria; eso vive en los adaptadores.
 
@@ -35,23 +77,20 @@ El servidor **no ejecuta el juego**: la emulación ocurre localmente en cada cli
 
 ```text
 pokemon-private-worlds/
-├── assets/                     # Icono del proyecto
+├── adapters/gba/gen3/          # Lectura de memoria de juegos de 3.ª gen
+├── assets/                     # Icono y recursos propios de la interfaz
 ├── client/                     # Aplicación Qt 6 + libmgba
-│   ├── application/  emulator/  networking/
-│   ├── rendering/    package-manager/  ui/
+│   ├── application/  emulator/  networking/  rendering/
+│   └── games/  package-manager/  ui/
 ├── server/                     # Servicio central en Go
-│   ├── api/  directory/  rooms/  players/
-│   ├── chat/  synchronization/  persistence/
-├── adapters/gba/pokemon-unbound/# Adaptador de memoria del primer juego
+│   └── accounts/  api/  chat/  cmd/  directory/  packages/  persistence/
+├── protocol/messages/          # Mensajes compartidos
 ├── packages/                   # manifiestos/ y patches/ (sin ROMs)
-├── protocol/                   # messages/ y schemas/
 ├── infrastructure/             # docker/ y deployment/
-├── docs/
-│   ├── spec/                   # Informe técnico original
-│   ├── superpowers/            # Diseño aprobado y plan de implementación
-│   ├── architecture/           # ADR
-│   └── reverse-engineering/    # Fichas de investigación por juego
-└── tests/
+├── tools/                      # Búsqueda de tablas de gráficos en una ROM
+├── tests/                      # Tests de cliente y adaptadores
+├── docs/                       # Informe, diseño, plan, ADR e investigación
+└── render.yaml                 # Despliegue de prueba en Render
 ```
 
 ## Documentación
@@ -60,26 +99,31 @@ pokemon-private-worlds/
 - [Diseño aprobado](docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md)
 - [Plan de implementación del MVP (Unbound)](docs/superpowers/plans/2026-12-23-mvp-unbound-implementation.md)
 - [Ficha de ingeniería inversa: Unbound](docs/reverse-engineering/unbound.md)
+- [Ficha de ingeniería inversa: Emerald](docs/reverse-engineering/emerald.md)
+- [Añadir un juego](docs/architecture/adding-a-game.md)
+- [Guía de despliegue](infrastructure/deployment/README.md)
 - [ADR 001 — Stack y emulador](docs/architecture/001-stack-y-emulador.md)
 - [ADR 002 — Protocolo y paquetes](docs/architecture/002-protocolo-y-paquetes.md)
 - [ADR 003 — Hosting](docs/architecture/003-hosting.md)
 - [Avisos legales y licencias](NOTICE.md)
-- [Prueba manual local del MVP](docs/testing/manual-smoke-test.md)
+- [Prueba manual del MVP](docs/testing/manual-smoke-test.md)
 
 ## Hoja de ruta
 
 | Fase | Objetivo | Estado |
 |---|---|---|
-| 0 | Investigación: mGBA, Unbound, direcciones de memoria, licencias, hosting | Hecha; dirección y movimiento del avatar requieren más evidencia |
-| 1 | Cliente Qt 6 + libmgba ejecutando GBA | Integrado, compilado y con tests en verde |
-| 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
-| 3 | Chat global | Implementado en servidor y cliente |
-| 4 | Manifiestos y SHA-256 | Verificación de ROM resultante, IPS/UPS1 en Go y preparación de ROM con UPS desde la UI implementadas |
-| 5 | Presencia: adaptador Unbound y jugadores remotos | Dos clientes locales se ven; los remotos usan los sprites de la ROM local, animados (caminar, correr, bicicleta, surf, pesca) y con el nombre sobre la cabeza; falta probar bicicleta y surf en partida |
-| 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA; guardar en el juego y reabrir comprobado sin interfaz; falta confirmarlo en la app |
-| 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
+| 0 | Investigación: mGBA, Unbound, direcciones de memoria, licencias, hosting | Hecha |
+| 1 | Cliente Qt 6 + libmgba ejecutando GBA | Hecha |
+| 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado en un servidor de prueba |
+| 3 | Chat global y avisos de entrada y salida | Hecha |
+| 4 | Manifiestos, SHA-256 y preparación de la ROM con `.ups` | Hecha |
+| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
+| 6 | Guardados individuales | `.sav` por perfil; falta confirmar el ciclo guardar y reabrir en la app |
+| 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
+| — | Intercambios y combates | Sin empezar; las opciones ya figuran deshabilitadas |
+| — | Windows y macOS | Sin empezar |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota y confirmar en la app un ciclo de guardado individual completo.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y confirmar en la app un ciclo de guardado completo.
 
 ## Legal
 
