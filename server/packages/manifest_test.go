@@ -121,6 +121,24 @@ func TestApplyIPSProducesExpectedBytes(t *testing.T) {
 	}
 }
 
+func TestApplyIPSExpandsRLERecords(t *testing.T) {
+	baseData := []byte("original base rom")
+	base := writeTemp(t, baseData)
+	// Registro RLE: tamaño 0, repeticiones (2 bytes) y el byte a repetir.
+	patch := writeTemp(t, []byte("PATCH\x00\x00\x09\x00\x00\x00\x04ZEOF"))
+	out := filepath.Join(t.TempDir(), "result.gba")
+	if err := ApplyPatch(base, patch, out, sha256Hex(baseData)); err != nil {
+		t.Fatalf("ApplyPatch: %v", err)
+	}
+	got, err := os.ReadFile(out)
+	if err != nil {
+		t.Fatalf("read result: %v", err)
+	}
+	if want := []byte("original ZZZZ rom"); !bytes.Equal(got, want) {
+		t.Fatalf("patched = %q, want %q", got, want)
+	}
+}
+
 func writeUPSVarInt(buf *bytes.Buffer, v uint64) {
 	for {
 		x := byte(v & 0x7f)

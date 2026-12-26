@@ -95,6 +95,12 @@ func (s *Server) Close() {
 	if s.unsub != nil {
 		s.unsub()
 	}
+	// http.Server.Shutdown no toca las conexiones WebSocket (secuestradas).
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for c := range s.clients {
+		_ = c.conn.Close()
+	}
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {

@@ -19,7 +19,6 @@ La imagen usa multi-stage (`golang:1.24-alpine` → `distroless/static-debian12:
 ### Limitaciones conocidas
 
 - Detrás del proxy, todos los clientes comparten la dirección `127.0.0.1`, así que el límite de 10 intentos de autenticación por minuto es **global**, no por jugador.
-- El servidor no atiende `SIGTERM`: `docker stop` lo corta de inmediato (código de salida 2), sin cerrar las conexiones ni la base de forma ordenada.
 - La configuración es solo por flags (`-addr`, `-db`), no por variables de entorno.
 
 ## Opción recomendada: Oracle Cloud Always Free

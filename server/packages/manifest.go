@@ -52,16 +52,16 @@ func LoadManifest(data []byte) (Manifest, error) {
 		return Manifest{}, fmt.Errorf("parse manifest: %w", err)
 	}
 	required := map[string]string{
-		"package_id":           m.PackageID,
-		"package_version":      m.PackageVersion,
-		"platform":             m.Platform,
-		"rom.filename":         m.ROM.Filename,
-		"rom.base_sha256":      m.ROM.BaseSHA256,
-		"rom.result_sha256":    m.ROM.ResultSHA256,
-		"adapter.id":           m.Adapter.ID,
-		"adapter.version":      m.Adapter.Version,
-		"emulator.core":        m.Emulator.Core,
-		"emulator.version":     m.Emulator.Version,
+		"package_id":        m.PackageID,
+		"package_version":   m.PackageVersion,
+		"platform":          m.Platform,
+		"rom.filename":      m.ROM.Filename,
+		"rom.base_sha256":   m.ROM.BaseSHA256,
+		"rom.result_sha256": m.ROM.ResultSHA256,
+		"adapter.id":        m.Adapter.ID,
+		"adapter.version":   m.Adapter.Version,
+		"emulator.core":     m.Emulator.Core,
+		"emulator.version":  m.Emulator.Version,
 	}
 	for field, value := range required {
 		if value == "" || value == "PENDIENTE" {
@@ -160,8 +160,20 @@ func applyIPS(base, patch []byte) ([]byte, error) {
 		offset := int(patch[i])<<16 | int(patch[i+1])<<8 | int(patch[i+2])
 		size := int(patch[i+3])<<8 | int(patch[i+4])
 		i += 5
-		if i+size > len(patch) {
-			return nil, errors.New("parche IPS truncado en los datos")
+		var data []byte
+		if size == 0 { // RLE: repeticiones (2 bytes) y el byte a repetir
+			if i+3 > len(patch) {
+				return nil, errors.New("parche IPS truncado en un registro RLE")
+			}
+			size = int(patch[i])<<8 | int(patch[i+1])
+			data = bytes.Repeat(patch[i+2:i+3], size)
+			i += 3
+		} else {
+			if i+size > len(patch) {
+				return nil, errors.New("parche IPS truncado en los datos")
+			}
+			data = patch[i : i+size]
+			i += size
 		}
 		if offset+size > len(out) {
 			if offset > len(out) {
@@ -169,8 +181,7 @@ func applyIPS(base, patch []byte) ([]byte, error) {
 			}
 			out = append(out, make([]byte, offset+size-len(out))...)
 		}
-		copy(out[offset:offset+size], patch[i:i+size])
-		i += size
+		copy(out[offset:offset+size], data)
 	}
 	return nil, errors.New("parche IPS sin marcador EOF")
 }

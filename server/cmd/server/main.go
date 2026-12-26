@@ -1,11 +1,17 @@
 package main
 
 import (
+	"context"
 	"flag"
+	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
+	"syscall"
+	"time"
 
 	"github.com/MValentne/pokemon-private-worlds/server/api"
 	"github.com/MValentne/pokemon-private-worlds/server/chat"
@@ -18,12 +24,29 @@ func main() {
 	dbPath := flag.String("db", "data/catalog.sqlite", "ruta de la base de datos SQLite del catálogo")
 	flag.Parse()
 
-	if err := os.MkdirAll(filepath.Dir(*dbPath), 0o755); err != nil {
-		log.Fatalf("crear directorio de datos: %v", err)
-	}
-	store, err := persistence.Open(*dbPath)
+	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
-		log.Fatalf("abrir catálogo: %v", err)
+		log.Fatalf("escuchar en %s: %v", *addr, err)
+	}
+	// docker stop envía SIGTERM; Ctrl+C envía SIGINT.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	log.Printf("servidor escuchando en %s (WebSocket en /ws)", *addr)
+	if err := run(ctx, listener, *dbPath); err != nil {
+		log.Fatal(err)
+	}
+	log.Print("servidor detenido")
+}
+
+// run sirve sobre listener hasta que se cancele ctx y cierra todo en orden.
+func run(ctx context.Context, listener net.Listener, dbPath string) error {
+	defer listener.Close()
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+		return fmt.Errorf("crear directorio de datos: %w", err)
+	}
+	store, err := persistence.Open(dbPath)
+	if err != nil {
+		return fmt.Errorf("abrir catálogo: %w", err)
 	}
 	defer store.Close()
 
@@ -37,6 +60,15 @@ func main() {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 
-	log.Printf("servidor escuchando en %s (WebSocket en /ws)", *addr)
-	log.Fatal(http.ListenAndServe(*addr, mux))
+	httpServer := &http.Server{Handler: mux}
+	served := make(chan error, 1)
+	go func() { served <- httpServer.Serve(listener) }()
+	select {
+	case err := <-served:
+		return err
+	case <-ctx.Done():
+	}
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	return httpServer.Shutdown(shutdownCtx)
 }

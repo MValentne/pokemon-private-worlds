@@ -16,7 +16,7 @@ func TestStorePersistsRoomsAcrossReopen(t *testing.T) {
 	record := persistence.RoomRecord{
 		ID: "room-1", Name: "Unbound", PackageID: "unbound", PackageVersion: "2.x",
 		ResultSHA256: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-		MaxPlayers: 8, CreatedAt: 1700000000,
+		MaxPlayers:   8, CreatedAt: 1700000000,
 	}
 	if err := store.SaveRoom(record); err != nil {
 		t.Fatal(err)
