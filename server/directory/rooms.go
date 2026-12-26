@@ -21,6 +21,7 @@ var (
 	ErrRoomNotReady     = errors.New("room has no verified package hash")
 	ErrRoomNotFound     = errors.New("room not found")
 	ErrAlreadyInRoom    = errors.New("player already in this room")
+	ErrBanned           = errors.New("el dueño te expulsó de esta sala")
 	ErrNotInRoom        = errors.New("player is not in this room")
 	ErrNotRoomOwner     = errors.New("account does not own this room")
 	ErrRoomCapacity     = errors.New("room capacity cannot be lower than its current player count")
@@ -43,6 +44,9 @@ type Room struct {
 	maxPlayers     int
 	createdAt      int64
 	players        map[string]Player
+	// Moderación del dueño, por nombre en minúsculas. No sobrevive a un reinicio.
+	muted  map[string]bool
+	banned map[string]bool
 }
 
 func newID() (string, error) {
@@ -76,6 +80,8 @@ func NewRoom(name, packageID, packageVersion string, maxPlayers int) (*Room, err
 		maxPlayers:     maxPlayers,
 		createdAt:      time.Now().Unix(),
 		players:        make(map[string]Player),
+		muted:          make(map[string]bool),
+		banned:         make(map[string]bool),
 	}, nil
 }
 
@@ -135,6 +141,9 @@ func (r *Room) Join(playerID, name, romSHA256 string) error {
 	if !strings.EqualFold(romSHA256, r.resultSHA256) {
 		return ErrWrongPackageHash
 	}
+	if r.banned[strings.ToLower(strings.TrimSpace(name))] {
+		return ErrBanned
+	}
 	if _, exists := r.players[playerID]; exists {
 		return ErrAlreadyInRoom
 	}
@@ -153,6 +162,24 @@ func (r *Room) Leave(playerID string) error {
 	}
 	delete(r.players, playerID)
 	return nil
+}
+
+func (r *Room) Ban(name string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.banned[strings.ToLower(name)] = true
+}
+
+func (r *Room) SetMuted(name string, muted bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.muted[strings.ToLower(name)] = muted
+}
+
+func (r *Room) IsMuted(name string) bool {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	return r.muted[strings.ToLower(name)]
 }
 
 func (r *Room) Players() []Player {

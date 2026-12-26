@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Pokemon Private Worlds
+Exec=ppw_client
+Icon=ppw
+Categories=Game;
+Terminal=false

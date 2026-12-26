@@ -30,7 +30,9 @@ type Server struct {
 	TrustProxy bool
 	// ClientIPHeader es la cabecera en la que ese proxy escribe la IP del cliente.
 	ClientIPHeader string
-	upgrader       websocket.Upgrader
+	// MinProtocol rechaza clientes más viejos; 0 admite a todos.
+	MinProtocol int
+	upgrader    websocket.Upgrader
 
 	mu           sync.Mutex
 	clients      map[*client]struct{}
@@ -308,6 +310,10 @@ func (s *Server) broadcastToRoom(roomID, msgType string, payload any, exceptPlay
 }
 
 func (s *Server) broadcastChat(m chat.Message) {
+	if m.Scope == messages.ScopeRoom {
+		s.broadcastToRoom(m.RoomID, messages.CHAT_MESSAGE, m.Payload(), "")
+		return
+	}
 	s.broadcastAll(messages.CHAT_MESSAGE, m.Payload())
 }
 
@@ -328,6 +334,8 @@ func mustJSON(v any) json.RawMessage {
 
 func errorCodeFor(err error) string {
 	switch {
+	case errors.Is(err, directory.ErrBanned):
+		return messages.ErrCodeBanned
 	case errors.Is(err, messages.ErrInvalidName):
 		return messages.ErrCodeInvalidName
 	case errors.Is(err, directory.ErrRoomNotFound):
@@ -368,6 +376,61 @@ func otherPlayers(room *directory.Room, selfID string) []messages.PlayerRef {
 	return others
 }
 
+func (s *Server) rejectOutdated(c *client, protocol int) bool {
+	if protocol >= s.MinProtocol {
+		return false
+	}
+	sendError(c, messages.ErrCodeClientOutdated, "tu versión es antigua: descarga la última")
+	return true
+}
+
+func (s *Server) clientInRoom(roomID, playerID string) *client {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for c := range s.clients {
+		if c.id == playerID && c.currentRoom() == roomID {
+			return c
+		}
+	}
+	return nil
+}
+
+// moderate deja al dueño silenciar o expulsar a alguien de su sala.
+func (s *Server) moderate(c *client, env messages.Envelope) {
+	var p messages.ModeratePlayerPayload
+	if err := json.Unmarshal(env.Payload, &p); err != nil {
+		sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+		return
+	}
+	room, ok := s.Dir.Get(c.currentRoom())
+	if !c.authenticated || !ok || !strings.EqualFold(room.OwnerName, c.name) {
+		sendError(c, messages.ErrCodeNotRoomOwner, "solo el dueño de la sala puede moderar")
+		return
+	}
+	target := s.clientInRoom(room.ID, p.PlayerID)
+	if target == nil || target == c || strings.EqualFold(target.name, c.name) {
+		sendError(c, messages.ErrCodeInvalidMessage, "ese jugador no está en tu sala")
+		return
+	}
+	notice := messages.PlayerModeratedPayload{PlayerID: target.id, Name: target.name, Action: p.Action}
+	switch p.Action {
+	case messages.ActionMute, messages.ActionUnmute:
+		room.SetMuted(target.name, p.Action == messages.ActionMute)
+		s.broadcastToRoom(room.ID, messages.PLAYER_MODERATED, notice, "")
+	case messages.ActionKick:
+		room.Ban(target.name)
+		s.broadcastToRoom(room.ID, messages.PLAYER_MODERATED, notice, target.id)
+		target.takeRoom()
+		_ = s.Dir.Leave(room.ID, target.id)
+		target.enqueue(messages.Envelope{Type: messages.ROOM_KICKED, Payload: mustJSON(messages.RoomRefPayload{RoomID: room.ID})})
+		s.broadcastToRoom(room.ID, messages.PLAYER_LEFT, messages.PlayerEventPayload{
+			RoomID: room.ID, PlayerID: target.id, Name: target.name,
+		}, "")
+	default:
+		sendError(c, messages.ErrCodeInvalidMessage, "acción desconocida")
+	}
+}
+
 func (s *Server) handle(c *client, env messages.Envelope) {
 	switch env.Type {
 	case messages.REGISTER:
@@ -382,6 +445,9 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		var p messages.RegisterPayload
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		if s.rejectOutdated(c, p.Protocol) {
 			return
 		}
 		name, err := s.Accounts.Register(p.PlayerName, p.Password, p.PasswordConfirmation)
@@ -409,6 +475,9 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		var p messages.LoginPayload
 		if err := json.Unmarshal(env.Payload, &p); err != nil {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
+			return
+		}
+		if s.rejectOutdated(c, p.Protocol) {
 			return
 		}
 		name, err := s.Accounts.Login(p.PlayerName, p.Password)
@@ -513,7 +582,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 		c.setRoom(p.RoomID)
 		c.enqueue(messages.Envelope{
 			Type:    messages.ROOM_JOINED,
-			Payload: mustJSON(messages.RoomJoinedPayload{RoomID: p.RoomID, Players: otherPlayers(room, c.id)}),
+			Payload: mustJSON(messages.RoomJoinedPayload{RoomID: p.RoomID, OwnerName: room.OwnerName, Players: otherPlayers(room, c.id)}),
 		})
 		s.broadcastToRoom(p.RoomID, messages.PLAYER_JOINED, messages.PlayerEventPayload{
 			RoomID: p.RoomID, PlayerID: c.id, Name: c.name,
@@ -555,9 +624,27 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, messages.ErrCodeInvalidMessage, "payload inválido")
 			return
 		}
-		if err := s.Chat.PostInRoom(c.name, p.Text, c.currentRoom()); err != nil {
+		var err error
+		if p.Scope == messages.ScopeRoom {
+			room, ok := s.Dir.Get(c.currentRoom())
+			if !ok {
+				sendError(c, messages.ErrCodeRoomNotFound, "no está en ninguna sala")
+				return
+			}
+			if room.IsMuted(c.name) {
+				sendError(c, messages.ErrCodeMuted, "el dueño de la sala te silenció")
+				return
+			}
+			err = s.Chat.PostScoped(c.name, p.Text, room.ID)
+		} else {
+			err = s.Chat.PostInRoom(c.name, p.Text, c.currentRoom())
+		}
+		if err != nil {
 			sendError(c, errorCodeFor(err), err.Error())
 		}
+
+	case messages.MODERATE_PLAYER:
+		s.moderate(c, env)
 
 	case messages.CHAT_HISTORY:
 		if !c.authenticated {

@@ -24,6 +24,11 @@ const (
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
+	return newTestServerWith(t, 0)
+}
+
+func newTestServerWith(t *testing.T, minProtocol int) *httptest.Server {
+	t.Helper()
 	store, err := persistence.Open(":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -31,6 +36,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 	t.Cleanup(func() { _ = store.Close() })
 	dir := directory.NewDirectory(store)
 	srv := api.NewServer(dir, chat.NewChat(), store)
+	srv.MinProtocol = minProtocol
 	ts := httptest.NewServer(srv)
 	t.Cleanup(ts.Close)
 	return ts

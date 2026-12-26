@@ -1,0 +1,228 @@
+# Compila el cliente para Windows, Linux y macOS.
+# Una etiqueta v* publica además el release con los tres paquetes.
+name: Release
+
+on:
+  push:
+    branches: [release-test]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  QT_VERSION: "6.8.0"
+  MGBA_COMMIT: d77f1f6be967d6b13d4a2798f0a24196194bbc29
+  MGBA_OPTIONS: >-
+    -DCMAKE_BUILD_TYPE=Release -DLIBMGBA_ONLY=ON -DBUILD_STATIC=ON
+    -DBUILD_SHARED=OFF -DM_CORE_GB=OFF
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: windows
+          target: desktop
+          arch: win64_mingw
+          modules: qtwebsockets qtmultimedia
+          tools: tools_mingw1310
+          cache: true
+      - name: Usar el MinGW de Qt
+        run: cygpath -w "$IQTA_TOOLS/mingw1310_64/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        id: mgba
+        with:
+          path: mgba-install
+          key: mgba-${{ runner.os }}-mingw1310-${{ env.MGBA_COMMIT }}
+      - name: Compilar libmgba
+        if: steps.mgba.outputs.cache-hit != 'true'
+        run: |
+          git init -q mgba-src
+          git -C mgba-src fetch -q --depth 1 https://github.com/mgba-emu/mgba.git "$MGBA_COMMIT"
+          git -C mgba-src checkout -q FETCH_HEAD
+          cmake -S mgba-src -B mgba-build -G Ninja $MGBA_OPTIONS -DCMAKE_INSTALL_PREFIX="$(pwd -W)/mgba-install"
+          cmake --build mgba-build
+          cmake --install mgba-build
+          cp mgba-src/LICENSE mgba-install/mGBA-LICENSE.txt
+      # Git Bash antepone su propio libstdc++; hay que usar el del compilador
+      # al compilar, probar y empaquetar.
+      - name: Compilar, probar y reunir la aplicación
+        run: |
+          export PATH="$(cygpath -u "$IQTA_TOOLS/mingw1310_64/bin"):$PATH"
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          echo "PPW_VERSION=$version" >> "$GITHUB_ENV"
+          cmake -S client -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DMGBA_ROOT="$(pwd -W)/mgba-install" -DPPW_VERSION="$version"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+          mkdir -p dist/licencias
+          cp build/ppw_client.exe dist/
+          windeployqt --release --compiler-runtime dist/ppw_client.exe
+          cp LICENSE dist/licencias/LICENSE.txt
+          cp NOTICE.md infrastructure/windows/THIRD-PARTY.txt assets/ui/PixelifySans-OFL.txt dist/licencias/
+          cp mgba-install/mGBA-LICENSE.txt dist/licencias/
+          curl -fsSL https://www.gnu.org/licenses/lgpl-3.0.txt -o dist/licencias/LGPL-3.0.txt
+          curl -fsSL https://www.gnu.org/licenses/gpl-3.0.txt -o dist/licencias/GPL-3.0.txt
+      - name: Crear el instalador
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:PPW_VERSION" infrastructure\windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # Instala y abre la aplicación sin Qt en el PATH: detecta DLL que falten.
+      - name: Probar el instalador
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\instalado"
+          Start-Process installer-output\PokemonPrivateWorlds-Setup.exe -Wait -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES',"/DIR=$dir"
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $app = Start-Process "$dir\ppw_client.exe" -PassThru
+          Start-Sleep -Seconds 10
+          if ($app.HasExited) { throw "La aplicación se cerró con código $($app.ExitCode)" }
+          $app.Refresh()
+          Write-Host "Ventana: $($app.MainWindowTitle)"
+          if ($app.MainWindowTitle -notlike '*Private Worlds*') { Stop-Process $app; throw "No apareció la ventana principal" }
+          Stop-Process $app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: installer-output/PokemonPrivateWorlds-Setup.exe
+
+  linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebsockets qtmultimedia
+          cache: true
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libgl1-mesa-dev libpulse-dev libxkbcommon-x11-0 libxcb-cursor0 xvfb
+      - name: Compilar libmgba
+        run: |
+          git init -q mgba-src
+          git -C mgba-src fetch -q --depth 1 https://github.com/mgba-emu/mgba.git "$MGBA_COMMIT"
+          git -C mgba-src checkout -q FETCH_HEAD
+          cmake -S mgba-src -B mgba-build -G Ninja $MGBA_OPTIONS -DCMAKE_INSTALL_PREFIX="$PWD/mgba-install"
+          cmake --build mgba-build
+          cmake --install mgba-build
+      - name: Compilar y probar
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          cmake -S client -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DMGBA_ROOT="$PWD/mgba-install" -DPPW_VERSION="$version"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Crear la AppImage
+        run: |
+          base=https://github.com/linuxdeploy
+          curl -fsSLO "$base/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage"
+          curl -fsSLO "$base/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage"
+          chmod +x linuxdeploy*.AppImage
+          cp assets/ui/emblem-256.png ppw.png
+          mkdir -p AppDir/usr/share/licenses/ppw
+          cp LICENSE NOTICE.md infrastructure/windows/THIRD-PARTY.txt assets/ui/PixelifySans-OFL.txt \
+            mgba-src/LICENSE AppDir/usr/share/licenses/ppw/
+          export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE="$QT_ROOT_DIR/bin/qmake"
+          export LDAI_OUTPUT=PokemonPrivateWorlds-x86_64.AppImage
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir -e build/ppw_client \
+            -d infrastructure/linux/ppw.desktop -i ppw.png --plugin qt --output appimage
+      - name: Probar la AppImage
+        run: |
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          status=0
+          xvfb-run -a timeout 10 ./PokemonPrivateWorlds-x86_64.AppImage || status=$?
+          # 124 = seguía abierta cuando se cortó.
+          test "$status" = 124
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: PokemonPrivateWorlds-x86_64.AppImage
+
+  macos:
+    runs-on: macos-14
+    timeout-minutes: 60
+    env:
+      ARCHS: "x86_64;arm64"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          modules: qtwebsockets qtmultimedia
+          cache: true
+      - name: Compilar libmgba
+        run: |
+          brew list ninja >/dev/null 2>&1 || brew install ninja
+          git init -q mgba-src
+          git -C mgba-src fetch -q --depth 1 https://github.com/mgba-emu/mgba.git "$MGBA_COMMIT"
+          git -C mgba-src checkout -q FETCH_HEAD
+          cmake -S mgba-src -B mgba-build -G Ninja $MGBA_OPTIONS -DCMAKE_OSX_ARCHITECTURES="$ARCHS" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/mgba-install"
+          cmake --build mgba-build
+          cmake --install mgba-build
+      - name: Compilar y probar
+        run: |
+          version=0.0.0
+          if [ "$GITHUB_REF_TYPE" = tag ]; then version="${GITHUB_REF_NAME#v}"; fi
+          cmake -S client -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$ARCHS" \
+            -DMGBA_ROOT="$PWD/mgba-install" -DPPW_VERSION="$version"
+          cmake --build build
+          ctest --test-dir build --output-on-failure
+      - name: Crear el .dmg
+        run: |
+          app="build/Pokemon Private Worlds.app"
+          mkdir -p "$app/Contents/Resources/licencias"
+          cp LICENSE NOTICE.md infrastructure/windows/THIRD-PARTY.txt assets/ui/PixelifySans-OFL.txt \
+            mgba-src/LICENSE "$app/Contents/Resources/licencias/"
+          macdeployqt "$app"
+          # Firma local: sin ella macOS dice que la aplicación está dañada.
+          codesign --force --deep --sign - "$app"
+          mkdir dmg && cp -R "$app" dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -volname "Pokemon Private Worlds" -srcfolder dmg -ov -format UDZO PokemonPrivateWorlds.dmg
+      - name: Probar la aplicación
+        run: |
+          "build/Pokemon Private Worlds.app/Contents/MacOS/Pokemon Private Worlds" &
+          pid=$!
+          sleep 10
+          kill -0 $pid
+          kill $pid
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: PokemonPrivateWorlds.dmg
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [windows, linux, macos]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: paquetes
+          merge-multiple: true
+      - name: Publicar el release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" paquetes/* \
+            --title "Pokemon Private Worlds $GITHUB_REF_NAME" \
+            --notes-file infrastructure/release-notes.md

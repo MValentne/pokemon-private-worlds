@@ -1,4 +1,6 @@
 #include <QtTest/QtTest>
+#include <QComboBox>
+#include <QDateTime>
 #include <QFontDatabase>
 #include <QJsonArray>
 #include <QJsonObject>
@@ -338,6 +340,89 @@ private slots:
         }
         QCOMPARE(labels, QStringList({"Intercambiar (próximamente)", "Combate (próximamente)"}));
         menu->close();
+    }
+
+    void TestChatMessagesCarryTheTimeAndTheRoomMark() {
+        MainWindow window;
+        const qint64 at = QDateTime(QDate(2026, 12, 26), QTime(9, 5)).toMSecsSinceEpoch();
+        window.handleMessage("CHAT_MESSAGE", QJsonObject{{"user", "Misty"}, {"text", "hola"}, {"timestamp_ms", double(at)}});
+        window.handleMessage("CHAT_MESSAGE", QJsonObject{
+            {"user", "Ash"}, {"text", "ey"}, {"scope", "room"}, {"timestamp_ms", double(at)}});
+        const QString log = window.findChild<QPlainTextEdit*>()->toPlainText();
+        QVERIFY2(log.contains("09:05 Misty: hola"), qPrintable(log));
+        QVERIFY2(log.contains("09:05 [Sala] Ash: ey"), qPrintable(log));
+    }
+
+    void TestRoomChatIsOnlyOfferedInsideARoom() {
+        MainWindow window;
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        auto* scope = window.findChild<QComboBox*>("chatScope");
+        QVERIFY(!scope->isEnabled());
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
+        QVERIFY(scope->isEnabled());
+        scope->setCurrentIndex(1);
+        window.handleMessage("ROOM_DELETED", QJsonObject{{"room_id", "r1"}});
+        QVERIFY(!scope->isEnabled());
+        QCOMPARE(scope->currentIndex(), 0);
+    }
+
+    void TestOnlyTheOwnerGetsModerationOptions() {
+        for (const bool owner : {true, false}) {
+            MainWindow window;
+            window.show();
+            window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+            window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}, {"owner_name", owner ? "ash" : "Oak"},
+                {"players", QJsonArray{QJsonObject{{"player_id", "2"}, {"name", "Misty"}}}}});
+            const auto labels = [&] {
+                auto* list = window.findChild<QListWidget*>("players");
+                QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, list->visualItemRect(list->item(1)).center());
+                auto* menu = window.findChild<QMenu*>("playerMenu");
+                QStringList out;
+                for (const auto* action : menu->actions()) {
+                    if (action->isEnabled() && !action->isSeparator()) out << action->text();
+                }
+                menu->close();
+                delete menu;
+                return out;
+            };
+            QCOMPARE(labels(), owner ? QStringList({"Silenciar en la sala", "Expulsar de la sala"}) : QStringList());
+            window.handleMessage("PLAYER_MODERATED", QJsonObject{{"player_id", "2"}, {"name", "Misty"}, {"action", "mute"}});
+            QVERIFY(window.findChild<QPlainTextEdit*>()->toPlainText().contains("Misty fue silenciado"));
+            if (owner) QCOMPARE(labels().first(), QString("Quitar silencio"));
+        }
+    }
+
+    void TestBeingKickedLeavesTheRoom() {
+        MainWindow window;
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
+        window.handleMessage("ROOM_KICKED", QJsonObject{{"room_id", "r1"}});
+        QCOMPARE(window.findChild<QListWidget*>("players")->count(), 0);
+        QCOMPARE(page(window), QString("pageMenu"));
+        QVERIFY(window.findChild<QLabel*>("menuNotice")->text().contains("expulsó"));
+    }
+
+    void TestANewerReleaseIsAnnouncedWithItsLink() {
+        MainWindow window;
+        auto* notice = window.findChild<QLabel*>("updateNotice");
+        QVERIFY(notice->isHidden());
+        QApplication::setApplicationVersion("0.2.0");
+        window.showLatestVersion("v0.2.0");
+        window.showLatestVersion("v0.1.9");
+        QVERIFY(notice->isHidden());
+        window.showLatestVersion("v0.10.0");
+        QVERIFY(!notice->isHidden());
+        QVERIFY(notice->text().contains("0.10.0"));
+        QVERIFY(notice->text().contains("releases/latest"));
+    }
+
+    void TestSoundCanBeTurnedOff() {
+        MainWindow window;
+        auto* sound = button(window, "soundButton");
+        QVERIFY(sound->isChecked());
+        QCOMPARE(sound->focusPolicy(), Qt::NoFocus);
+        sound->click();
+        QCOMPARE(sound->text(), QString("Sonido: no"));
     }
 
     void TestEveryScreenFitsASmallWindow() {

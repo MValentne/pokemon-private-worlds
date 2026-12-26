@@ -2,6 +2,7 @@
 #include "application/saves.h"
 
 #include <mgba/core/core.h>
+#include <mgba-util/audio-buffer.h>
 #include <mgba/internal/gba/gba.h>
 #include <mgba/internal/gba/input.h>
 #undef CXX_GUARD_START
@@ -153,6 +154,27 @@ void EmulatorCore::stepFrame() {
         ensureFramebuffer();
         core_->runFrame(core_);
     }
+}
+
+std::vector<int16_t> EmulatorCore::readAudio(unsigned outputRate) {
+    if (!core_ || !loaded_ || !core_->getAudioBuffer || outputRate == 0) return {};
+    struct mAudioBuffer* buffer = core_->getAudioBuffer(core_);
+    const size_t available = mAudioBufferAvailable(buffer);
+    if (available == 0) return {};
+    std::vector<int16_t> input(available * 2);
+    const size_t read = mAudioBufferRead(buffer, input.data(), available);
+    const double step = static_cast<double>(core_->audioSampleRate(core_)) / outputRate;
+    if (step <= 0.0) return {};
+    std::vector<int16_t> output;
+    output.reserve(static_cast<size_t>(read / step + 1) * 2);
+    double at = audioPosition_;
+    for (; at < static_cast<double>(read); at += step) {
+        const size_t index = static_cast<size_t>(at) * 2;
+        output.push_back(input[index]);
+        output.push_back(input[index + 1]);
+    }
+    audioPosition_ = at - static_cast<double>(read);
+    return output;
 }
 
 std::pair<uint16_t, uint16_t> EmulatorCore::mapScroll() const {

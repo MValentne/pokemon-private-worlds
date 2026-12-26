@@ -26,7 +26,10 @@ public:
     void deleteRoom(const QString& roomID);
     void joinRoom(const QString& roomID, const QString& resultSHA256);
     void leaveRoom();
-    void sendChat(const QString& text);
+    // Debe coincidir con messages.ProtocolVersion del servidor.
+    static constexpr int kProtocolVersion = 1;
+    void sendChat(const QString& text, bool roomOnly = false);
+    void moderatePlayer(const QString& playerID, const QString& action);
     void sendPlayerState(const QString& jsonPayload);
 
 signals:

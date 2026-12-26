@@ -14,6 +14,7 @@
 
 #include "client/rendering/remote_players.h"
 #include "client/rendering/sprite_overlay.h"
+#include "application/frame_pacer.h"
 #include "emulator/core.h"
 #include "package-manager/verify.h"
 
@@ -45,6 +46,32 @@ class EmulatorTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void TestAudioIsResampledToTheOutputRate() {
+        QTemporaryDir dir;
+        const std::string rom = writeHomebrewROM(dir.path().toStdString());
+        EmulatorCore core;
+        QVERIFY(core.readAudio(48000).empty()); // sin ROM no hay sonido
+        QVERIFY(core.loadROM(rom));
+        size_t samples = 0;
+        for (int i = 0; i < 60; ++i) {
+            core.stepFrame();
+            samples += core.readAudio(48000).size();
+        }
+        // 60 cuadros de GBA duran 1,0046 s: estéreo a 48 kHz.
+        const double expected = 2 * 48000 * 60 / 59.7275;
+        QVERIFY2(std::abs(samples - expected) < expected * 0.03, qPrintable(QString::number(samples)));
+    }
+
+    void TestFramesFollowTheRealGameSpeed() {
+        FramePacer pacer;
+        QCOMPARE(pacer.due(1000), 1); // el primero arranca el reloj
+        int frames = 0;
+        for (int now = 1004; now <= 2000; now += 4) frames += pacer.due(now);
+        QVERIFY2(frames >= 59 && frames <= 60, qPrintable(QString::number(frames)));
+        // Tras una pausa larga no se corre a alcanzar el tiempo perdido.
+        QVERIFY(pacer.due(60000) <= 2);
+    }
+
     void TestLoadROMRejectsMissingFile() {
         EmulatorCore core;
         QVERIFY(!core.loadROM("/tmp/opencode/ppw-archivo-inexistente.gba"));

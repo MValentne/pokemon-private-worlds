@@ -27,6 +27,8 @@ public:
     uint32_t read8(uint32_t addr) override;
     void setKeys(uint32_t keys);
     void stepFrame();
+    // Sonido pendiente, estéreo intercalado y remuestreado a outputRate.
+    std::vector<int16_t> readAudio(unsigned outputRate);
     // Avanza un frame y compone los jugadores remotos.
     FrameBuffer renderFrame(const RemotePlayerLayer& layer, double localX,
                             double localY, uint64_t now_ms,
@@ -53,6 +55,7 @@ private:
     std::vector<uint32_t> composed_;    // copia donde se dibujan los remotos
     bool framebufferReady_ = false;
     SpriteAtlas spriteAtlas_;
+    double audioPosition_ = 0.0; // fracción de muestra entre dos lecturas
 };
 
 #endif // PPW_EMULATOR_CORE_H

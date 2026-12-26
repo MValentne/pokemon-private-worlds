@@ -4,6 +4,7 @@
 #include <QPainter>
 #include <QApplication>
 #include <QCloseEvent>
+#include <QComboBox>
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDialog>
@@ -27,6 +28,12 @@
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QSet>
+#include <QStandardItemModel>
+#include <QVersionNumber>
+#include <QJsonDocument>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStyle>
@@ -48,6 +55,8 @@
 #include "client/ui/scene.h"
 #include "ui_MainWindow.h"
 #include "client/emulator/core.h"
+#include "client/application/audio_output.h"
+#include "client/application/frame_pacer.h"
 #include "client/games/catalog.h"
 #include "client/networking/session.h"
 #include "client/networking/websocket_client.h"
@@ -104,8 +113,7 @@ public:
             createWorldButton_->setEnabled(false);
             refreshRoomsButton_->setEnabled(false);
             chatInput_->setEnabled(false);
-            joinedRoom_ = false;
-            players_->clear();
+            forgetRoom();
             updateRoomActions();
             updateMenu();
         });
@@ -115,7 +123,8 @@ public:
         connect(&network_, &WebSocketClient::messageReceived, this,
                 [this](const QString& type, const QJsonObject& payload) { handleMessage(type, payload); });
 
-        frameTimer_.setInterval(16);
+        frameTimer_.setTimerType(Qt::PreciseTimer);
+        frameTimer_.setInterval(4);
         connect(&frameTimer_, &QTimer::timeout, this, [this]() { updateGame(); });
         frameTimer_.start();
         elapsed_.start();
@@ -271,6 +280,10 @@ private:
         menuNotice_ = addHint(layout);
         menuNotice_->setObjectName(QStringLiteral("menuNotice"));
         menuNotice_->hide();
+        updateNotice_ = addHint(layout);
+        updateNotice_->setObjectName(QStringLiteral("updateNotice"));
+        updateNotice_->setOpenExternalLinks(true);
+        updateNotice_->hide();
         const auto entry = [&](const char* name, const QString& text, QWidget* target) {
             auto* button = addButton(layout, name, text);
             button->setProperty("menu", true);
@@ -373,15 +386,32 @@ private:
         connect(players_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { showPlayerMenu(item); });
         chat->addWidget(players_);
         chat->addWidget(chatLog_, 1);
-        chat->addWidget(chatInput_);
+        chatScope_ = new QComboBox(chatBox_);
+        chatScope_->setObjectName(QStringLiteral("chatScope"));
+        chatScope_->setFocusPolicy(Qt::NoFocus);
+        chatScope_->addItems({tr("Global"), tr("Sala")});
+        chatScope_->setEnabled(false);
+        auto* sendRow = new QHBoxLayout;
+        sendRow->addWidget(chatScope_);
+        sendRow->addWidget(chatInput_, 1);
+        chat->addLayout(sendRow);
         chatPanel_ = addPanel(ui_->pageChat, 560);
         addHeader(chatPanel_, tr("Chat"), QStringLiteral("backFromChat"));
         chatPanel_->addWidget(chatBox_, 1);
 
         auto* layout = qobject_cast<QVBoxLayout*>(ui_->pageGame->layout());
         layout->setContentsMargins(12, 8, 12, 4);
-        addHeader(layout, tr("Juego"), QStringLiteral("backFromGame"));
+        auto* gameHeader = addHeader(layout, tr("Juego"), QStringLiteral("backFromGame"));
         gameHeading_ = lastHeading_;
+        auto* sound = addButton(gameHeader, "soundButton", tr("Sonido: sí"));
+        sound->setCheckable(true);
+        sound->setChecked(true);
+        sound->setFocusPolicy(Qt::NoFocus);
+        connect(sound, &QPushButton::toggled, this, [this, sound](bool on) {
+            soundOn_ = on;
+            sound->setText(on ? tr("Sonido: sí") : tr("Sonido: no"));
+            if (!on) audio_.stop();
+        });
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
@@ -749,11 +779,7 @@ private:
 
     void leaveCurrentRoom() {
         if (network_.isConnected()) network_.leaveRoom();
-        joinedRoom_ = false;
-        activeRoomID_.clear();
-        players_->clear();
-        session_.reset();
-        remotePlayers_ = RemotePlayerLayer{};
+        forgetRoom();
     }
 
     void createRoom() {
@@ -773,7 +799,7 @@ private:
     void sendChat() {
         const QString text = chatInput_->text().trimmed();
         if (text.isEmpty() || !network_.isConnected()) return;
-        network_.sendChat(text);
+        network_.sendChat(text, joinedRoom_ && chatScope_->currentIndex() == 1);
         chatInput_->clear();
     }
 
@@ -833,8 +859,28 @@ private:
     }
 
     void appendChat(const QJsonObject& payload) {
-        chatLog_->appendPlainText(QStringLiteral("%1: %2")
+        const auto at = static_cast<qint64>(payload.value(QStringLiteral("timestamp_ms")).toDouble());
+        QString line = at > 0 ? QDateTime::fromMSecsSinceEpoch(at).toString(QStringLiteral("HH:mm ")) : QString();
+        if (payload.value(QStringLiteral("scope")).toString() == QStringLiteral("room")) line += tr("[Sala] ");
+        chatLog_->appendPlainText(line + QStringLiteral("%1: %2")
             .arg(payload.value(QStringLiteral("user")).toString(), payload.value(QStringLiteral("text")).toString()));
+    }
+
+    void setRoomChatAvailable(bool available) {
+        if (!available) chatScope_->setCurrentIndex(0);
+        chatScope_->setEnabled(available);
+    }
+
+    // Deja de estar en la sala: lista, avatares y opciones de sala.
+    void forgetRoom() {
+        joinedRoom_ = false;
+        activeRoomID_.clear();
+        roomOwner_.clear();
+        muted_.clear();
+        players_->clear();
+        session_.reset();
+        remotePlayers_ = RemotePlayerLayer{};
+        setRoomChatAvailable(false);
     }
 
     void addPlayer(const QJsonObject& player, bool self = false) {
@@ -859,6 +905,17 @@ private:
         menu->setAttribute(Qt::WA_DeleteOnClose);
         for (const QString& label : {tr("Intercambiar (próximamente)"), tr("Combate (próximamente)")}) {
             menu->addAction(label)->setEnabled(false);
+        }
+        if (!roomOwner_.isEmpty() && roomOwner_.compare(playerName_->text().trimmed(), Qt::CaseInsensitive) == 0) {
+            const QString id = item->data(Qt::UserRole).toString();
+            const bool muted = muted_.contains(id);
+            menu->addSeparator();
+            connect(menu->addAction(muted ? tr("Quitar silencio") : tr("Silenciar en la sala")), &QAction::triggered,
+                    this, [this, id, muted]() {
+                        network_.moderatePlayer(id, muted ? QStringLiteral("unmute") : QStringLiteral("mute"));
+                    });
+            connect(menu->addAction(tr("Expulsar de la sala")), &QAction::triggered, this,
+                    [this, id]() { network_.moderatePlayer(id, QStringLiteral("kick")); });
         }
         menu->popup(players_->viewport()->mapToGlobal(players_->visualItemRect(item).bottomLeft()));
     }
@@ -929,6 +986,31 @@ private:
     }
 
 public:
+    // Consulta el último release; se llama solo desde la aplicación, no en tests.
+    void checkForUpdates() {
+        auto* manager = new QNetworkAccessManager(this);
+        QNetworkRequest request(QUrl(QStringLiteral(
+            "https://api.github.com/repos/MValentne/pokemon-private-worlds/releases/latest")));
+        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("ppw-client"));
+        auto* reply = manager->get(request);
+        connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+            if (reply->error() == QNetworkReply::NoError) {
+                showLatestVersion(QJsonDocument::fromJson(reply->readAll())
+                                      .object().value(QStringLiteral("tag_name")).toString());
+            }
+            reply->deleteLater();
+        });
+    }
+
+    void showLatestVersion(const QString& tag) {
+        const QString latest = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
+        if (QVersionNumber::fromString(latest) <= QVersionNumber::fromString(QCoreApplication::applicationVersion())) return;
+        updateNotice_->setText(tr("Hay una versión nueva (%1): <a style=\"color:#e98a86\" href=\"%2\">descargar</a>")
+                                   .arg(latest.toHtmlEscaped(), QStringLiteral(
+                                       "https://github.com/MValentne/pokemon-private-worlds/releases/latest")));
+        updateNotice_->show();
+    }
+
     // Público para los tests, que no tienen una ROM que cargar.
     void showRomLoaded(const QString& name) {
         showPage(ui_->pageMenu);
@@ -982,11 +1064,7 @@ public:
         } else if (type == QStringLiteral("ROOM_DELETED")) {
             const QString deletedID = payload.value(QStringLiteral("room_id")).toString();
             if (activeRoomID_ == deletedID) {
-                activeRoomID_.clear();
-                joinedRoom_ = false;
-                players_->clear();
-                session_.reset();
-                remotePlayers_ = RemotePlayerLayer{};
+                forgetRoom();
                 ui_->connectionStatus->setText(tr("La sala en la que estabas fue eliminada."));
             }
             ui_->statusbar->showMessage(tr("Sala eliminada."), 5000);
@@ -996,6 +1074,9 @@ public:
             activeRoomID_ = payload.value(QStringLiteral("room_id")).toString();
             session_.reset();
             players_->clear();
+            muted_.clear();
+            roomOwner_ = payload.value(QStringLiteral("owner_name")).toString();
+            setRoomChatAvailable(true);
             addPlayer(QJsonObject{{"player_id", playerID_}, {"name", playerName_->text()}}, true);
             for (const auto& player : payload.value(QStringLiteral("players")).toArray()) addPlayer(player.toObject());
             showPage(ui_->pageGame);
@@ -1004,6 +1085,21 @@ public:
             session_.reset();
             addPlayer(payload);
             chatLog_->appendPlainText(tr("→ %1 entró a la sala").arg(payload.value(QStringLiteral("name")).toString()));
+        } else if (type == QStringLiteral("PLAYER_MODERATED")) {
+            const QString id = payload.value(QStringLiteral("player_id")).toString();
+            const QString action = payload.value(QStringLiteral("action")).toString();
+            const QString name = payload.value(QStringLiteral("name")).toString();
+            if (action == QStringLiteral("mute")) muted_.insert(id);
+            else muted_.remove(id);
+            const QString text = action == QStringLiteral("mute") ? tr("%1 fue silenciado en la sala")
+                : action == QStringLiteral("unmute") ? tr("%1 ya puede escribir en la sala")
+                                                     : tr("%1 fue expulsado de la sala");
+            chatLog_->appendPlainText(text.arg(name));
+        } else if (type == QStringLiteral("ROOM_KICKED")) {
+            forgetRoom();
+            showPage(ui_->pageMenu);
+            menuNotice_->setText(tr("El dueño te expulsó de la sala."));
+            menuNotice_->show();
         } else if (type == QStringLiteral("PLAYER_STATE_UPDATE")) {
             PlayerState player;
             player.player_id = payload.value(QStringLiteral("player_id")).toString().toStdString();
@@ -1055,7 +1151,13 @@ private:
         if (!emulator_.isLoaded() || !adapter_) return;
         // Primero avanza el juego: estado, gráfico del jugador e imagen quedan
         // del mismo frame.
-        emulator_.stepFrame();
+        const int frames = pacer_.due(elapsed_.elapsed());
+        if (frames == 0) return;
+        for (int i = 0; i < frames; ++i) {
+            emulator_.stepFrame();
+            const auto samples = emulator_.readAudio(AudioOutput::kRate);
+            if (soundOn_) audio_.push(samples);
+        }
         auto state = adapter_->readGameState();
         const auto pose = emulator_.localPose(state.gender);
         if (pose) {
@@ -1130,6 +1232,13 @@ private:
     QLineEdit* romPath_ = nullptr;
     QListWidget* players_ = nullptr;
     QLabel* menuNotice_ = nullptr;
+    QLabel* updateNotice_ = nullptr;
+    QComboBox* chatScope_ = nullptr;
+    AudioOutput audio_;
+    FramePacer pacer_;
+    bool soundOn_ = true;
+    QString roomOwner_;
+    QSet<QString> muted_;
     QLineEdit* roomName_ = nullptr;
     QPushButton* connectButton_ = nullptr;
     QPushButton* registerButton_ = nullptr;

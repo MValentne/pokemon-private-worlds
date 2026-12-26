@@ -25,6 +25,9 @@ const (
 	PLAYER_LEFT         = "PLAYER_LEFT"
 	CHAT_MESSAGE        = "CHAT_MESSAGE"
 	CHAT_HISTORY        = "CHAT_HISTORY"
+	MODERATE_PLAYER     = "MODERATE_PLAYER"
+	PLAYER_MODERATED    = "PLAYER_MODERATED"
+	ROOM_KICKED         = "ROOM_KICKED"
 	ERROR               = "ERROR"
 )
 
@@ -38,10 +41,13 @@ const (
 	ErrCodeInvalidPassword    = "invalid_password"
 	ErrCodePasswordMismatch   = "password_mismatch"
 	ErrCodeAuthRateLimited    = "auth_rate_limited"
+	ErrCodeNotRoomOwner       = "not_room_owner"
+	ErrCodeMuted              = "muted"
+	ErrCodeBanned             = "banned_from_room"
+	ErrCodeClientOutdated     = "client_outdated"
 	ErrCodeRoomNotFound       = "room_not_found"
 	ErrCodeRoomNotReady       = "room_not_ready"
 	ErrCodeRoomFull           = "room_full"
-	ErrCodeNotRoomOwner       = "not_room_owner"
 	ErrCodeRoomCapacity       = "room_capacity_too_small"
 	ErrCodeRoomNameTaken      = "room_name_taken"
 	ErrCodeWrongPackageHash   = "wrong_package_hash"
@@ -65,11 +71,13 @@ type RegisterPayload struct {
 	PlayerName           string `json:"player_name"`
 	Password             string `json:"password"`
 	PasswordConfirmation string `json:"password_confirmation"`
+	Protocol             int    `json:"protocol,omitempty"`
 }
 
 type LoginPayload struct {
 	PlayerName string `json:"player_name"`
 	Password   string `json:"password"`
+	Protocol   int    `json:"protocol,omitempty"`
 }
 
 type CreateRoomPayload struct {
@@ -123,7 +131,8 @@ type RoomUpdatedPayload struct {
 }
 
 type RoomJoinedPayload struct {
-	RoomID string `json:"room_id"`
+	RoomID    string `json:"room_id"`
+	OwnerName string `json:"owner_name,omitempty"`
 	// Players son los que ya estaban; no incluye a quien entra.
 	Players []PlayerRef `json:"players,omitempty"`
 }
@@ -140,9 +149,11 @@ type PlayerEventPayload struct {
 }
 
 type ChatMessagePayload struct {
-	User      string `json:"user"`
-	Text      string `json:"text"`
-	RoomID    string `json:"room_id,omitempty"`
+	User   string `json:"user"`
+	Text   string `json:"text"`
+	RoomID string `json:"room_id,omitempty"`
+	// Scope "room" limita el mensaje a la sala; vacío es el chat global.
+	Scope     string `json:"scope,omitempty"`
 	Timestamp int64  `json:"timestamp_ms"`
 }
 
@@ -153,4 +164,29 @@ type ChatHistoryPayload struct {
 type ErrorPayload struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+}
+
+// ProtocolVersion sube cuando un cambio deja sin poder jugar a los clientes viejos.
+const ProtocolVersion = 1
+
+const (
+	ScopeRoom    = "room"
+	ActionKick   = "kick"
+	ActionMute   = "mute"
+	ActionUnmute = "unmute"
+)
+
+type ModeratePlayerPayload struct {
+	PlayerID string `json:"player_id"`
+	Action   string `json:"action"`
+}
+
+type PlayerModeratedPayload struct {
+	PlayerID string `json:"player_id"`
+	Name     string `json:"name"`
+	Action   string `json:"action"`
+}
+
+type RoomRefPayload struct {
+	RoomID string `json:"room_id"`
 }

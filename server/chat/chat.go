@@ -27,12 +27,13 @@ type Message struct {
 	User      string
 	Text      string
 	RoomID    string
+	Scope     string
 	Timestamp int64
 }
 
 func (m Message) Payload() messages.ChatMessagePayload {
 	return messages.ChatMessagePayload{
-		User: m.User, Text: m.Text, RoomID: m.RoomID, Timestamp: m.Timestamp,
+		User: m.User, Text: m.Text, RoomID: m.RoomID, Scope: m.Scope, Timestamp: m.Timestamp,
 	}
 }
 
@@ -70,6 +71,15 @@ func (c *Chat) Post(user, text string) error {
 }
 
 func (c *Chat) PostInRoom(user, text, roomID string) error {
+	return c.post(user, text, roomID, "")
+}
+
+// PostScoped publica solo para una sala: no entra en el historial global.
+func (c *Chat) PostScoped(user, text, roomID string) error {
+	return c.post(user, text, roomID, messages.ScopeRoom)
+}
+
+func (c *Chat) post(user, text, roomID, scope string) error {
 	if err := messages.ValidatePlayerName(user); err != nil {
 		return err
 	}
@@ -97,10 +107,12 @@ func (c *Chat) PostInRoom(user, text, roomID string) error {
 	}
 	c.hits[user] = append(recent, now)
 
-	msg := Message{User: user, Text: text, RoomID: roomID, Timestamp: now.UnixMilli()}
-	c.history = append(c.history, msg)
-	if len(c.history) > maxHistory {
-		c.history = append([]Message(nil), c.history[len(c.history)-maxHistory:]...)
+	msg := Message{User: user, Text: text, RoomID: roomID, Scope: scope, Timestamp: now.UnixMilli()}
+	if scope == "" {
+		c.history = append(c.history, msg)
+		if len(c.history) > maxHistory {
+			c.history = append([]Message(nil), c.history[len(c.history)-maxHistory:]...)
+		}
 	}
 	subs := make([]func(Message), 0, len(c.subscribers))
 	for _, fn := range c.subscribers {

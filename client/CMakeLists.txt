@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOUIC OFF)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network WebSockets Test)
+find_package(Qt6 REQUIRED COMPONENTS Core Gui Widgets Network WebSockets Multimedia Test)
 find_package(Threads REQUIRED)
 find_path(MGBA_INCLUDE_DIR mgba/core/core.h HINTS "${MGBA_ROOT}/include" ENV MGBA_ROOT)
 # En Windows mGBA instala la biblioteca en la raíz del prefijo.
@@ -58,7 +58,10 @@ add_executable(ppw_client
   ${THEME_RESOURCES}
   ${MAIN_WINDOW_UI_H})
 target_include_directories(ppw_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(ppw_client PRIVATE ppw_client_core Qt6::Widgets)
+target_link_libraries(ppw_client PRIVATE ppw_client_core Qt6::Widgets Qt6::Multimedia)
+# El workflow de release pasa la versión de la etiqueta.
+set(PPW_VERSION "0.2.0" CACHE STRING "Versión del cliente")
+target_compile_definitions(ppw_client PRIVATE PPW_VERSION="${PPW_VERSION}")
 
 enable_testing()
 add_executable(emulator_test ../tests/client/emulator_test.cpp)
@@ -97,9 +100,18 @@ add_test(NAME patch_test COMMAND patch_test)
 
 add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${THEME_RESOURCES} ${MAIN_WINDOW_UI_H})
 target_include_directories(ui_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
-target_link_libraries(ui_test PRIVATE ppw_client_core Qt6::Widgets Qt6::Test)
+target_link_libraries(ui_test PRIVATE ppw_client_core Qt6::Widgets Qt6::Multimedia Qt6::Test)
 add_test(NAME ui_test COMMAND ui_test)
 set_tests_properties(ui_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
+if(APPLE)
+  set_target_properties(ppw_client PROPERTIES MACOSX_BUNDLE ON
+    OUTPUT_NAME "Pokemon Private Worlds"
+    MACOSX_BUNDLE_GUI_IDENTIFIER "io.github.mvalentne.pokemonprivateworlds"
+    MACOSX_BUNDLE_BUNDLE_VERSION "${PPW_VERSION}"
+    MACOSX_BUNDLE_SHORT_VERSION_STRING "${PPW_VERSION}")
+  target_link_libraries(ppw_client_core PUBLIC "-framework CoreFoundation")
+endif()
 
 if(WIN32)
   enable_language(RC)

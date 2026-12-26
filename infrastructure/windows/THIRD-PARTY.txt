@@ -10,6 +10,9 @@ mGBA (libmgba), commit d77f1f6be967d6b13d4a2798f0a24196194bbc29 - MPL-2.0
   (texto en mGBA-LICENSE.txt), sin modificaciones.
   Código fuente: https://github.com/mgba-emu/mgba
 
+FFmpeg (incluido con Qt Multimedia) - LGPL-2.1 o posterior
+  Código fuente: https://ffmpeg.org/download.html
+
 Runtime de GCC / MinGW-w64 - GPL-3.0 con excepción de runtime.
 
 Pixelify Sans - SIL OFL 1.1 (PixelifySans-OFL.txt)

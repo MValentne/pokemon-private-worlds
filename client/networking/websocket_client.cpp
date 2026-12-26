@@ -17,12 +17,14 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
             sendEnvelope(QStringLiteral("REGISTER"), {
                 {QStringLiteral("player_name"), playerName_},
                 {QStringLiteral("password"), password_},
-                {QStringLiteral("password_confirmation"), passwordConfirmation_}
+                {QStringLiteral("password_confirmation"), passwordConfirmation_},
+                {QStringLiteral("protocol"), kProtocolVersion}
             });
         } else {
             sendEnvelope(QStringLiteral("LOGIN"), {
                 {QStringLiteral("player_name"), playerName_},
-                {QStringLiteral("password"), password_}
+                {QStringLiteral("password"), password_},
+                {QStringLiteral("protocol"), kProtocolVersion}
             });
         }
     });
@@ -50,14 +52,14 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
             if (!roomID_.isEmpty()) joinRoom(roomID_, roomSHA256_);
         } else if (type == QStringLiteral("ROOM_JOINED")) {
             roomID_ = payload.value(QStringLiteral("room_id")).toString();
-        } else if (type == QStringLiteral("ROOM_DELETED")) {
+        } else if (type == QStringLiteral("ROOM_DELETED") || type == QStringLiteral("ROOM_KICKED")) {
             if (roomID_ == payload.value(QStringLiteral("room_id")).toString()) {
                 roomID_.clear();
                 roomSHA256_.clear();
             }
         } else if (type == QStringLiteral("ERROR")) {
             const QString code = payload.value(QStringLiteral("code")).toString();
-            if (code == QStringLiteral("room_not_found") || code == QStringLiteral("wrong_package_hash")) {
+            if (code == QStringLiteral("banned_from_room") || code == QStringLiteral("room_not_found") || code == QStringLiteral("wrong_package_hash")) {
                 roomID_.clear();
                 roomSHA256_.clear();
             }
@@ -145,7 +147,16 @@ void WebSocketClient::leaveRoom() {
     roomID_.clear();
     roomSHA256_.clear();
 }
-void WebSocketClient::sendChat(const QString& text) { sendEnvelope(QStringLiteral("CHAT_MESSAGE"), {{QStringLiteral("text"), text}}); }
+void WebSocketClient::sendChat(const QString& text, bool roomOnly) {
+    QJsonObject payload{{QStringLiteral("text"), text}};
+    if (roomOnly) payload.insert(QStringLiteral("scope"), QStringLiteral("room"));
+    sendEnvelope(QStringLiteral("CHAT_MESSAGE"), payload);
+}
+
+void WebSocketClient::moderatePlayer(const QString& playerID, const QString& action) {
+    sendEnvelope(QStringLiteral("MODERATE_PLAYER"), {
+        {QStringLiteral("player_id"), playerID}, {QStringLiteral("action"), action}});
+}
 
 void WebSocketClient::sendPlayerState(const QString& jsonPayload) {
     QJsonParseError parseError;
