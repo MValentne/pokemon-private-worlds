@@ -137,7 +137,8 @@ jobs:
           cp assets/ui/emblem-256.png ppw.png
           mkdir -p AppDir/usr/share/licenses/ppw
           cp LICENSE NOTICE.md infrastructure/windows/THIRD-PARTY.txt assets/ui/PixelifySans-OFL.txt \
-            mgba-src/LICENSE AppDir/usr/share/licenses/ppw/
+            AppDir/usr/share/licenses/ppw/
+          cp mgba-src/LICENSE AppDir/usr/share/licenses/ppw/mGBA-LICENSE.txt
           export APPIMAGE_EXTRACT_AND_RUN=1 QMAKE="$QT_ROOT_DIR/bin/qmake"
           export LDAI_OUTPUT=PokemonPrivateWorlds-x86_64.AppImage
           ./linuxdeploy-x86_64.AppImage --appdir AppDir -e build/ppw_client \
@@ -189,7 +190,8 @@ jobs:
           app="build/Pokemon Private Worlds.app"
           mkdir -p "$app/Contents/Resources/licencias"
           cp LICENSE NOTICE.md infrastructure/windows/THIRD-PARTY.txt assets/ui/PixelifySans-OFL.txt \
-            mgba-src/LICENSE "$app/Contents/Resources/licencias/"
+            "$app/Contents/Resources/licencias/"
+          cp mgba-src/LICENSE "$app/Contents/Resources/licencias/mGBA-LICENSE.txt"
           macdeployqt "$app"
           # Firma local: sin ella macOS dice que la aplicación está dañada.
           codesign --force --deep --sign - "$app"
