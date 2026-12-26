@@ -124,6 +124,13 @@ type RoomUpdatedPayload struct {
 
 type RoomJoinedPayload struct {
 	RoomID string `json:"room_id"`
+	// Players son los que ya estaban; no incluye a quien entra.
+	Players []PlayerRef `json:"players,omitempty"`
+}
+
+type PlayerRef struct {
+	PlayerID string `json:"player_id"`
+	Name     string `json:"name"`
 }
 
 type PlayerEventPayload struct {

@@ -26,6 +26,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QStyle>
@@ -104,6 +105,7 @@ public:
             refreshRoomsButton_->setEnabled(false);
             chatInput_->setEnabled(false);
             joinedRoom_ = false;
+            players_->clear();
             updateRoomActions();
             updateMenu();
         });
@@ -253,8 +255,6 @@ private:
         password_ = field("password", tr("Contraseña"));
         password_->setPlaceholderText(tr("8–128 caracteres"));
         password_->setEchoMode(QLineEdit::Password);
-        serverURL_ = field("serverUrl", tr("Servidor"));
-        serverURL_->setText(QStringLiteral("ws://127.0.0.1:8080/ws"));
         layout->addSpacing(6);
         connectButton_ = addButton(layout, "connectButton", tr("Iniciar sesión"));
         setPrimary(connectButton_, true);
@@ -268,6 +268,9 @@ private:
     void buildMenuPage() {
         auto* layout = addPanel(ui_->pageMenu, 360);
         addBrand(layout);
+        menuNotice_ = addHint(layout);
+        menuNotice_->setObjectName(QStringLiteral("menuNotice"));
+        menuNotice_->hide();
         const auto entry = [&](const char* name, const QString& text, QWidget* target) {
             auto* button = addButton(layout, name, text);
             button->setProperty("menu", true);
@@ -362,6 +365,13 @@ private:
         chatInput_->installEventFilter(this);
         chatInput_->setPlaceholderText(tr("Escribe un mensaje…"));
         chatInput_->setEnabled(false);
+        players_ = new QListWidget(chatBox_);
+        players_->setObjectName(QStringLiteral("players"));
+        // Sin foco: elegir un jugador no le quita el teclado al juego.
+        players_->setFocusPolicy(Qt::NoFocus);
+        players_->setMaximumHeight(130);
+        connect(players_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { showPlayerMenu(item); });
+        chat->addWidget(players_);
         chat->addWidget(chatLog_, 1);
         chat->addWidget(chatInput_);
         chatPanel_ = addPanel(ui_->pageChat, 560);
@@ -399,6 +409,8 @@ private:
     }
 
     void showPage(QWidget* page) {
+        if (page != ui_->pageMenu) menuNotice_->hide();
+        players_->setVisible(page == ui_->pageGame);
         chatBox_->setMaximumWidth(page == ui_->pageGame ? 320 : QWIDGETSIZE_MAX);
         if (page == ui_->pageGame) gameRow_->addWidget(chatBox_, 1);
         if (page == ui_->pageChat) chatPanel_->addWidget(chatBox_, 1);
@@ -426,7 +438,7 @@ private:
         if (!romLoaded_) missing << tr("Para jugar, carga primero la ROM.");
         menuHint_->setText(missing.join(QLatin1Char('\n')));
 
-        for (QLineEdit* field : {serverURL_, playerName_, password_}) field->setEnabled(!authenticated_);
+        for (QLineEdit* field : {playerName_, password_}) field->setEnabled(!authenticated_);
         registerButton_->setEnabled(!authenticated_);
         offlineButton_->setText(authenticated_ ? tr("← Menú") : tr("Continuar sin sesión"));
 
@@ -526,7 +538,7 @@ private:
         }
         const QUrl url = serverUrl();
         if (!url.isValid()) {
-            QMessageBox::warning(this, tr("Dirección inválida"), tr("Usa una dirección ws:// o wss:// válida."));
+            QMessageBox::warning(this, tr("Dirección inválida"), tr("PPW_SERVER_URL debe ser una dirección ws:// o wss:// válida."));
             return;
         }
         if (playerName_->text().trimmed().size() < 2 || playerName_->text().trimmed().size() > 24) {
@@ -539,17 +551,21 @@ private:
             return;
         }
         network_.connectToServer(url, playerName_->text(), password_->text(), false);
-        ui_->connectionStatus->setText(tr("Conectando para iniciar sesión…"));
+        ui_->connectionStatus->setText(tr("Conectando para iniciar sesión… (el servidor puede tardar un minuto en despertar)"));
     }
 
-    QUrl serverUrl() const {
-        const QUrl url = QUrl::fromUserInput(serverURL_->text().trimmed());
+public:
+    // PPW_SERVER_URL sirve para probar contra un servidor local.
+    static QUrl serverUrl() {
+        const QString configured = qEnvironmentVariable("PPW_SERVER_URL", QStringLiteral("wss://ppw-server-kexs.onrender.com/ws"));
+        const QUrl url = QUrl::fromUserInput(configured.trimmed());
         if ((url.scheme() != QStringLiteral("ws") && url.scheme() != QStringLiteral("wss")) || url.host().isEmpty()) {
             return {};
         }
         return url;
     }
 
+private:
     void showRegisterDialog() {
         if (network_.isConnected()) {
             QMessageBox::information(this, tr("Desconecta primero"),
@@ -558,7 +574,7 @@ private:
         }
         const QUrl url = serverUrl();
         if (!url.isValid()) {
-            QMessageBox::warning(this, tr("Dirección inválida"), tr("Usa una dirección ws:// o wss:// válida."));
+            QMessageBox::warning(this, tr("Dirección inválida"), tr("PPW_SERVER_URL debe ser una dirección ws:// o wss:// válida."));
             return;
         }
 
@@ -604,7 +620,7 @@ private:
         playerName_->setText(name->text().trimmed());
         password_->setText(password->text());
         network_.connectToServer(url, name->text(), password->text(), true, confirmation->text());
-        ui_->connectionStatus->setText(tr("Conectando para crear la cuenta…"));
+        ui_->connectionStatus->setText(tr("Conectando para crear la cuenta… (el servidor puede tardar un minuto en despertar)"));
     }
 
     void chooseROMFile() {
@@ -728,14 +744,14 @@ private:
         gameHeading_->setText(tr("Juego · %1").arg(game->name));
         refreshRoomItems();
         updateMenu();
-        showPage(ui_->pageGame);
-        ui_->statusbar->showMessage(tr("ROM verificada: %1 %2.").arg(game->name, game->version), 5000);
+        showRomLoaded(game->name);
     }
 
     void leaveCurrentRoom() {
         if (network_.isConnected()) network_.leaveRoom();
         joinedRoom_ = false;
         activeRoomID_.clear();
+        players_->clear();
         session_.reset();
         remotePlayers_ = RemotePlayerLayer{};
     }
@@ -821,6 +837,32 @@ private:
             .arg(payload.value(QStringLiteral("user")).toString(), payload.value(QStringLiteral("text")).toString()));
     }
 
+    void addPlayer(const QJsonObject& player, bool self = false) {
+        const QString id = player.value(QStringLiteral("player_id")).toString();
+        removePlayerItem(id);
+        const QString name = player.value(QStringLiteral("name")).toString();
+        auto* item = new QListWidgetItem(self ? tr("%1 (tú)").arg(name) : name, players_);
+        item->setData(Qt::UserRole, id);
+    }
+
+    void removePlayerItem(const QString& id) {
+        for (int i = players_->count() - 1; i >= 0; --i) {
+            if (players_->item(i)->data(Qt::UserRole).toString() == id) delete players_->takeItem(i);
+        }
+    }
+
+    // Intercambio y combate todavía no existen: se anuncian deshabilitados.
+    void showPlayerMenu(QListWidgetItem* item) {
+        if (item->data(Qt::UserRole).toString() == playerID_) return;
+        auto* menu = new QMenu(this);
+        menu->setObjectName(QStringLiteral("playerMenu"));
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        for (const QString& label : {tr("Intercambiar (próximamente)"), tr("Combate (próximamente)")}) {
+            menu->addAction(label)->setEnabled(false);
+        }
+        menu->popup(players_->viewport()->mapToGlobal(players_->visualItemRect(item).bottomLeft()));
+    }
+
     static QString selectedRoom(const QListWidget* list) {
         const auto* item = list->currentItem();
         return item ? item->data(Qt::UserRole).toString() : QString();
@@ -887,6 +929,13 @@ private:
     }
 
 public:
+    // Público para los tests, que no tienen una ROM que cargar.
+    void showRomLoaded(const QString& name) {
+        showPage(ui_->pageMenu);
+        menuNotice_->setText(tr("ROM %1 cargada exitosamente").arg(name));
+        menuNotice_->show();
+    }
+
     // Público para que los tests simulen mensajes del servidor.
     void handleMessage(const QString& type, const QJsonObject& payload) {
         if (type == QStringLiteral("AUTHENTICATED")) {
@@ -935,6 +984,7 @@ public:
             if (activeRoomID_ == deletedID) {
                 activeRoomID_.clear();
                 joinedRoom_ = false;
+                players_->clear();
                 session_.reset();
                 remotePlayers_ = RemotePlayerLayer{};
                 ui_->connectionStatus->setText(tr("La sala en la que estabas fue eliminada."));
@@ -945,10 +995,15 @@ public:
             joinedRoom_ = true;
             activeRoomID_ = payload.value(QStringLiteral("room_id")).toString();
             session_.reset();
+            players_->clear();
+            addPlayer(QJsonObject{{"player_id", playerID_}, {"name", playerName_->text()}}, true);
+            for (const auto& player : payload.value(QStringLiteral("players")).toArray()) addPlayer(player.toObject());
             showPage(ui_->pageGame);
             ui_->statusbar->showMessage(tr("Entraste a la sala %1").arg(payload.value(QStringLiteral("room_id")).toString()), 5000);
         } else if (type == QStringLiteral("PLAYER_JOINED")) {
             session_.reset();
+            addPlayer(payload);
+            chatLog_->appendPlainText(tr("→ %1 entró a la sala").arg(payload.value(QStringLiteral("name")).toString()));
         } else if (type == QStringLiteral("PLAYER_STATE_UPDATE")) {
             PlayerState player;
             player.player_id = payload.value(QStringLiteral("player_id")).toString().toStdString();
@@ -969,6 +1024,8 @@ public:
             remotePlayers_.onPlayerStateUpdate(player);
         } else if (type == QStringLiteral("PLAYER_LEFT")) {
             remotePlayers_.removePlayer(payload.value(QStringLiteral("player_id")).toString().toStdString());
+            removePlayerItem(payload.value(QStringLiteral("player_id")).toString());
+            chatLog_->appendPlainText(tr("← %1 salió de la sala").arg(payload.value(QStringLiteral("name")).toString()));
         } else if (type == QStringLiteral("CHAT_MESSAGE")) {
             appendChat(payload);
         } else if (type == QStringLiteral("CHAT_HISTORY")) {
@@ -1068,10 +1125,11 @@ private:
     QPushButton* menuRooms_ = nullptr;
     QPushButton* menuMyRooms_ = nullptr;
     QPushButton* menuChat_ = nullptr;
-    QLineEdit* serverURL_ = nullptr;
     QLineEdit* playerName_ = nullptr;
     QLineEdit* password_ = nullptr;
     QLineEdit* romPath_ = nullptr;
+    QListWidget* players_ = nullptr;
+    QLabel* menuNotice_ = nullptr;
     QLineEdit* roomName_ = nullptr;
     QPushButton* connectButton_ = nullptr;
     QPushButton* registerButton_ = nullptr;

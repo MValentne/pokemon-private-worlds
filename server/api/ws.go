@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -356,6 +357,17 @@ func errorCodeFor(err error) string {
 	}
 }
 
+func otherPlayers(room *directory.Room, selfID string) []messages.PlayerRef {
+	var others []messages.PlayerRef
+	for _, p := range room.Players() {
+		if p.ID != selfID {
+			others = append(others, messages.PlayerRef{PlayerID: p.ID, Name: p.Name})
+		}
+	}
+	slices.SortFunc(others, func(a, b messages.PlayerRef) int { return strings.Compare(a.Name, b.Name) })
+	return others
+}
+
 func (s *Server) handle(c *client, env messages.Envelope) {
 	switch env.Type {
 	case messages.REGISTER:
@@ -493,14 +505,15 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 				RoomID: prev, PlayerID: c.id, Name: c.name,
 			}, "")
 		}
-		if _, err := s.Dir.Join(p.RoomID, c.id, c.name, p.ResultSHA256); err != nil {
+		room, err := s.Dir.Join(p.RoomID, c.id, c.name, p.ResultSHA256)
+		if err != nil {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
 		}
 		c.setRoom(p.RoomID)
 		c.enqueue(messages.Envelope{
 			Type:    messages.ROOM_JOINED,
-			Payload: mustJSON(messages.RoomJoinedPayload{RoomID: p.RoomID}),
+			Payload: mustJSON(messages.RoomJoinedPayload{RoomID: p.RoomID, Players: otherPlayers(room, c.id)}),
 		})
 		s.broadcastToRoom(p.RoomID, messages.PLAYER_JOINED, messages.PlayerEventPayload{
 			RoomID: p.RoomID, PlayerID: c.id, Name: c.name,

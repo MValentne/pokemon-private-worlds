@@ -5,6 +5,8 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
+#include <QPlainTextEdit>
 #include <QSet>
 #include <QWebSocket>
 #include <QWebSocketServer>
@@ -71,13 +73,13 @@ private slots:
     }
 
     void TestFormsStayNarrowAndEnterSubmitsTheLogin() {
+        qputenv("PPW_SERVER_URL", "ws://127.0.0.1:1/ws");
         MainWindow window;
         window.resize(1200, 700);
         window.show();
         QApplication::processEvents();
         QVERIFY(button(window, "connectButton")->width() <= 420);
 
-        window.findChild<QLineEdit*>("serverUrl")->setText("ws://127.0.0.1:1/ws");
         window.findChild<QLineEdit*>("playerName")->setText("Ash");
         auto* password = window.findChild<QLineEdit*>("password");
         password->setText("password123");
@@ -88,7 +90,7 @@ private slots:
     void TestAccountFieldsAreLockedDuringASession() {
         MainWindow window;
         window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
-        for (const char* name : {"serverUrl", "playerName", "password"}) {
+        for (const char* name : {"playerName", "password"}) {
             QVERIFY2(!window.findChild<QLineEdit*>(name)->isEnabled(), name);
         }
         QVERIFY(!button(window, "registerButton")->isEnabled());
@@ -250,8 +252,8 @@ private slots:
     void TestClosingAConnectedWindowDoesNotTouchItsDestroyedInterface() {
         QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost));
+        qputenv("PPW_SERVER_URL", server.serverUrl().toString().toUtf8());
         auto window = std::make_unique<MainWindow>();
-        window->findChild<QLineEdit*>("serverUrl")->setText(server.serverUrl().toString());
         window->findChild<QLineEdit*>("playerName")->setText("Ash");
         window->findChild<QLineEdit*>("password")->setText("password123");
         button(*window, "connectButton")->click();
@@ -259,6 +261,83 @@ private slots:
         QTRY_VERIFY(status->text().contains("verificando"));
         window.reset(); // antes: uso de memoria liberada en el aviso de desconexión
         QTest::qWait(50);
+    }
+
+    void TestTheServerIsRenderUnlessTheEnvironmentSaysOtherwise() {
+        qunsetenv("PPW_SERVER_URL");
+        QCOMPARE(MainWindow::serverUrl(), QUrl("wss://ppw-server-kexs.onrender.com/ws"));
+        qputenv("PPW_SERVER_URL", "ws://127.0.0.1:8080/ws");
+        QCOMPARE(MainWindow::serverUrl(), QUrl("ws://127.0.0.1:8080/ws"));
+        qputenv("PPW_SERVER_URL", "http://no-es-websocket");
+        QVERIFY(!MainWindow::serverUrl().isValid());
+        MainWindow window;
+        QVERIFY(!window.findChild<QLineEdit*>("serverUrl"));
+    }
+
+    void TestLoadingARomReturnsToTheMenuWithANotice() {
+        MainWindow window;
+        button(window, "menuRom")->click();
+        window.showRomLoaded("Pokémon Unbound");
+        QCOMPARE(page(window), QString("pageMenu"));
+        auto* notice = window.findChild<QLabel*>("menuNotice");
+        QCOMPARE(notice->text(), QString("ROM Pokémon Unbound cargada exitosamente"));
+        QVERIFY(!notice->isHidden());
+        button(window, "menuAccount")->click();
+        QVERIFY(notice->isHidden());
+    }
+
+    void TestTheRoomListsEveryPlayerAndAnnouncesComingsAndGoings() {
+        MainWindow window;
+        window.show();
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}, {"players", QJsonArray{
+            QJsonObject{{"player_id", "2"}, {"name", "Misty"}}}}});
+        auto* list = window.findChild<QListWidget*>("players");
+        const auto names = [&] {
+            QStringList out;
+            for (int i = 0; i < list->count(); ++i) out << list->item(i)->text();
+            return out;
+        };
+        QVERIFY(list->isVisible());
+        QCOMPARE(names(), QStringList({"Ash (tú)", "Misty"}));
+
+        window.handleMessage("PLAYER_JOINED", QJsonObject{{"player_id", "3"}, {"name", "Brock"}});
+        QCOMPARE(names(), QStringList({"Ash (tú)", "Misty", "Brock"}));
+        window.handleMessage("PLAYER_LEFT", QJsonObject{{"player_id", "2"}, {"name", "Misty"}});
+        QCOMPARE(names(), QStringList({"Ash (tú)", "Brock"}));
+        const QString log = window.findChild<QPlainTextEdit*>()->toPlainText();
+        QVERIFY(log.contains("Brock entró a la sala"));
+        QVERIFY(log.contains("Misty salió de la sala"));
+
+        window.handleMessage("ROOM_DELETED", QJsonObject{{"room_id", "r1"}});
+        QCOMPARE(list->count(), 0);
+        button(window, "backFromGame")->click();
+        button(window, "menuChat")->click();
+        QVERIFY(!list->isVisible()); // la lista solo acompaña al juego
+    }
+
+    void TestClickingAPlayerOffersTradeAndBattle() {
+        MainWindow window;
+        window.show();
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}, {"players", QJsonArray{
+            QJsonObject{{"player_id", "2"}, {"name", "Misty"}}}}});
+        auto* list = window.findChild<QListWidget*>("players");
+        const auto click = [&](int row) {
+            QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, list->visualItemRect(list->item(row)).center());
+        };
+        click(0); // sobre uno mismo no hay nada que ofrecer
+        QVERIFY(!window.findChild<QMenu*>("playerMenu"));
+        click(1);
+        auto* menu = window.findChild<QMenu*>("playerMenu");
+        QVERIFY(menu);
+        QStringList labels;
+        for (const auto* action : menu->actions()) {
+            labels << action->text();
+            QVERIFY(!action->isEnabled());
+        }
+        QCOMPARE(labels, QStringList({"Intercambiar (próximamente)", "Combate (próximamente)"}));
+        menu->close();
     }
 
     void TestEveryScreenFitsASmallWindow() {

@@ -339,3 +339,26 @@ func TestConnectionsArrivingAfterCloseAreDropped(t *testing.T) {
 		t.Fatalf("la conexión sigue abierta: %v", err)
 	}
 }
+
+func TestRoomJoinedListsThePlayersAlreadyInside(t *testing.T) {
+	ts := newTestServer(t)
+	first, second := dial(t, ts), dial(t, ts)
+	auth(t, first, "Ash")
+	auth(t, second, "Misty")
+	send(t, first, messages.CREATE_ROOM, messages.CreateRoomPayload{
+		Name: "Kanto", PackageID: "pokemon_unbound", PackageVersion: "1", ResultSHA256: validHash, MaxPlayers: 8,
+	})
+	roomID := decode[messages.RoomCreatedPayload](t, waitForType(t, first, messages.ROOM_CREATED)).Room.ID
+	join := messages.JoinRoomPayload{RoomID: roomID, ResultSHA256: validHash}
+
+	send(t, first, messages.JOIN_ROOM, join)
+	alone := decode[messages.RoomJoinedPayload](t, waitForType(t, first, messages.ROOM_JOINED))
+	if len(alone.Players) != 0 {
+		t.Fatalf("sala vacía: players = %+v", alone.Players)
+	}
+	send(t, second, messages.JOIN_ROOM, join)
+	got := decode[messages.RoomJoinedPayload](t, waitForType(t, second, messages.ROOM_JOINED))
+	if len(got.Players) != 1 || got.Players[0].Name != "Ash" || got.Players[0].PlayerID == "" {
+		t.Fatalf("players = %+v, want solo Ash", got.Players)
+	}
+}

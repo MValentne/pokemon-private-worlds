@@ -61,15 +61,18 @@ ctest --test-dir build
 Abre dos terminales gráficas en la raíz del repo y en cada una ejecuta:
 
 ```bash
-./build/ppw_client
+PPW_SERVER_URL=ws://127.0.0.1:8080/ws ./build/ppw_client
 ```
+
+Sin esa variable el cliente usa el servidor de Render (`wss://ppw-server-kexs.onrender.com/ws`).
 
 En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Menú principal** y desde cada pantalla se vuelve con **← Menú**):
 
 1. Para cada ventana, pulsa **Crear cuenta**, escribe un nombre distinto y la misma contraseña en ambos campos. La contraseña debe tener entre 8 y 128 caracteres.
 2. En una cuenta ya registrada, prueba una contraseña incorrecta: debe aparecer el error, la ventana debe quedar sin sesión y el botón volver a **Iniciar sesión**. Luego inicia sesión con la contraseña correcta; solo después debe aparecer **Desconectar** y habilitarse las salas.
 3. En **Menú → ROM**, pulsa **Preparar ROM…** y elige tu ROM base y luego el parche `.ups`. La UI debe confirmar el hash y arrancar el juego sin modificar los originales; una base distinta debe rechazarse. Si ya tienes la ROM parcheada, **Abrir ROM…** hace la misma verificación.
-4. Usa `ws://127.0.0.1:8080/ws` para el servidor local. Si ya existe una cuenta, inicia sesión con nombre y contraseña.
+4. Si ya existe una cuenta, inicia sesión con nombre y contraseña. Al cargar la ROM se vuelve al menú con un aviso.
+   Dentro de una sala, la lista junto al juego muestra a todos; el chat avisa quién entra y sale, y al pulsar un jugador aparecen **Intercambiar** y **Combate**, todavía deshabilitados.
 5. En la primera, abre **Menú → Salas** y pulsa **Crear mundo**. La ventana entra a la sala y pasa a **Juego**.
 6. En la segunda, abre **Menú → Salas**. Si la lista no la muestra, pulsa **Actualizar**; después haz doble clic en ella.
 7. En **Mis salas**, confirma que la primera cuenta ve su sala propia y la segunda no. **Editar sala** y **Eliminar sala** deben estar disponibles solo para el propietario.
