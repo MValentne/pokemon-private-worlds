@@ -42,7 +42,7 @@ Los despliegues son manuales (`autoDeployTrigger: off`).
 
 Límites del [plan gratis](https://render.com/docs/free): el servicio se duerme tras 15 minutos sin tráfico, tarda en despertar y **pierde la base de datos** (cuentas y salas) al dormirse, reiniciarse o redesplegarse. Las partidas están en cada equipo y no se pierden; vuelve a crear la cuenta con el mismo nombre para recuperarlas. Sirve para probar entre dos redes, no como alojamiento permanente.
 
-Sin verificar hasta el primer despliegue: que Render entregue la IP del jugador en `CF-Connecting-IP` y no permita falsificarla. Si la cabecera falta, el límite vuelve a ser global.
+Comprobado en el primer despliegue (2026-12-26): `/healthz` responde, `/ws` acepta `wss://`, el undécimo intento de autenticación en un minuto se rechaza, una petición con `CF-Connecting-IP` falsa recibe `403` antes de llegar al servidor y falsificar `X-Forwarded-For` no evita el límite. Sin verificar: que jugadores con IP distinta tengan límites separados (si la cabecera faltara, el límite sería global).
 
 ## Opción recomendada: Oracle Cloud Always Free
 
