@@ -24,6 +24,17 @@ esta iniciativa. Se incluye con autorización de su autor para uso en el proyect
 términos exactos de publicación y cualquier adaptación de tamaño/formato antes
 de redistribuirlo fuera del repositorio.
 
+## Recursos de la interfaz
+
+| Archivo | Autor | Licencia | Origen |
+|---|---|---|---|
+| `assets/ui/dusk.png` | Luis Zuno (ansimuz), *Mountain at Dusk Background* | CC0 1.0 | <https://opengameart.org/content/mountain-at-dusk-background> |
+| `assets/ui/PixelifySans.ttf` | The Pixelify Sans Project Authors | SIL OFL 1.1 (`assets/ui/PixelifySans-OFL.txt`) | <https://github.com/eifetx/Pixelify-Sans> |
+| `assets/ui/emblem.png`, `emblem-256.png` | Propio del proyecto | MIT, como el código | Emblema de la aplicación: un mundo con cerradura |
+
+El fondo es un cuadro de la animación original, sin modificar el dibujo. El
+emblema no reemplaza a `assets/icon.png`.
+
 ## Componentes de terceros previstos
 
 | Componente | Licencia | Uso | Obligaciones |

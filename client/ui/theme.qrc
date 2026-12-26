@@ -1,0 +1,9 @@
+<RCC>
+  <qresource prefix="/ui">
+    <file alias="theme.qss">theme.qss</file>
+    <file alias="dusk.png">../../assets/ui/dusk.png</file>
+    <file alias="emblem.png">../../assets/ui/emblem.png</file>
+    <file alias="emblem-256.png">../../assets/ui/emblem-256.png</file>
+    <file alias="PixelifySans.ttf">../../assets/ui/PixelifySans.ttf</file>
+  </qresource>
+</RCC>

@@ -41,9 +41,11 @@ target_compile_definitions(ppw_client_core PUBLIC ENABLE_VFS ENABLE_DIRECTORIES)
 target_link_libraries(ppw_client_core PUBLIC Qt6::Core Qt6::Network Qt6::WebSockets ${MGBA_LIBRARY} pthread)
 
 qt6_wrap_ui(MAIN_WINDOW_UI_H ui/MainWindow.ui)
+qt6_add_resources(THEME_RESOURCES ui/theme.qrc)
 add_executable(ppw_client
   application/main.cpp
   rendering/name_labels.cpp
+  ${THEME_RESOURCES}
   ${MAIN_WINDOW_UI_H})
 target_include_directories(ppw_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ppw_client PRIVATE ppw_client_core Qt6::Widgets)
@@ -79,7 +81,7 @@ add_executable(patch_test ../tests/client/patch_test.cpp)
 target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME patch_test COMMAND patch_test)
 
-add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${MAIN_WINDOW_UI_H})
+add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${THEME_RESOURCES} ${MAIN_WINDOW_UI_H})
 target_include_directories(ui_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ui_test PRIVATE ppw_client_core Qt6::Widgets Qt6::Test)
 add_test(NAME ui_test COMMAND ui_test)

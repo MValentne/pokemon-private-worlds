@@ -10,6 +10,11 @@
   </property>
   <widget class="QWidget" name="centralwidget">
    <layout class="QVBoxLayout" name="rootLayout">
+    <property name="spacing"><number>0</number></property>
+    <property name="leftMargin"><number>0</number></property>
+    <property name="topMargin"><number>0</number></property>
+    <property name="rightMargin"><number>0</number></property>
+    <property name="bottomMargin"><number>0</number></property>
     <item>
      <widget class="QStackedWidget" name="pages">
       <widget class="QWidget" name="pageLogin">
@@ -43,13 +48,26 @@
      </widget>
     </item>
     <item>
-     <widget class="QLabel" name="connectionStatus">
-      <property name="text"><string>Desconectado</string></property>
-     </widget>
-    </item>
-    <item>
-     <widget class="QLabel" name="notice">
-      <property name="text"><string>Proyecto independiente, sin afiliación oficial con Nintendo, Game Freak ni The Pokémon Company.</string></property>
+     <widget class="QWidget" name="footer">
+      <layout class="QHBoxLayout" name="footerLayout" stretch="1,0">
+       <property name="leftMargin"><number>20</number></property>
+       <property name="topMargin"><number>8</number></property>
+       <property name="rightMargin"><number>20</number></property>
+       <property name="bottomMargin"><number>8</number></property>
+       <item>
+        <widget class="QLabel" name="connectionStatus">
+         <property name="text"><string>Desconectado</string></property>
+         <property name="wordWrap"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="notice">
+         <property name="text"><string>Proyecto independiente, sin afiliación oficial con Nintendo, Game Freak ni The Pokémon Company.</string></property>
+         <property name="wordWrap"><bool>true</bool></property>
+         <property name="minimumSize"><size><width>300</width><height>0</height></size></property>
+        </widget>
+       </item>
+      </layout>
      </widget>
     </item>
    </layout>

@@ -71,13 +71,13 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 3. En **Menú → ROM**, pulsa **Preparar ROM…** y elige tu ROM base y luego el parche `.ups`. La UI debe confirmar el hash y arrancar el juego sin modificar los originales; una base distinta debe rechazarse. Si ya tienes la ROM parcheada, **Abrir ROM…** hace la misma verificación.
 4. Usa `ws://127.0.0.1:8080/ws` para el servidor local. Si ya existe una cuenta, inicia sesión con nombre y contraseña.
 5. En la primera, abre **Menú → Salas** y pulsa **Crear mundo**. La ventana entra a la sala y pasa a **Juego**.
-6. En la segunda, abre **Menú → Salas**. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
+6. En la segunda, abre **Menú → Salas**. Si la lista no la muestra, pulsa **Actualizar**; después haz doble clic en ella.
 7. En **Mis salas**, confirma que la primera cuenta ve su sala propia y la segunda no. **Editar sala** y **Eliminar sala** deben estar disponibles solo para el propietario.
 8. Cambia el nombre y el cupo desde **Mis salas**. Actualiza la lista en la segunda y confirma los cambios. El servidor no debe permitir bajar el cupo por debajo de los jugadores presentes.
 9. Crea una sala temporal, selecciónala y elimínala como su creador. Debe desaparecer de ambas listas y notificar a quienes estén dentro.
 10. Intenta crear o renombrar una sala con el mismo nombre que otra, cambiando solo mayúsculas/minúsculas. El servidor debe rechazarlo con un mensaje claro.
 11. Escribe un mensaje en **Chat** (o en el chat al costado del juego); debe verse desde ambas ventanas.
-12. Haz clic sobre la imagen del juego para darle foco (el borde se pone azul). En el chat, **Enter** envía y **Esc** cancela; ambos devuelven el teclado al juego. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+12. Haz clic sobre la imagen del juego para darle foco (el borde se pone coral). En el chat, **Enter** envía y **Esc** cancela; ambos devuelven el teclado al juego. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 13. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
 14. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
 15. Con ambos en el mismo mapa, camina (manteniendo B) y corre (sin B) en las cuatro direcciones: en la otra ventana el avatar debe mover las piernas, desplazarse de forma continua y quedarse quieto al detenerte.

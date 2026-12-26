@@ -1,9 +1,11 @@
 #include <QtTest/QtTest>
+#include <QFontDatabase>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QSet>
 #include <QPushButton>
 #include <QStackedWidget>
 
@@ -147,6 +149,81 @@ private slots:
         QVERIFY(notice->isHidden());
         QVERIFY2(window.minimumSizeHint().width() <= 800, "debe caber en una pantalla chica");
         QVERIFY(window.minimumSizeHint().height() <= 600);
+    }
+
+    void TestThemeResourcesAreBundled() {
+        MainWindow window;
+        QVERIFY(!window.windowIcon().isNull());
+        QVERIFY(!window.styleSheet().isEmpty());
+        QVERIFY(QFontDatabase::families().contains("Pixelify Sans"));
+        QVERIFY(!window.findChild<QLabel*>("emblem")->pixmap().isNull());
+    }
+
+    void TestTheNextStepIsHighlighted() {
+        MainWindow window;
+        // Sin ROM, lo siguiente es cargarla; "Jugar" todavía no sirve.
+        QVERIFY(button(window, "menuRom")->property("primary").toBool());
+        QVERIFY(!button(window, "menuPlay")->property("primary").toBool());
+    }
+
+    void TestSceneryIsVisibleBesideThePanelButNeverBehindTheGame() {
+        MainWindow window;
+        window.resize(960, 640);
+        window.show();
+        QApplication::processEvents();
+        const auto colors = [&](QWidget* area) {
+            const QImage image = area->grab().toImage();
+            QSet<QRgb> seen;
+            for (int y = 0; y < image.height(); y += 4) seen.insert(image.pixel(image.width() - 3, y));
+            return seen.size();
+        };
+        QVERIFY(colors(window.findChild<QWidget*>("pageLogin")) >= 4);
+
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
+        QApplication::processEvents();
+        QVERIFY(colors(window.findChild<QWidget*>("pageGame")) <= 2);
+    }
+
+    void TestChatFillsItsOwnScreenAndStaysNarrowInGame() {
+        MainWindow window;
+        window.resize(1100, 700);
+        window.show();
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        button(window, "menuChat")->click();
+        QApplication::processEvents();
+        QVERIFY(window.findChild<QWidget*>("chatBox")->width() > 450);
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
+        QApplication::processEvents();
+        QVERIFY(window.findChild<QWidget*>("chatBox")->width() <= 320);
+    }
+
+    void TestOpeningAScreenFocusesItsMainControl() {
+        MainWindow window;
+        window.show();
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        button(window, "menuChat")->click();
+        QCOMPARE(window.focusWidget()->objectName(), QString("chatInput"));
+        button(window, "backFromChat")->click();
+        button(window, "menuRooms")->click();
+        QCOMPARE(window.focusWidget()->objectName(), QString("rooms"));
+    }
+
+    void TestTheMoonIsNotCroppedByThePanel() {
+        // Luna en x=113..159 del dibujo de 272: entra completa en el área libre.
+        for (const QSize& area : {QSize(400, 580), QSize(600, 580), QSize(1560, 930)}) {
+            const int scale = Scene::scaleFor(QSize(272, 160), area);
+            const int left = Scene::offsetFor(272 * scale, area.width());
+            QVERIFY(left <= 0 && left + 272 * scale >= area.width());
+            QVERIFY(left + 113 * scale >= 0);
+            QVERIFY(left + 159 * scale <= area.width());
+        }
+    }
+
+    void TestEveryScreenFitsASmallWindow() {
+        MainWindow window;
+        window.show();
+        QVERIFY2(window.minimumSizeHint().height() <= 560, qPrintable(QString::number(window.minimumSizeHint().height())));
+        QVERIFY2(window.minimumSizeHint().width() <= 720, qPrintable(QString::number(window.minimumSizeHint().width())));
     }
 };
 
