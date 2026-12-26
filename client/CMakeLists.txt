@@ -78,3 +78,9 @@ set_tests_properties(sprite_overlay_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=
 add_executable(patch_test ../tests/client/patch_test.cpp)
 target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME patch_test COMMAND patch_test)
+
+add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${MAIN_WINDOW_UI_H})
+target_include_directories(ui_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+target_link_libraries(ui_test PRIVATE ppw_client_core Qt6::Widgets Qt6::Test)
+add_test(NAME ui_test COMMAND ui_test)
+set_tests_properties(ui_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
