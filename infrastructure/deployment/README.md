@@ -8,14 +8,23 @@ Desde la raíz del repo:
 
 ```bash
 docker build -f infrastructure/docker/Dockerfile -t ppw-server .
-docker run -d --name ppw-server -p 8080:8080 -v ppw-data:/data ppw-server
+docker run -d --name ppw-server --restart unless-stopped --network host \
+  -v ppw-data:/data ppw-server -addr 127.0.0.1:8080
 ```
+
+**No publiques el puerto con `-p`.** El servidor solo acepta WebSocket con TLS o desde loopback; con `-p` las conexiones llegan desde la red interna de Docker (`172.17.x.x`) y `/ws` responde `426 Upgrade Required`, incluso detrás de un proxy en el host (`/healthz` sigue respondiendo, así que no sirve para detectarlo). Con `--network host` y `-addr 127.0.0.1:8080`, el proxy TLS del mismo host llega por loopback y el puerto en texto plano no queda expuesto. Esto aplica a Linux.
 
 La imagen usa multi-stage (`golang:1.24-alpine` → `distroless/static-debian12:nonroot`) y `CGO_ENABLED=0`, sin dependencias del sistema en runtime. Los datos persisten en `/data/catalog.sqlite`.
 
+### Limitaciones conocidas
+
+- Detrás del proxy, todos los clientes comparten la dirección `127.0.0.1`, así que el límite de 10 intentos de autenticación por minuto es **global**, no por jugador.
+- El servidor no atiende `SIGTERM`: `docker stop` lo corta de inmediato (código de salida 2), sin cerrar las conexiones ni la base de forma ordenada.
+- La configuración es solo por flags (`-addr`, `-db`), no por variables de entorno.
+
 ## Opción recomendada: Oracle Cloud Always Free
 
-1. Crear una instancia `VM.Standard.E2.1.Micro` (AMD, 1 GB RAM) con Ubuntu 24.04 y abrir el puerto 8080 en el firewall de la subred y en `ufw`.
+1. Crear una instancia `VM.Standard.E2.1.Micro` (AMD, 1 GB RAM) con Ubuntu 24.04 y abrir los puertos 80 y 443 (no el 8080) en el firewall de la subred y en `ufw`.
 2. Instalar Docker y ejecutar el contenedor con un volumen persistente.
 3. Terminar con TLS (Caddy o nginx) para exponer `wss://` y ocultar el puerto interno:
 

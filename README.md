@@ -26,7 +26,7 @@ No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye R
 | Servidor | Go + WebSocket sobre TLS + SQLite |
 | Protocolo | WebSocket + JSON en el MVP; Protobuf si hace falta optimizar |
 | Paquetes | Manifiestos YAML con SHA-256; parches y recursos distribuibles en repositorio externo |
-| Hosting | Servidor Go desplegable en VM; falta validar la imagen Docker en un entorno con daemon |
+| Hosting | Servidor Go desplegable en VM; imagen Docker construida y probada en local; falta el despliegue con TLS |
 
 El servidor **no ejecuta el juego**: la emulación ocurre localmente en cada cliente. El servidor no conoce direcciones de memoria; eso vive en los adaptadores.
 

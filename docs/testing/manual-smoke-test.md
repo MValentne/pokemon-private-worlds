@@ -19,7 +19,7 @@ En la máquina de desarrollo actual (Debian 13 x86-64) las dependencias están a
 | Qt | 6.8.0 (`Core`, `Gui`, `Widgets`, `Network`, `WebSockets`, `Test`) | `~/.local/opt/ppw-deps/qt` |
 | libmgba | estática, commit `d77f1f6` | `~/.local/opt/ppw-deps/mgba` |
 | Headers OpenGL | — | `~/.local/opt/ppw-deps/sysroot` |
-| Docker | no instalado | solo hace falta para construir la imagen de despliegue |
+| Docker | 26.1.5 (`docker.io`) | paquete del sistema; solo para la imagen de despliegue |
 
 Las dependencias Go (incluido SQLite, vía `modernc.org/sqlite`) se descargan solas según `go.mod`. No instales herramientas bajo `/tmp`: en este equipo vive en memoria y se borra al reiniciar.
 
