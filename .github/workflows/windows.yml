@@ -61,11 +61,16 @@ jobs:
           cmake -S client -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DMGBA_ROOT="$(pwd -W)/mgba-install"
           cmake --build build
 
+      # Git Bash antepone su propio libstdc++; hay que usar el del compilador,
+      # aquí y al empaquetar.
       - name: Tests
-        run: ctest --test-dir build --output-on-failure
+        run: |
+          export PATH="$(cygpath -u "$IQTA_TOOLS/mingw1310_64/bin"):$PATH"
+          ctest --test-dir build --output-on-failure
 
       - name: Reunir la aplicación
         run: |
+          export PATH="$(cygpath -u "$IQTA_TOOLS/mingw1310_64/bin"):$PATH"
           mkdir -p dist/licencias
           cp build/ppw_client.exe dist/
           windeployqt --release --compiler-runtime dist/ppw_client.exe
