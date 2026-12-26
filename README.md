@@ -2,23 +2,23 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo jugable en Linux con un servidor de prueba en Render; instalador para Windows publicado (v0.1.0); faltan probarlo en una PC real, la prueba desde dos redes y confirmar el guardado en la app
+> **Estado:** prototipo jugable en Linux con un servidor de prueba en Render; paquetes para Windows, Linux y macOS; faltan probarlos en equipos reales, la prueba desde dos redes y confirmar el guardado en la app
 > **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
 
 No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye ROMs comerciales ni material protegido.
 
-## Descargar (Windows)
+## Descargar
 
-Sigue la [guía de instalación](docs/INSTALAR.md): descargar, instalar y jugar.
+Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 
 ## Cómo se juega
 
 1. **Cuenta:** crea una cuenta o inicia sesión. El cliente se conecta solo al servidor; no hay que escribir ninguna dirección.
 2. **ROM:** abre tu ROM, o genérala con **Preparar ROM…** a partir de tu ROM base y tu parche `.ups`. Al cargarla vuelves al menú con un aviso.
 3. **Salas:** crea un mundo o entra a uno del mismo juego.
-4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, que avisa quién entra y sale.
+4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, global o solo de la sala, que avisa quién entra y sale. El dueño de la sala puede silenciar o expulsar.
 
 Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**, todavía deshabilitados: no están implementados.
 
@@ -35,7 +35,7 @@ Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A`
 
 ## Compilar y ejecutar
 
-Linux x86-64 se compila a mano; el instalador de Windows lo genera [GitHub Actions](.github/workflows/windows.yml) y una etiqueta `v*` publica el release. Las dependencias y los comandos de `cmake` están en la [guía de prueba](docs/testing/manual-smoke-test.md). Una vez compilado:
+Para desarrollar se compila a mano en Linux x86-64. Los paquetes de los tres sistemas los genera [GitHub Actions](.github/workflows/release.yml); una etiqueta `v*` publica el release. Las dependencias y los comandos de `cmake` están en la [guía de prueba](docs/testing/manual-smoke-test.md). Una vez compilado:
 
 ```bash
 ./build/ppw_client
@@ -119,13 +119,14 @@ pokemon-private-worlds/
 | 0 | Investigación: mGBA, Unbound, direcciones de memoria, licencias, hosting | Hecha |
 | 1 | Cliente Qt 6 + libmgba ejecutando GBA | Hecha |
 | 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado en un servidor de prueba |
-| 3 | Chat global y avisos de entrada y salida | Hecha |
+| 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos, SHA-256 y preparación de la ROM con `.ups` | Hecha |
 | 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
 | 6 | Guardados individuales | `.sav` por perfil; falta confirmar el ciclo guardar y reabrir en la app |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
-| — | Intercambios y combates | Sin empezar; las opciones ya figuran deshabilitadas |
-| — | Windows y macOS | [Instalador de Windows](docs/INSTALAR.md) publicado, sin probar aún en una PC real; macOS sin empezar |
+| — | Sonido | Hecho; falta escucharlo en los tres sistemas |
+| — | Intercambios y combates | Solo [propuesta](docs/superpowers/specs/2026-12-26-intercambios-y-combates.md); las opciones figuran deshabilitadas |
+| — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
 Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y confirmar en la app un ciclo de guardado completo.
 

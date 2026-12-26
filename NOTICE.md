@@ -41,6 +41,7 @@ emblema no reemplaza a `assets/icon.png`.
 |---|---|---|---|
 | [mGBA](https://github.com/mgba-emu/mgba) | MPL-2.0 | Núcleo de emulación embebido | Conservar avisos y cumplir MPL-2.0 para modificaciones a archivos cubiertos |
 | [Qt 6](https://www.qt.io/) | LGPL-3.0 / GPL (según módulo) | Interfaz multiplataforma | Enlace dinámico y cumplimiento de la licencia elegida |
+| FFmpeg (incluido con Qt Multimedia) | LGPL-2.1+ | Bibliotecas que acompañan a los paquetes | Enlace dinámico y aviso de licencia |
 | Go | BSD-3-Clause | Servicio central | Atribución estándar |
 | SQLite | Dominio público | Persistencia | Ninguna |
 | [GBA-PK Multiplayer](https://github.com/TheHunterManX/GBA-PK-multiplayer) | Creative Commons Atribución-NoComercial 4.0 (según el informe) | **Solo investigación** | No asumir reutilización de código; auditar licencia antes de copiar cualquier fragmento |

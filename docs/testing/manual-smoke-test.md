@@ -6,7 +6,7 @@ Esta guía levanta el servidor local y abre dos clientes en la misma computadora
 
 - Linux x86-64 con pantalla gráfica.
 - Go 1.24.
-- Qt 6.8 con `Core`, `Gui`, `Widgets`, `Network`, `WebSockets` y `Test`.
+- Qt 6.8 con `Core`, `Gui`, `Widgets`, `Network`, `WebSockets`, `Multimedia` y `Test`.
 - libmgba construida como biblioteca.
 - Copias propias de la ROM base (SHA-256 `3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac`) y del parche `.ups` de Unbound, o la ROM ya parcheada con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
 
@@ -16,7 +16,7 @@ En la máquina de desarrollo actual (Debian 13 x86-64) las dependencias están a
 |---|---|---|
 | g++ / CMake | 14.2 / 3.31 | paquetes del sistema |
 | Go | 1.24.13 | `~/.local/opt/ppw-deps/go` (enlaces `go` y `gofmt` en `~/.local/bin`) |
-| Qt | 6.8.0 (`Core`, `Gui`, `Widgets`, `Network`, `WebSockets`, `Test`) | `~/.local/opt/ppw-deps/qt` |
+| Qt | 6.8.0 (`Core`, `Gui`, `Widgets`, `Network`, `WebSockets`, `Multimedia`, `Test`) | `~/.local/opt/ppw-deps/qt` |
 | libmgba | estática, commit `d77f1f6` | `~/.local/opt/ppw-deps/mgba` |
 | Headers OpenGL | — | `~/.local/opt/ppw-deps/sysroot` |
 | Docker | 26.1.5 (`docker.io`) | paquete del sistema; solo para la imagen de despliegue |
@@ -88,6 +88,12 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 17. Cada personaje debe llevar su nombre de usuario sobre la cabeza, también el propio, y el nombre debe seguirlo al moverse. Durante un combate el propio no se muestra.
     Con el otro jugador quieto en pantalla, camina y corre: el otro no debe desplazarse respecto del mapa.
 18. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
+
+## Sonido, sala y moderación
+
+- Se oye la música y los efectos sin cortes; **Sonido: no** los apaga.
+- Con el chat en **Sala**, el mensaje no llega a quien está fuera.
+- El dueño silencia a otro (deja de poder escribir en la sala), le quita el silencio y lo expulsa (sale de la sala y no puede volver).
 
 ## Alcance de la prueba
 
