@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -23,7 +24,12 @@ type Server struct {
 	Dir      *directory.Directory
 	Chat     *chat.Chat
 	Accounts *accounts.Service
-	upgrader websocket.Upgrader
+	// TrustProxy acepta conexiones de un proxy que termina TLS y lo declara en
+	// X-Forwarded-Proto. Solo si el puerto no es alcanzable sin pasar por él.
+	TrustProxy bool
+	// ClientIPHeader es la cabecera en la que ese proxy escribe la IP del cliente.
+	ClientIPHeader string
+	upgrader       websocket.Upgrader
 
 	mu           sync.Mutex
 	clients      map[*client]struct{}
@@ -106,7 +112,7 @@ func (s *Server) Close() {
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.TLS == nil && !isLoopbackPeer(r.RemoteAddr) {
+	if r.TLS == nil && !isLoopbackPeer(r.RemoteAddr) && !s.forwardedOverTLS(r) {
 		http.Error(w, "WSS requerido para conexiones externas", http.StatusUpgradeRequired)
 		return
 	}
@@ -125,7 +131,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		send:     make(chan []byte, 128),
 		done:     make(chan struct{}),
 		server:   s,
-		remoteIP: peerIP(r.RemoteAddr),
+		remoteIP: s.clientIP(r),
 	}
 	s.mu.Lock()
 	if s.closed {
@@ -146,6 +152,24 @@ func peerIP(remoteAddr string) string {
 		return ip
 	}
 	return remoteAddr
+}
+
+func (s *Server) forwardedOverTLS(r *http.Request) bool {
+	if !s.TrustProxy {
+		return false
+	}
+	// El último valor es el que añadió nuestro proxy.
+	values := strings.Split(strings.Join(r.Header.Values("X-Forwarded-Proto"), ","), ",")
+	return strings.TrimSpace(values[len(values)-1]) == "https"
+}
+
+func (s *Server) clientIP(r *http.Request) string {
+	if s.TrustProxy && s.ClientIPHeader != "" {
+		if ip := net.ParseIP(r.Header.Get(s.ClientIPHeader)); ip != nil {
+			return ip.String()
+		}
+	}
+	return peerIP(r.RemoteAddr)
 }
 
 func isLoopbackPeer(remoteAddr string) bool {

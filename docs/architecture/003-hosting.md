@@ -15,6 +15,8 @@ Evaluar dos arquitecturas y decidir después de la Fase 2:
 
 El servidor local Debian existente se usa solo para desarrollo y pruebas.
 
+**Nota (2026-12-26):** para la primera prueba entre dos redes se usa el plan gratis de Render, a pedido del dueño. No cambia la elección del alojamiento permanente: Render gratis suspende el servicio y pierde SQLite.
+
 ## Riesgos y mitigación
 
 - Oracle puede reclaimar instancias Always Free inactivas durante 7 días → no asumir disponibilidad garantizada; mantener backups, configuración como código y despliegue reproducible en otro proveedor.

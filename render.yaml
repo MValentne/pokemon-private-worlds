@@ -1,0 +1,18 @@
+# Blueprint de Render para la beta remota. Guía: infrastructure/deployment/README.md
+services:
+  - type: web
+    name: ppw-server
+    runtime: docker
+    plan: free
+    dockerfilePath: ./infrastructure/docker/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PORT
+        value: "8080"
+      # Render termina TLS en su proxy; el puerto del contenedor no es público.
+      - key: PPW_TRUST_PROXY
+        value: "true"
+      - key: PPW_CLIENT_IP_HEADER
+        value: CF-Connecting-IP

@@ -23,6 +23,7 @@ func main() {
 	addr := flag.String("addr", ":8080", "dirección de escucha HTTP/WebSocket")
 	dbPath := flag.String("db", "data/catalog.sqlite", "ruta de la base de datos SQLite del catálogo")
 	flag.Parse()
+	proxy := proxyFromEnv()
 
 	listener, err := net.Listen("tcp", *addr)
 	if err != nil {
@@ -32,14 +33,27 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log.Printf("servidor escuchando en %s (WebSocket en /ws)", *addr)
-	if err := run(ctx, listener, *dbPath); err != nil {
+	if err := run(ctx, listener, *dbPath, proxy); err != nil {
 		log.Fatal(err)
 	}
 	log.Print("servidor detenido")
 }
 
+// proxyConfig describe el proxy que termina TLS delante del servidor, si lo hay.
+type proxyConfig struct {
+	trust          bool
+	clientIPHeader string
+}
+
+func proxyFromEnv() proxyConfig {
+	return proxyConfig{
+		trust:          os.Getenv("PPW_TRUST_PROXY") == "true",
+		clientIPHeader: os.Getenv("PPW_CLIENT_IP_HEADER"),
+	}
+}
+
 // run sirve sobre listener hasta que se cancele ctx y cierra todo en orden.
-func run(ctx context.Context, listener net.Listener, dbPath string) error {
+func run(ctx context.Context, listener net.Listener, dbPath string, proxy proxyConfig) error {
 	defer listener.Close()
 	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
 		return fmt.Errorf("crear directorio de datos: %w", err)
@@ -52,6 +66,8 @@ func run(ctx context.Context, listener net.Listener, dbPath string) error {
 
 	srv := api.NewServer(directory.NewDirectory(store), chat.NewChat(), store)
 	defer srv.Close()
+	srv.TrustProxy = proxy.trust
+	srv.ClientIPHeader = proxy.clientIPHeader
 
 	mux := http.NewServeMux()
 	mux.Handle("/ws", srv)

@@ -18,8 +18,31 @@ La imagen usa multi-stage (`golang:1.24-alpine` → `distroless/static-debian12:
 
 ### Limitaciones conocidas
 
-- Detrás del proxy, todos los clientes comparten la dirección `127.0.0.1`, así que el límite de 10 intentos de autenticación por minuto es **global**, no por jugador.
-- La configuración es solo por flags (`-addr`, `-db`), no por variables de entorno.
+- Sin el modo proxy (abajo), todos los clientes comparten la dirección del proxy y el límite de 10 intentos de autenticación por minuto es **global**, no por jugador.
+- La dirección y la base de datos se configuran solo por flags (`-addr`, `-db`).
+
+### Modo proxy
+
+| Variable | Efecto |
+|---|---|
+| `PPW_TRUST_PROXY=true` | Acepta conexiones no locales si el proxy declara `X-Forwarded-Proto: https`. |
+| `PPW_CLIENT_IP_HEADER` | Cabecera con la IP real del jugador, para que el límite de autenticación sea por jugador. |
+
+Actívalo **solo** si el puerto del servidor no es alcanzable sin pasar por el proxy: cualquiera que llegue directo puede falsificar esas cabeceras.
+
+## Beta de prueba: Render (plan gratis)
+
+[`render.yaml`](../../render.yaml) define el servicio con el Dockerfile de este repo y el modo proxy.
+
+1. Subir el repo a GitHub.
+2. En Render: **New → Blueprint**, autorizar el acceso al repo y aplicar.
+3. Comprobar `https://<servicio>.onrender.com/healthz` y usar `wss://<servicio>.onrender.com/ws` en el cliente.
+
+Los despliegues son manuales (`autoDeployTrigger: off`).
+
+Límites del [plan gratis](https://render.com/docs/free): el servicio se duerme tras 15 minutos sin tráfico, tarda en despertar y **pierde la base de datos** (cuentas y salas) al dormirse, reiniciarse o redesplegarse. Las partidas están en cada equipo y no se pierden; vuelve a crear la cuenta con el mismo nombre para recuperarlas. Sirve para probar entre dos redes, no como alojamiento permanente.
+
+Sin verificar hasta el primer despliegue: que Render entregue la IP del jugador en `CF-Connecting-IP` y no permita falsificarla. Si la cabecera falta, el límite vuelve a ser global.
 
 ## Opción recomendada: Oracle Cloud Always Free
 

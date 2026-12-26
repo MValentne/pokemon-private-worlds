@@ -18,7 +18,9 @@ func TestRunStopsCleanlyWhenContextIsCancelled(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, listener, filepath.Join(t.TempDir(), "data", "catalog.sqlite")) }()
+	go func() {
+		done <- run(ctx, listener, filepath.Join(t.TempDir(), "data", "catalog.sqlite"), proxyConfig{})
+	}()
 
 	addr := listener.Addr().String()
 	conn, _, err := websocket.DefaultDialer.Dial("ws://"+addr+"/ws", nil)
@@ -48,5 +50,19 @@ func TestRunStopsCleanlyWhenContextIsCancelled(t *testing.T) {
 	}
 	if timeout, ok := err.(net.Error); ok && timeout.Timeout() {
 		t.Fatal("la conexión WebSocket no se cerró al apagar")
+	}
+}
+
+func TestProxySettingsComeFromTheEnvironment(t *testing.T) {
+	t.Setenv("PPW_TRUST_PROXY", "true")
+	t.Setenv("PPW_CLIENT_IP_HEADER", "CF-Connecting-IP")
+	want := proxyConfig{trust: true, clientIPHeader: "CF-Connecting-IP"}
+	if got := proxyFromEnv(); got != want {
+		t.Fatalf("proxyFromEnv() = %+v, want %+v", got, want)
+	}
+	t.Setenv("PPW_TRUST_PROXY", "")
+	t.Setenv("PPW_CLIENT_IP_HEADER", "")
+	if got := proxyFromEnv(); got != (proxyConfig{}) {
+		t.Fatalf("sin variables: %+v, want cero", got)
 	}
 }
