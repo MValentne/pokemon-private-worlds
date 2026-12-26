@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo jugable en Linux con un servidor de prueba en Render; faltan la prueba desde dos redes, confirmar el guardado en la app y el empaquetado
+> **Estado:** prototipo jugable en Linux con un servidor de prueba en Render; instalador para Windows publicado (v0.1.0); faltan probarlo en una PC real, la prueba desde dos redes y confirmar el guardado en la app
 > **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
@@ -125,7 +125,7 @@ pokemon-private-worlds/
 | 6 | Guardados individuales | `.sav` por perfil; falta confirmar el ciclo guardar y reabrir en la app |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
 | — | Intercambios y combates | Sin empezar; las opciones ya figuran deshabilitadas |
-| — | Windows y macOS | Instalador de Windows en preparación; macOS sin empezar |
+| — | Windows y macOS | [Instalador de Windows](docs/INSTALAR.md) publicado, sin probar aún en una PC real; macOS sin empezar |
 
 Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y confirmar en la app un ciclo de guardado completo.
 
