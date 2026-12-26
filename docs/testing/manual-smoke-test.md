@@ -10,16 +10,7 @@ Esta guía levanta el servidor local y abre dos clientes en la misma computadora
 - libmgba construida como biblioteca.
 - Copias propias de la ROM base (SHA-256 `3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac`) y del parche `.ups` de Unbound, o la ROM ya parcheada con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
 
-El entorno portátil tiene Go y libmgba bajo `/tmp/opencode/tools`. Durante la preparación de esta prueba se instaló Qt WebSockets 6.8 en el mismo prefijo de Qt. En otro entorno, instala el módulo de la misma versión y prefijo; si tienes Internet y `aqt`, el comando es:
-
-```bash
-PYTHONPATH=/tmp/opencode/tools/pylibs \
-  /tmp/opencode/tools/pylibs/bin/aqt install-qt \
-  --outputdir /tmp/opencode/tools/qt linux desktop 6.8.0 linux_gcc_64 \
-  -m qtwebsockets
-```
-
-La opción `-m` de aqt instala módulos adicionales de una versión Qt existente; aquí se pide `qtwebsockets` para Qt 6.8.0.
+En la máquina de desarrollo actual, Qt 6.8 y libmgba están en el prefijo portátil `~/.local/opt/ppw-deps`. En otro entorno, instala esos módulos y ajusta las rutas de los comandos.
 
 ## 1. Iniciar el servidor
 
@@ -27,34 +18,35 @@ En una terminal, desde la raíz del repositorio:
 
 ```bash
 mkdir -p /tmp/ppw-manual
-GOCACHE=/tmp/ppw-gocache GOPATH=/home/valentino/go GOPROXY=off \
-  /tmp/opencode/tools/go/bin/go run ./server/cmd/server \
-  -addr 127.0.0.1:8080 -db /tmp/ppw-manual/catalog.sqlite
+go run ./server/cmd/server -addr 127.0.0.1:8080 -db /tmp/ppw-manual/catalog.sqlite
 ```
 
 Debe aparecer `servidor escuchando en 127.0.0.1:8080`. Mantén esa terminal abierta.
 
 ## 2. Compilar el cliente
 
-Después de instalar Qt WebSockets en la instalación portátil de Qt 6.8:
+Desde la raíz del repositorio:
 
 ```bash
-cmake -S client -B /tmp/ppw-client-build \
-  -DCMAKE_PREFIX_PATH="/tmp/opencode/tools/qt/6.8.0/gcc_64;/tmp/opencode/tools/sysroot/usr" \
-  -DMGBA_ROOT=/tmp/opencode/tools/mgba \
-  -DOPENGL_INCLUDE_DIR=/tmp/opencode/tools/sysroot/usr/include \
-  -DOPENGL_opengl_LIBRARY=/tmp/opencode/tools/sysroot/usr/lib/x86_64-linux-gnu/libGL.so \
-  -DOPENGL_glx_LIBRARY=/tmp/opencode/tools/sysroot/usr/lib/x86_64-linux-gnu/libGLX.so
-cmake --build /tmp/ppw-client-build -j4
+D="$HOME/.local/opt/ppw-deps"
+L=/usr/lib/x86_64-linux-gnu
+cmake -S client -B build -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$D/qt/6.8.0/gcc_64" -DMGBA_ROOT="$D/mgba" \
+  -DOpenGL_GL_PREFERENCE=LEGACY \
+  -DOPENGL_INCLUDE_DIR="$D/sysroot/usr/include" \
+  -DOPENGL_gl_LIBRARY=$L/libGL.so.1 \
+  -DOPENGL_opengl_LIBRARY=$L/libOpenGL.so.0 \
+  -DOPENGL_glx_LIBRARY=$L/libGLX.so.0
+cmake --build build -j4
+ctest --test-dir build
 ```
 
 ## 3. Probar con dos clientes
 
-Abre dos terminales gráficas desde la raíz del repo. En cada una, configura la ruta de bibliotecas Qt y ejecuta el cliente:
+Abre dos terminales gráficas en la raíz del repo y en cada una ejecuta:
 
 ```bash
-export LD_LIBRARY_PATH=/tmp/opencode/tools/qt/6.8.0/gcc_64/lib:${LD_LIBRARY_PATH:-}
-/tmp/ppw-client-build/ppw_client
+./build/ppw_client
 ```
 
 En las dos ventanas:
