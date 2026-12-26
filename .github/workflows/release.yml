@@ -155,7 +155,7 @@ jobs:
           path: PokemonPrivateWorlds-x86_64.AppImage
 
   macos:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     env:
       ARCHS: "x86_64;arm64"

@@ -88,7 +88,6 @@ add_executable(sprite_overlay_test ../tests/client/sprite_overlay_test.cpp rende
 target_link_libraries(sprite_overlay_test PRIVATE ppw_client_core Qt6::Gui Qt6::Test)
 add_test(NAME sprite_overlay_test COMMAND sprite_overlay_test)
 # Dibuja texto: necesita QGuiApplication, pero no una pantalla.
-set_tests_properties(sprite_overlay_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
 add_executable(catalog_test ../tests/client/catalog_test.cpp)
 target_link_libraries(catalog_test PRIVATE ppw_client_core Qt6::Gui Qt6::Test)
@@ -102,7 +101,9 @@ add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${T
 target_include_directories(ui_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ui_test PRIVATE ppw_client_core Qt6::Widgets Qt6::Multimedia Qt6::Test)
 add_test(NAME ui_test COMMAND ui_test)
-set_tests_properties(ui_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+  # Sin pantalla (servidores de compilación) Qt aborta.
+  get_directory_property(ppw_tests TESTS)
+  set_tests_properties(${ppw_tests} PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
 if(APPLE)
   set_target_properties(ppw_client PROPERTIES MACOSX_BUNDLE ON
