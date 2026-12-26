@@ -62,6 +62,22 @@ private slots:
         QVERIFY(backupsIn(dir.path().toStdString(), "vacio.sav").empty());
     }
 
+    // En Windows la carpeta del usuario puede llevar tildes o ñ.
+    void TestSavesWorkInFoldersWithAccents() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString folder = dir.path() + QStringLiteral("/Peña Álvarez");
+        QVERIFY(QDir().mkpath(folder));
+        const QString save = folder + QStringLiteral("/partida.sav");
+        QFile file(save);
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("partida");
+        file.close();
+        QCOMPARE(validateSaveFile(save.toStdString()), SaveFileStatus::Valid);
+        QVERIFY(backupSave(save.toStdString()));
+        QCOMPARE(QDir(folder).entryList({QStringLiteral("partida.sav.bak.*")}).size(), 1);
+    }
+
     void TestValidateSaveFileStates() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());

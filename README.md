@@ -9,6 +9,10 @@ Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pok�
 
 No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye ROMs comerciales ni material protegido.
 
+## Descargar (Windows)
+
+Sigue la [guía de instalación](docs/INSTALAR.md): descargar, instalar y jugar.
+
 ## Cómo se juega
 
 1. **Cuenta:** crea una cuenta o inicia sesión. El cliente se conecta solo al servidor; no hay que escribir ninguna dirección.
@@ -31,7 +35,7 @@ Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A`
 
 ## Compilar y ejecutar
 
-Hoy solo se compila para Linux x86-64. Las dependencias y los comandos de `cmake` están en la [guía de prueba](docs/testing/manual-smoke-test.md). Una vez compilado:
+Linux x86-64 se compila a mano; el instalador de Windows lo genera [GitHub Actions](.github/workflows/windows.yml) y una etiqueta `v*` publica el release. Las dependencias y los comandos de `cmake` están en la [guía de prueba](docs/testing/manual-smoke-test.md). Una vez compilado:
 
 ```bash
 ./build/ppw_client
@@ -121,7 +125,7 @@ pokemon-private-worlds/
 | 6 | Guardados individuales | `.sav` por perfil; falta confirmar el ciclo guardar y reabrir en la app |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
 | — | Intercambios y combates | Sin empezar; las opciones ya figuran deshabilitadas |
-| — | Windows y macOS | Sin empezar |
+| — | Windows y macOS | Instalador de Windows en preparación; macOS sin empezar |
 
 Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y confirmar en la app un ciclo de guardado completo.
 

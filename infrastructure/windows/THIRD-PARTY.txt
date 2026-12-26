@@ -1,0 +1,21 @@
+Pokemon Private Worlds incluye o usa estos componentes de terceros.
+El proyecto no está afiliado a Nintendo, Game Freak ni The Pokémon Company,
+y no incluye ROMs ni parches.
+
+Qt 6.8.0 - LGPL-3.0 (textos en LGPL-3.0.txt y GPL-3.0.txt)
+  Enlazado dinámicamente: puede sustituir las bibliotecas Qt de esta carpeta.
+  Código fuente: https://download.qt.io/archive/qt/6.8/6.8.0/
+
+mGBA (libmgba), commit d77f1f6be967d6b13d4a2798f0a24196194bbc29 - MPL-2.0
+  (texto en mGBA-LICENSE.txt), sin modificaciones.
+  Código fuente: https://github.com/mgba-emu/mgba
+
+Runtime de GCC / MinGW-w64 - GPL-3.0 con excepción de runtime.
+
+Pixelify Sans - SIL OFL 1.1 (PixelifySans-OFL.txt)
+  https://github.com/eifetx/Pixelify-Sans
+
+Fondo "Mountain at Dusk" de Luis Zuno (ansimuz) - CC0 1.0
+
+Código propio de Pokemon Private Worlds - MIT (LICENSE.txt)
+  https://github.com/MValentne/pokemon-private-worlds
