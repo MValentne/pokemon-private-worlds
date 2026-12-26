@@ -1,6 +1,8 @@
 #ifndef PPW_CLIENT_RENDERING_SPRITE_OVERLAY_H
 #define PPW_CLIENT_RENDERING_SPRITE_OVERLAY_H
 
+#include <vector>
+#include <string>
 #include <cstddef>
 #include <cstdint>
 #include <utility>
@@ -17,6 +19,13 @@ struct FrameBuffer {
 };
 
 // Dibuja sprites de los jugadores remotos visibles sobre un frame del emulador.
+// Nombre a dibujar sobre un jugador: (x, y) es el centro del borde inferior.
+struct NameLabel {
+    std::string name;
+    int x = 0;
+    int y = 0;
+};
+
 class SpriteOverlay {
 public:
     static constexpr int kTileSize = 16;
@@ -26,6 +35,12 @@ public:
     static std::pair<int, int> tileToScreen(double tileX, double tileY,
                                             double localX, double localY,
                                             int width, int height);
+
+    // Etiquetas de los remotos visibles, en píxeles GBA.
+    static std::vector<NameLabel> nameLabels(const RemotePlayerLayer& layer, double localX, double localY,
+                                             uint64_t now_ms, int width, int height);
+    // El jugador local siempre está en el centro de la pantalla.
+    static NameLabel localNameLabel(const std::string& name, int width, int height);
 
     static void draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
                      double localX, double localY, uint64_t now_ms,

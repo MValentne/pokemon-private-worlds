@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"encoding/json"
+	"net"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -183,6 +184,31 @@ func TestCreateAndJoinPublicRoom(t *testing.T) {
 	}
 }
 
+func TestPlayerStateCarriesTheAuthenticatedName(t *testing.T) {
+	ts := newTestServer(t)
+	a := dial(t, ts)
+	b := dial(t, ts)
+	auth(t, a, "Ash")
+	auth(t, b, "Misty")
+
+	send(t, a, messages.CREATE_ROOM, messages.CreateRoomPayload{
+		Name: "Unbound", PackageID: "unbound", PackageVersion: "2.x",
+		ResultSHA256: validHash, MaxPlayers: 8,
+	})
+	created := decode[messages.RoomCreatedPayload](t, waitForType(t, a, messages.ROOM_CREATED))
+	for _, conn := range []*websocket.Conn{a, b} {
+		send(t, conn, messages.JOIN_ROOM, messages.JoinRoomPayload{RoomID: created.Room.ID, ResultSHA256: validHash})
+		waitForType(t, conn, messages.ROOM_JOINED)
+	}
+
+	// El nombre lo pone el servidor: un cliente no puede hacerse pasar por otro.
+	send(t, b, messages.PLAYER_STATE_UPDATE, map[string]any{"x": 7, "player_name": "Ash"})
+	got := decode[map[string]any](t, waitForType(t, a, messages.PLAYER_STATE_UPDATE))
+	if got["player_name"] != "Misty" || got["x"] != float64(7) {
+		t.Fatalf("estado reenviado = %v", got)
+	}
+}
+
 func TestJoinRejectsWrongPackageHash(t *testing.T) {
 	ts := newTestServer(t)
 	a := dial(t, ts)
@@ -291,5 +317,25 @@ func TestDisconnectRemovesPlayerFromRoom(t *testing.T) {
 			t.Fatalf("room did not release disconnected player: %+v", list.Rooms)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// Una conexión que entra mientras el servidor se apaga no puede quedar abierta.
+func TestConnectionsArrivingAfterCloseAreDropped(t *testing.T) {
+	store, err := persistence.Open(":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	srv := api.NewServer(directory.NewDirectory(store), chat.NewChat(), store)
+	ts := httptest.NewServer(srv)
+	t.Cleanup(ts.Close)
+	srv.Close()
+
+	conn := dial(t, ts)
+	_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+	_, _, err = conn.ReadMessage()
+	if timeout, ok := err.(net.Error); err == nil || (ok && timeout.Timeout()) {
+		t.Fatalf("la conexión sigue abierta: %v", err)
 	}
 }

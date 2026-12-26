@@ -1,3 +1,4 @@
+#include <QPainter>
 #include <QApplication>
 #include <QCloseEvent>
 #include <QCryptographicHash>
@@ -31,6 +32,7 @@
 
 #include <mgba/internal/gba/input.h>
 
+#include "client/rendering/name_labels.h"
 #include "ui_MainWindow.h"
 #include "client/emulator/core.h"
 #include "client/networking/session.h"
@@ -558,6 +560,7 @@ private:
         } else if (type == QStringLiteral("PLAYER_STATE_UPDATE")) {
             PlayerState player;
             player.player_id = payload.value(QStringLiteral("player_id")).toString().toStdString();
+            player.name = payload.value(QStringLiteral("player_name")).toString().toStdString();
             player.state.map_id = static_cast<uint32_t>(payload.value(QStringLiteral("map_id")).toInt());
             player.state.x = static_cast<uint16_t>(payload.value(QStringLiteral("x")).toInt());
             player.state.y = static_cast<uint16_t>(payload.value(QStringLiteral("y")).toInt());
@@ -604,7 +607,8 @@ private:
         // del mismo frame.
         emulator_.stepFrame();
         auto state = adapter_->readGameState();
-        if (const auto pose = emulator_.localPose(state.gender)) {
+        const auto pose = emulator_.localPose(state.gender);
+        if (pose) {
             state.direction = pose->direction;
             state.avatar_mode = pose->mode;
         }
@@ -622,8 +626,19 @@ private:
         if (frame.pixels) {
             const QImage image(reinterpret_cast<const uchar*>(frame.pixels), frame.width, frame.height,
                                static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_RGBX8888);
-            gameFrame_->setPixmap(QPixmap::fromImage(image).scaled(gameFrame_->size(), Qt::KeepAspectRatio,
-                                                                   Qt::FastTransformation));
+            QPixmap scaled = QPixmap::fromImage(image).scaled(gameFrame_->size(), Qt::KeepAspectRatio,
+                                                              Qt::FastTransformation);
+            auto labels = SpriteOverlay::nameLabels(remotePlayers_, camera.first, camera.second, now,
+                                                    frame.width, frame.height);
+            // El propio solo cuando el personaje está en pantalla (no en combates).
+            if (joinedRoom_ && pose) {
+                labels.push_back(SpriteOverlay::localNameLabel(playerName_->text().trimmed().toStdString(),
+                                                               frame.width, frame.height));
+            }
+            QPainter painter(&scaled);
+            paintNameLabels(painter, labels, static_cast<double>(scaled.width()) / frame.width);
+            painter.end();
+            gameFrame_->setPixmap(scaled);
         }
     }
 

@@ -1,4 +1,8 @@
 #include <QtTest/QtTest>
+#include <QImage>
+#include <QPainter>
+
+#include "client/rendering/name_labels.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -489,6 +493,49 @@ private slots:
         const size_t below = static_cast<size_t>(origin.second + 20) * 240u + static_cast<size_t>(origin.first);
         QCOMPARE(draw("surf")[below], mount);
         QCOMPARE(draw("walk")[below], 0u);
+    }
+
+    void TestNameLabelsFollowPlayersOnTheSameMap() {
+        RemotePlayerLayer layer;
+        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true}, 0);
+        const auto add = [&](const char* id, const char* name, GameState state) {
+            layer.onPlayerStateUpdate(PlayerState{id, state, 0, name});
+        };
+        add("a", "Misty", GameState{5, 9, 4, "down", "idle", true});
+        add("b", "Brock", GameState{9, 9, 4, "down", "idle", true});  // otro mapa
+        add("c", "", GameState{5, 7, 4, "down", "idle", true});       // sin nombre
+        add("d", "Lejos", GameState{5, 60, 4, "down", "idle", true}); // fuera de pantalla
+
+        const auto labels = SpriteOverlay::nameLabels(layer, 8, 4, 0, 240, 160);
+        QCOMPARE(labels.size(), static_cast<size_t>(1));
+        QCOMPARE(labels[0].name, std::string("Misty"));
+        // Centrada sobre la casilla y por encima de la cabeza del sprite 32x32.
+        const auto origin = SpriteOverlay::tileToScreen(9, 4, 8, 4, 240, 160);
+        QCOMPARE(labels[0].x, origin.first + 8);
+        QVERIFY(labels[0].y <= origin.second - 12);
+
+        const auto own = SpriteOverlay::localNameLabel("Ash", 240, 160);
+        QCOMPARE(own.x, 120);
+        QCOMPARE(own.y, labels[0].y);
+    }
+
+    void TestNameLabelsArePaintedAboveTheirAnchorAtAnyScale() {
+        QImage image(480, 320, QImage::Format_RGB32);
+        image.fill(Qt::green);
+        {
+            QPainter painter(&image);
+            paintNameLabels(painter, {NameLabel{"Ash", 120, 58}}, 2.0);
+        }
+        int painted = 0, below = 0;
+        for (int y = 0; y < image.height(); ++y) {
+            for (int x = 0; x < image.width(); ++x) {
+                if (image.pixel(x, y) == qRgb(0, 255, 0)) continue;
+                ++painted;
+                if (y > 116 || x < 180 || x > 300) ++below;
+            }
+        }
+        QVERIFY(painted > 50);
+        QCOMPARE(below, 0);
     }
 
     void TestLoadAllPlayerModesFromSyntheticROM() {

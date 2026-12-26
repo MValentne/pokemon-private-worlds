@@ -27,6 +27,7 @@ type Server struct {
 
 	mu           sync.Mutex
 	clients      map[*client]struct{}
+	closed       bool // tras Close no se admiten más conexiones
 	unsub        func()
 	authMu       sync.Mutex
 	authAttempts map[string]authAttemptWindow
@@ -98,6 +99,7 @@ func (s *Server) Close() {
 	// http.Server.Shutdown no toca las conexiones WebSocket (secuestradas).
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.closed = true
 	for c := range s.clients {
 		_ = c.conn.Close()
 	}
@@ -126,6 +128,11 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		remoteIP: peerIP(r.RemoteAddr),
 	}
 	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		_ = conn.Close()
+		return
+	}
 	s.clients[c] = struct{}{}
 	s.mu.Unlock()
 
@@ -491,7 +498,14 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 
 	case messages.PLAYER_STATE_UPDATE:
 		if roomID := c.currentRoom(); roomID != "" {
-			s.broadcastToRoom(roomID, messages.PLAYER_STATE_UPDATE, json.RawMessage(env.Payload), c.id)
+			// El contenido es opaco salvo el nombre, que se toma de la sesión para
+			// que nadie pueda mostrarse con el de otro.
+			var state map[string]json.RawMessage
+			if json.Unmarshal(env.Payload, &state) != nil || state == nil {
+				return
+			}
+			state["player_name"] = mustJSON(c.name)
+			s.broadcastToRoom(roomID, messages.PLAYER_STATE_UPDATE, state, c.id)
 		}
 
 	case messages.CHAT_MESSAGE:

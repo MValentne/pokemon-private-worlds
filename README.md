@@ -74,7 +74,7 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante, IPS/UPS1 en Go y preparación de ROM con UPS desde la UI implementadas |
-| 5 | Presencia: adaptador Unbound y jugadores remotos | Dos clientes locales se ven; los remotos usan los sprites de la ROM local, animados (caminar, correr, bicicleta, surf, pesca); falta probar bicicleta y surf en partida |
+| 5 | Presencia: adaptador Unbound y jugadores remotos | Dos clientes locales se ven; los remotos usan los sprites de la ROM local, animados (caminar, correr, bicicleta, surf, pesca) y con el nombre sobre la cabeza; falta probar bicicleta y surf en partida |
 | 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA; guardar en el juego y reabrir comprobado sin interfaz; falta confirmarlo en la app |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 

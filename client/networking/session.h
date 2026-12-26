@@ -10,6 +10,7 @@ struct PlayerState {
     std::string player_id;
     GameState state;
     uint64_t timestamp_ms = 0;
+    std::string name; // lo pone el servidor al reenviar
 };
 
 // Envía estado a ~10 Hz como máximo (incluye heartbeat para mantener presencia)

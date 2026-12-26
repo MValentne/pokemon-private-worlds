@@ -222,3 +222,26 @@ void SpriteOverlay::draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
         }
     }
 }
+
+namespace {
+// La cabeza del sprite 32x32 empieza unos píxeles bajo su borde superior, que
+// queda 16 px sobre la casilla.
+constexpr int kNameAboveTile = 13;
+} // namespace
+
+std::vector<NameLabel> SpriteOverlay::nameLabels(const RemotePlayerLayer& layer, double localX, double localY,
+                                                 uint64_t now_ms, int width, int height) {
+    std::vector<NameLabel> labels;
+    for (const auto& player : layer.visiblePlayers()) {
+        if (player.name.empty()) continue;
+        const auto pos = layer.interpolate(player, now_ms);
+        const auto origin = tileToScreen(pos.first, pos.second, localX, localY, width, height);
+        const NameLabel label{player.name, origin.first + kTileSize / 2, origin.second - kNameAboveTile};
+        if (label.x >= 0 && label.x < width && label.y > 0 && label.y < height) labels.push_back(label);
+    }
+    return labels;
+}
+
+NameLabel SpriteOverlay::localNameLabel(const std::string& name, int width, int height) {
+    return NameLabel{name, width / 2, (height - kTileSize) / 2 - kNameAboveTile};
+}

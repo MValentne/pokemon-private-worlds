@@ -41,6 +41,7 @@ target_link_libraries(ppw_client_core PUBLIC Qt6::Core Qt6::Network Qt6::WebSock
 qt6_wrap_ui(MAIN_WINDOW_UI_H ui/MainWindow.ui)
 add_executable(ppw_client
   application/main.cpp
+  rendering/name_labels.cpp
   ${MAIN_WINDOW_UI_H})
 target_include_directories(ppw_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ppw_client PRIVATE ppw_client_core Qt6::Widgets)
@@ -66,9 +67,11 @@ add_executable(unbound_adapter_test ../tests/adapters/unbound_adapter_test.cpp)
 target_link_libraries(unbound_adapter_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME unbound_adapter_test COMMAND unbound_adapter_test)
 
-add_executable(sprite_overlay_test ../tests/client/sprite_overlay_test.cpp)
-target_link_libraries(sprite_overlay_test PRIVATE ppw_client_core Qt6::Test)
+add_executable(sprite_overlay_test ../tests/client/sprite_overlay_test.cpp rendering/name_labels.cpp)
+target_link_libraries(sprite_overlay_test PRIVATE ppw_client_core Qt6::Gui Qt6::Test)
 add_test(NAME sprite_overlay_test COMMAND sprite_overlay_test)
+# Dibuja texto: necesita QGuiApplication, pero no una pantalla.
+set_tests_properties(sprite_overlay_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
 add_executable(patch_test ../tests/client/patch_test.cpp)
 target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)
