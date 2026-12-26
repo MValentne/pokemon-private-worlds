@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo local funcional con dos clientes; faltan guardados de juego completos, validación remota y empaquetado
+> **Estado:** prototipo local funcional con dos clientes; faltan validación manual de guardados, validación remota y empaquetado
 > **Primer juego objetivo:** Pokémon Unbound (GBA, Generación III)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
@@ -74,11 +74,11 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
 | 3 | Chat global | Implementado en servidor y cliente |
 | 4 | Manifiestos y SHA-256 | Verificación de ROM resultante, IPS/UPS1 en Go y preparación de ROM con UPS desde la UI implementadas |
-| 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven; usuario confirmó facing adecuado; avatar pixelado propio provisional |
-| 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA y validación básica de archivo; falta confirmar manualmente guardar, cerrar y reabrir |
+| 5 | Presencia: adaptador Unbound y jugadores remotos | Dos clientes locales se ven; los remotos usan los sprites de la ROM local, animados (caminar, correr, bicicleta, surf, pesca); falta probar bicicleta y surf en partida |
+| 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA; guardar en el juego y reabrir comprobado sin interfaz; falta confirmarlo en la app |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota y un ciclo de guardado individual del juego completo.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota y confirmar en la app un ciclo de guardado individual completo.
 
 ## Legal
 

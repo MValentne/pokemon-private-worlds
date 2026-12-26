@@ -101,6 +101,8 @@ bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath)
                                                UnboundAdapter::ADDR_GFX_TABLE,
                                                UnboundAdapter::ADDR_PAL_TABLE,
                                                spriteAtlas_);
+    GbaSpriteExtractor::loadSurfMount(*this, UnboundAdapter::ADDR_SURF_MOUNT_TEMPLATE,
+                                      UnboundAdapter::ADDR_PAL_TABLE, spriteAtlas_);
     return true;
 }
 
@@ -148,26 +150,36 @@ void EmulatorCore::setKeys(uint32_t keys) {
 
 void EmulatorCore::stepFrame() {
     if (core_ && loaded_ && core_->runFrame) {
+        ensureFramebuffer();
         core_->runFrame(core_);
     }
 }
 
-std::string EmulatorCore::detectAvatarMode(const std::string& gender) {
-    if (!core_ || !loaded_ || !spriteAtlas_.hasPreloaded()) return {};
-    return GbaSpriteExtractor::detectAvatarMode(GbaSpriteExtractor::extractFromMemory(*this),
-                                                gender, spriteAtlas_);
+std::optional<AvatarPose> EmulatorCore::localPose(const std::string& gender) {
+    if (!core_ || !loaded_ || !spriteAtlas_.hasPreloaded()) return std::nullopt;
+    return GbaSpriteExtractor::readLocalPose(*this, spriteAtlas_, gender);
 }
 
-FrameBuffer EmulatorCore::renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
-                                      uint16_t localY, uint64_t now_ms,
+FrameBuffer EmulatorCore::renderFrame(const RemotePlayerLayer& layer, double localX,
+                                      double localY, uint64_t now_ms,
                                       const std::string& localGender,
                                       const std::string& localDirection) {
     stepFrame();
+    return composeFrame(layer, localX, localY, now_ms, localGender, localDirection);
+}
+
+FrameBuffer EmulatorCore::composeFrame(const RemotePlayerLayer& layer, double localX,
+                                       double localY, uint64_t now_ms,
+                                       const std::string& localGender,
+                                       const std::string& localDirection) {
     ensureFramebuffer();
     if (!framebufferReady_) {
         return FrameBuffer{};
     }
-    FrameBuffer frame{framebuffer_.data(), static_cast<size_t>(kGBAWidth),
+    // El renderer solo reescribe las líneas que cambiaron: dibujar sobre su
+    // buffer dejaría estelas.
+    composed_ = framebuffer_;
+    FrameBuffer frame{composed_.data(), static_cast<size_t>(kGBAWidth),
                       kGBAWidth, kGBAHeight};
     if (!spriteAtlas_.hasPreloaded() &&
         (localGender == "male" || localGender == "female") &&

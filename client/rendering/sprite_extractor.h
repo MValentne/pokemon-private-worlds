@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,18 @@ struct SpriteSnapshot {
     SpriteSnapshot flippedHorizontal() const;
 };
 
+// Un tramo de animación: el cuadro y cuántos frames de juego (1/60 s) dura.
+struct AnimStep {
+    SpriteSnapshot sprite;
+    int ticks = 0;
+};
+
+// Lo que un gráfico concreto del jugador dice sobre su estado.
+struct AvatarPose {
+    std::string mode;      // walk, run, mach_bike, surf, field_move, fishing
+    std::string direction; // down, up, left, right
+};
+
 // Caché local en memoria de sprites capturados por (gender, direction).
 // Nunca reutiliza un sprite de otro género ni de una dirección incompatible
 // (solo espeja horizontalmente left <-> right dentro del mismo género).
@@ -36,6 +49,18 @@ public:
     const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction,
                                   const std::string& avatarMode) const;
     bool hasPreloaded() const { return preloaded_; }
+
+    void storeAnimation(const std::string& gender, const std::string& direction,
+                        const std::string& avatarMode, std::vector<AnimStep> steps);
+    // Cuadro del ciclo en el instante dado; nullptr si no hay animación cargada.
+    const SpriteSnapshot* animationFrame(const std::string& gender, const std::string& direction,
+                                         const std::string& avatarMode, uint64_t elapsedMs) const;
+
+    // Índice gráfico -> estado, para reconocer el cuadro que muestra el jugador
+    // local. Si dos estados comparten gráfico gana el primero registrado.
+    void storePose(const std::string& gender, const std::vector<uint8_t>& tiles, bool hFlip, AvatarPose pose);
+    std::optional<AvatarPose> identify(const std::string& gender, const std::vector<uint8_t>& tiles,
+                                       bool hFlip) const;
     void clear();
 
 private:
@@ -44,6 +69,8 @@ private:
     std::string activeGender_;
     bool preloaded_ = false;
     std::map<std::string, SpriteSnapshot> frames_;
+    std::map<std::string, std::vector<AnimStep>> animations_;
+    std::map<std::string, AvatarPose> poses_;
     mutable std::map<std::string, SpriteSnapshot> mirroredCache_;
 };
 
@@ -82,11 +109,15 @@ public:
                                        uint32_t paletteTableAddr,
                                        SpriteAtlas& atlas);
 
-    // Reconoce modos con gráficos distintos (bicicleta/surf) comparando el
-    // OBJ actual con las variantes locales precargadas. Nunca exporta píxeles.
-    static std::string detectAvatarMode(const SpriteSnapshot& current,
-                                        const std::string& gender,
-                                        const SpriteAtlas& atlas);
+    // Montura de surf (gráfico aparte del jugador), desde su SpriteTemplate.
+    // Queda como animación del género ficticio "mount", modo "surf".
+    static bool loadSurfMount(IMemoryReader& reader, uint32_t templateAddr,
+                              uint32_t paletteTableAddr, SpriteAtlas& atlas);
+
+    // Modo y orientación reales del jugador local, leídos del gráfico que el
+    // juego tiene cargado en su OBJ. Vacío fuera del mapa (menús, combates).
+    static std::optional<AvatarPose> readLocalPose(IMemoryReader& reader, const SpriteAtlas& atlas,
+                                                   const std::string& gender);
 
     // Lee DISPCNT, OAM, OBJ VRAM y paleta desde el lector de memoria del core.
     static SpriteSnapshot extractFromMemory(IMemoryReader& reader);

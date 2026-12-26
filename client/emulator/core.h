@@ -2,6 +2,7 @@
 #define PPW_EMULATOR_CORE_H
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,11 +25,17 @@ public:
     uint32_t read8(uint32_t addr) override;
     void setKeys(uint32_t keys);
     void stepFrame();
-    FrameBuffer renderFrame(const RemotePlayerLayer& layer, uint16_t localX,
-                            uint16_t localY, uint64_t now_ms,
+    // Avanza un frame y compone los jugadores remotos.
+    FrameBuffer renderFrame(const RemotePlayerLayer& layer, double localX,
+                            double localY, uint64_t now_ms,
                             const std::string& localGender = {},
                             const std::string& localDirection = {});
-    std::string detectAvatarMode(const std::string& gender);
+    // Compone sin avanzar: para quien ya llamó a stepFrame() y leyó el estado.
+    FrameBuffer composeFrame(const RemotePlayerLayer& layer, double localX,
+                             double localY, uint64_t now_ms,
+                             const std::string& localGender = {},
+                             const std::string& localDirection = {});
+    std::optional<AvatarPose> localPose(const std::string& gender);
     bool saveState(const std::string& path);
     bool closeROM();
     bool isLoaded() const;
@@ -38,7 +45,8 @@ private:
 
     mCore* core_ = nullptr;
     bool loaded_ = false;
-    std::vector<uint32_t> framebuffer_;
+    std::vector<uint32_t> framebuffer_; // lo escribe mGBA
+    std::vector<uint32_t> composed_;    // copia donde se dibujan los remotos
     bool framebufferReady_ = false;
     SpriteAtlas spriteAtlas_;
 };

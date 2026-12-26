@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <vector>
 
 #include "client/rendering/remote_players.h"
@@ -26,6 +27,73 @@ size_t countChanged(const std::vector<uint32_t>& storage, uint32_t background = 
     }
     return n;
 }
+
+// ROM sintética con la estructura real: 5 modos por género, cada cuadro
+// relleno con un byte propio y una tabla de 24 animaciones.
+struct AnimatedRom : IMemoryReader {
+    std::vector<uint8_t> rom = std::vector<uint8_t>(0x80000, 0u);
+    std::map<uint32_t, uint8_t> ram;
+    static constexpr uint32_t kGfx = 0x08000100u, kPal = 0x08000200u;
+
+    uint32_t read8(uint32_t addr) override {
+        if (addr >= 0x08000000u && addr < 0x08000000u + rom.size()) return rom[addr - 0x08000000u];
+        const auto it = ram.find(addr);
+        return it == ram.end() ? 0u : it->second;
+    }
+    void put16(uint32_t addr, uint32_t v) {
+        rom[addr - 0x08000000u] = v & 0xFF;
+        rom[addr - 0x08000000u + 1] = (v >> 8) & 0xFF;
+    }
+    void put32(uint32_t addr, uint32_t v) { put16(addr, v); put16(addr + 2, v >> 16); }
+    static uint8_t fill(uint32_t entry, uint32_t frame) { return static_cast<uint8_t>(32 * (entry % 7) + frame + 1); }
+
+    AnimatedRom() {
+        put32(kPal, 0x08000300u);
+        put16(kPal + 4u, 0x1100u);
+        for (uint32_t c = 1; c < 16u; ++c) put16(0x08000300u + c * 2u, c * 0x421u);
+        for (uint32_t index = 0; index < 14u; ++index) {
+            const uint32_t info = 0x08000400u + index * 0x40u, images = 0x08001000u + index * 0x100u;
+            const uint32_t anims = 0x08002000u + index * 0x100u;
+            put32(kGfx + index * 4u, info);
+            put16(info + 2u, 0x1100u); put16(info + 6u, 0x200u);
+            put16(info + 8u, 32u); put16(info + 10u, 32u);
+            put32(info + 0x18u, anims); put32(info + 0x1Cu, images);
+            for (uint32_t f = 0; f < 20u; ++f) {
+                const uint32_t tiles = 0x08010000u + index * 0x2800u + f * 0x200u;
+                put32(images + f * 8u, tiles); put16(images + f * 8u + 4u, 0x200u);
+                std::fill_n(rom.begin() + (tiles - 0x08000000u), 0x200u, fill(index, f));
+            }
+            // anim d (0..3 = S,N,W,E): quieto = cuadro d; "caminar" (4+d, 8+d) y
+            // "correr" (20+d) alternan dos cuadros propios; Este es Oeste espejado.
+            for (uint32_t a = 0; a < 24u; ++a) {
+                const uint32_t cmds = 0x08004000u + index * 0x800u + a * 0x20u;
+                put32(anims + a * 4u, cmds);
+                const uint32_t d = a % 4u, side = d == 3u ? 2u : d, flip = d == 3u ? 0x400000u : 0u;
+                if (a < 4u) {
+                    put32(cmds, side | (16u << 16) | flip);
+                    put32(cmds + 4u, 0xFFFFu);
+                } else {
+                    const uint32_t first = a >= 20u ? 9u + side : 3u + side;
+                    put32(cmds, first | (8u << 16) | flip);
+                    put32(cmds + 4u, side | (8u << 16) | flip);
+                    put32(cmds + 8u, 0xFFFEu);
+                }
+            }
+        }
+    }
+    // Coloca el OBJ del jugador (32x32 en 104,56) mostrando un cuadro.
+    void showPlayer(uint32_t entry, uint32_t frame, bool hflip) {
+        ram.clear();
+        const auto w = [this](uint32_t addr, uint32_t v) { ram[addr] = v & 0xFF; ram[addr + 1] = v >> 8; };
+        for (uint32_t i = 0; i < 128u; ++i) w(0x07000000u + i * 8u, 0x0200u); // ocultos
+        w(0x07000000u, 56u);
+        w(0x07000002u, 104u | (2u << 14) | (hflip ? 0x1000u : 0u));
+        w(0x07000004u, 4u);
+        for (uint32_t b = 0; b < 0x200u; ++b) ram[0x06010000u + 4u * 32u + b] = fill(entry, frame);
+    }
+};
+
+static uint32_t frameColor(const SpriteSnapshot* sprite) { return sprite ? sprite->pixels[0] : 0u; }
 
 } // namespace
 
@@ -297,22 +365,130 @@ private slots:
         QCOMPARE(atlas.resolve("male", "right")->pixels[31], 0xFF0000FFu);
     }
 
-    void TestSpriteAtlasResolvesAvatarModesAndDetectsVehicle() {
+    void TestAnimationCyclesFramesFromTheROMTables() {
+        AnimatedRom reader;
         SpriteAtlas atlas;
-        SpriteSnapshot walk;
-        walk.width = 2;
-        walk.height = 2;
-        walk.pixels = {1u, 1u, 1u, 1u};
-        SpriteSnapshot bike;
-        bike.width = 2;
-        bike.height = 2;
-        bike.pixels = {2u, 2u, 2u, 2u};
-        atlas.storePreloaded("male", "down", walk);
-        atlas.storePreloaded("male", "down", bike, "mach_bike");
-        QVERIFY(atlas.resolve("male", "down", "run") != nullptr);
-        QCOMPARE(atlas.resolve("male", "down", "run")->pixels[0], 1u);
-        QCOMPARE(atlas.resolve("male", "down", "mach_bike")->pixels[0], 2u);
-        QCOMPARE(GbaSpriteExtractor::detectAvatarMode(bike, "male", atlas), std::string("mach_bike"));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+
+        const uint32_t stand = frameColor(atlas.resolve("male", "down", "walk"));
+        const uint32_t step = frameColor(atlas.animationFrame("male", "down", "walk", 0));
+        QVERIFY(step != 0u && step != stand);
+        QCOMPARE(frameColor(atlas.animationFrame("male", "down", "walk", 140)), stand); // 8 ticks ≈ 134 ms
+        QCOMPARE(frameColor(atlas.animationFrame("male", "down", "walk", 280)), step);  // en bucle
+        const uint32_t run = frameColor(atlas.animationFrame("male", "down", "run", 0));
+        QVERIFY(run != 0u && run != step && run != stand);
+        QVERIFY(atlas.animationFrame("female", "right", "mach_bike", 0) != nullptr);
+        QVERIFY(atlas.resolve("female", "down", "surf") != nullptr);
+        QVERIFY(atlas.animationFrame("unknown", "down", "walk", 0) == nullptr);
+    }
+
+    void TestSurfAndFieldMoveUseTheirOwnGraphicsEntries() {
+        AnimatedRom reader;
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        // Entrada 2 = surf y 3 = movimiento de campo (verificado en la ROM real).
+        reader.showPlayer(2, 0, false);
+        auto pose = GbaSpriteExtractor::readLocalPose(reader, atlas, "male");
+        QVERIFY(pose.has_value());
+        QCOMPARE(pose->mode, std::string("surf"));
+        reader.showPlayer(8, 0, false);
+        QCOMPARE(GbaSpriteExtractor::readLocalPose(reader, atlas, "female")->mode, std::string("mach_bike"));
+        reader.showPlayer(3, 0, false);
+        QCOMPARE(GbaSpriteExtractor::readLocalPose(reader, atlas, "male")->mode, std::string("field_move"));
+    }
+
+    void TestLocalPoseReportsRealFacingAndMode() {
+        AnimatedRom reader;
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+
+        reader.showPlayer(0, 2, true); // quieto mirando al este
+        auto pose = GbaSpriteExtractor::readLocalPose(reader, atlas, "male");
+        QVERIFY(pose.has_value());
+        QCOMPARE(pose->direction, std::string("right"));
+        QCOMPARE(pose->mode, std::string("walk"));
+
+        reader.showPlayer(0, 10, false); // paso de carrera hacia arriba
+        pose = GbaSpriteExtractor::readLocalPose(reader, atlas, "male");
+        QCOMPARE(pose->mode, std::string("run"));
+        QCOMPARE(pose->direction, std::string("up"));
+
+        reader.showPlayer(0, 19, false); // gráfico desconocido
+        QVERIFY(!GbaSpriteExtractor::readLocalPose(reader, atlas, "male").has_value());
+    }
+
+    void TestOverlayAnimatesMovingRemotePlayers() {
+        AnimatedRom reader;
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+
+        RemotePlayerLayer layer;
+        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true}, 0);
+        GameState remote{5, 9, 4, "down", "moving", true, "male", "run"};
+        layer.onPlayerStateUpdate(PlayerState{"a", remote, 1000});
+        remote.y = 5;
+        layer.onPlayerStateUpdate(PlayerState{"a", remote, 2000});
+
+        const auto pixelAt = [&](uint64_t now) {
+            std::vector<uint32_t> storage;
+            FrameBuffer frame = makeFrame(storage, 240, 160);
+            SpriteOverlay::drawWithAtlas(frame, layer, 8, 4, now, atlas);
+            const auto pos = layer.interpolate(layer.visiblePlayers().front(), now);
+            const auto origin = SpriteOverlay::tileToScreen(pos.first, pos.second, 8, 4, 240, 160);
+            return storage[static_cast<size_t>(origin.second) * frame.stride + static_cast<size_t>(origin.first)];
+        };
+        QCOMPARE(pixelAt(2000), frameColor(atlas.animationFrame("male", "down", "run", 1000)));
+        QCOMPARE(pixelAt(2100), frameColor(atlas.animationFrame("male", "down", "run", 1100)));
+        // Contra una pared (sin avanzar) el juego camina en el sitio.
+        QCOMPARE(pixelAt(2600), frameColor(atlas.animationFrame("male", "down", "walk", 1600)));
+        remote.movement = "idle";
+        layer.onPlayerStateUpdate(PlayerState{"a", remote, 3000});
+        QCOMPARE(pixelAt(3500), frameColor(atlas.resolve("male", "down", "walk")));
+    }
+
+    void TestSurfingRemotePlayerRidesAnAnimatedMount() {
+        AnimatedRom reader;
+        // SpriteTemplate de la montura: paleta, anims (+8) e imágenes (+0xC).
+        constexpr uint32_t kTemplate = 0x08060000u, kAnims = 0x08060100u, kImages = 0x08060200u;
+        reader.put16(kTemplate + 2u, 0x1100u);
+        reader.put32(kTemplate + 8u, kAnims);
+        reader.put32(kTemplate + 12u, kImages);
+        for (uint32_t f = 0; f < 6u; ++f) {
+            const uint32_t tiles = 0x08061000u + f * 0x200u;
+            reader.put32(kImages + f * 8u, tiles);
+            reader.put16(kImages + f * 8u + 4u, 0x200u);
+            std::fill_n(reader.rom.begin() + (tiles - 0x08000000u), 0x200u, static_cast<uint8_t>(0xAA + f * 0x11));
+        }
+        for (uint32_t d = 0; d < 4u; ++d) {
+            const uint32_t cmds = 0x08060300u + d * 0x20u, first = d == 3u ? 4u : d * 2u;
+            const uint32_t flip = d == 3u ? 0x400000u : 0u;
+            reader.put32(kAnims + d * 4u, cmds);
+            reader.put32(cmds, first | (48u << 16) | flip);
+            reader.put32(cmds + 4u, (first + 1u) | (48u << 16) | flip);
+            reader.put32(cmds + 8u, 0xFFFEu);
+        }
+
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        QVERIFY(GbaSpriteExtractor::loadSurfMount(reader, kTemplate, AnimatedRom::kPal, atlas));
+        const uint32_t mount = frameColor(atlas.animationFrame("mount", "down", "surf", 0));
+        QVERIFY(mount != 0u);
+        QVERIFY(frameColor(atlas.animationFrame("mount", "down", "surf", 900)) != mount);
+
+        const auto draw = [&](const std::string& mode) {
+            RemotePlayerLayer layer;
+            layer.updateLocal(GameState{5, 8, 4, "down", "idle", true}, 0);
+            layer.onPlayerStateUpdate(PlayerState{"a", GameState{5, 9, 4, "down", "idle", true, "male", mode}, 0});
+            std::vector<uint32_t> storage;
+            FrameBuffer frame = makeFrame(storage, 240, 160);
+            SpriteOverlay::drawWithAtlas(frame, layer, 8, 4, 0, atlas);
+            return storage;
+        };
+        const auto origin = SpriteOverlay::tileToScreen(9, 4, 8, 4, 240, 160);
+        // La montura asoma 8 px por debajo del jinete (cuyo pie es origin.y + 15).
+        const size_t below = static_cast<size_t>(origin.second + 20) * 240u + static_cast<size_t>(origin.first);
+        QCOMPARE(draw("surf")[below], mount);
+        QCOMPARE(draw("walk")[below], 0u);
     }
 
     void TestLoadAllPlayerModesFromSyntheticROM() {
@@ -368,7 +544,7 @@ private slots:
         QVERIFY(atlas.resolve("male", "down", "mach_bike") != nullptr);
         QVERIFY(atlas.resolve("female", "up", "surf") != nullptr);
         const SpriteSnapshot* bike = atlas.resolve("male", "down", "mach_bike");
-        QCOMPARE(GbaSpriteExtractor::detectAvatarMode(*bike, "male", atlas), std::string("mach_bike"));
+        QVERIFY(bike->pixels != atlas.resolve("male", "down", "walk")->pixels);
     }
 
     void TestLoadAndClassifyModesFromLocalUnboundROM() {
@@ -394,7 +570,7 @@ private slots:
             reader, UnboundAdapter::ADDR_GFX_TABLE, UnboundAdapter::ADDR_PAL_TABLE, atlas));
         static const char* const genders[] = {"male", "female"};
         static const char* const modes[] = {
-            "walk", "mach_bike", "acro_bike", "surf", "field_move", "fishing", "watering"
+            "walk", "run", "mach_bike", "surf", "field_move", "fishing"
         };
         static const char* const directions[] = {"down", "up", "left", "right"};
         for (const char* gender : genders) {
@@ -405,15 +581,21 @@ private slots:
                 }
             }
             for (const char* direction : directions) {
-                const SpriteSnapshot* walking = atlas.resolve(gender, direction, "walk");
-                QVERIFY(walking && walking->valid());
-                QVERIFY(GbaSpriteExtractor::detectAvatarMode(*walking, gender, atlas).empty());
-                for (const char* mode : {"mach_bike", "acro_bike", "surf"}) {
-                    const SpriteSnapshot* sprite = atlas.resolve(gender, direction, mode);
-                    QVERIFY(sprite && sprite->valid());
-                    QCOMPARE(GbaSpriteExtractor::detectAvatarMode(*sprite, gender, atlas), std::string(mode));
+                for (const char* mode : {"walk", "run", "mach_bike"}) {
+                    // Los pasos cambian de cuadro a lo largo del ciclo.
+                    QVERIFY2(atlas.animationFrame(gender, direction, mode, 0)->pixels !=
+                                 atlas.animationFrame(gender, direction, mode, 70)->pixels ||
+                             atlas.animationFrame(gender, direction, mode, 0)->pixels !=
+                                 atlas.animationFrame(gender, direction, mode, 140)->pixels, mode);
                 }
             }
+        }
+
+        QVERIFY(GbaSpriteExtractor::loadSurfMount(
+            reader, UnboundAdapter::ADDR_SURF_MOUNT_TEMPLATE, UnboundAdapter::ADDR_PAL_TABLE, atlas));
+        for (const char* direction : directions) {
+            QVERIFY(atlas.animationFrame("mount", direction, "surf", 0)->pixels !=
+                    atlas.animationFrame("mount", direction, "surf", 900)->pixels);
         }
 
         RemotePlayerLayer layer;

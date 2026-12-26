@@ -80,6 +80,8 @@ En las dos ventanas:
 12. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 13. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
 14. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
+15. Con ambos en el mismo mapa, camina (manteniendo B) y corre (sin B) en las cuatro direcciones: en la otra ventana el avatar debe mover las piernas, desplazarse de forma continua y quedarse quieto al detenerte.
+16. Si tu partida tiene bicicleta, Surf o caña, repite con cada una: debe verse el vehículo o la montura correspondiente y avanzar al mismo ritmo, sin saltos ni retrasos.
 15. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
 
 ## Alcance de la prueba

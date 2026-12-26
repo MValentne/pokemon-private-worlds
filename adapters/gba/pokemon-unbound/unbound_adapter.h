@@ -15,7 +15,7 @@ struct GameState {
     bool valid = false;
     std::string gender = "unknown";
     // Estado visual independiente de las coordenadas: walk/run/mach_bike/
-    // acro_bike/surf/field_move/fishing/watering.
+    // surf/field_move/fishing.
     std::string avatar_mode = "walk";
 };
 
@@ -50,6 +50,7 @@ public:
     static constexpr uint16_t KEY_B = 0x0002;
     static constexpr uint32_t ADDR_GFX_TABLE = 0x088110E0;
     static constexpr uint32_t ADDR_PAL_TABLE = 0x08EB9E9C;
+    static constexpr uint32_t ADDR_SURF_MOUNT_TEMPLATE = 0x083A556C;
     static constexpr uint32_t GFX_INDEX_MALE = 0;
     static constexpr uint32_t GFX_INDEX_FEMALE = 7;
 

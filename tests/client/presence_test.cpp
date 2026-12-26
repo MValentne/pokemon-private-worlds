@@ -80,6 +80,80 @@ private slots:
         QVERIFY(layer.visiblePlayers().empty());
     }
 
+    void TestTileStepIsInterpolatedOverItsDurationDespiteHeartbeats() {
+        RemotePlayerLayer layer;
+        layer.updateLocal(makeState(3, 10, 20), 0);
+        GameState walking = makeState(3, 12, 20);
+        walking.movement = "moving";
+        walking.avatar_mode = "walk";
+        layer.onPlayerStateUpdate(PlayerState{"a", walking, 1000});
+        walking.x = 13;
+        layer.onPlayerStateUpdate(PlayerState{"a", walking, 2000});
+
+        // Caminar tarda 256 ms por casilla; un latido repetido no lo corta.
+        layer.onPlayerStateUpdate(PlayerState{"a", walking, 2100});
+        const PlayerState latest = layer.visiblePlayers().front();
+        QCOMPARE(layer.interpolate(latest, 2128).first, 12.5);
+        QCOMPARE(layer.interpolate(latest, 2256).first, 13.0);
+        QCOMPARE(layer.interpolate(latest, 9000).first, 13.0);
+    }
+
+    void TestRunningStepsAreFasterAndTeleportsSnap() {
+        RemotePlayerLayer layer;
+        layer.updateLocal(makeState(3, 10, 20), 0);
+        GameState running = makeState(3, 12, 20);
+        running.avatar_mode = "run";
+        layer.onPlayerStateUpdate(PlayerState{"a", running, 1000});
+        running.x = 13;
+        layer.onPlayerStateUpdate(PlayerState{"a", running, 2000});
+        QCOMPARE(layer.interpolate(layer.visiblePlayers().front(), 2064).first, 12.5);
+
+        running.x = 30; // warp: no se desliza por el mapa
+        layer.onPlayerStateUpdate(PlayerState{"a", running, 3000});
+        QCOMPARE(layer.interpolate(layer.visiblePlayers().front(), 3000).first, 30.0);
+    }
+
+    void TestMotionClockRunsContinuouslyAndStops() {
+        RemotePlayerLayer layer;
+        layer.updateLocal(makeState(3, 10, 20), 0);
+        GameState state = makeState(3, 12, 20);
+        layer.onPlayerStateUpdate(PlayerState{"a", state, 1000});
+        QVERIFY(!layer.motion("a", 1000).moving);
+
+        state.x = 13;
+        state.movement = "moving";
+        layer.onPlayerStateUpdate(PlayerState{"a", state, 2000});
+        state.x = 14;
+        layer.onPlayerStateUpdate(PlayerState{"a", state, 2256});
+        const auto motion = layer.motion("a", 2300);
+        QVERIFY(motion.moving);
+        QVERIFY(motion.stepping);
+        QCOMPARE(motion.elapsed_ms, static_cast<uint64_t>(300));
+
+        state.movement = "idle";
+        layer.onPlayerStateUpdate(PlayerState{"a", state, 2400});
+        QVERIFY(layer.motion("a", 2400).moving); // termina el paso en curso
+        QVERIFY(!layer.motion("a", 3000).moving);
+
+        state.movement = "moving"; // contra una pared: se mueve sin avanzar
+        layer.onPlayerStateUpdate(PlayerState{"a", state, 4000});
+        QVERIFY(layer.motion("a", 4100).moving);
+        QVERIFY(!layer.motion("a", 4100).stepping);
+    }
+
+    void TestLocalCameraScrollsWithTheLocalStep() {
+        RemotePlayerLayer layer;
+        layer.updateLocal(makeState(3, 10, 20), 1000);
+        QCOMPARE(layer.cameraPosition(1000).first, 10.0);
+        GameState next = makeState(3, 11, 20);
+        next.avatar_mode = "walk";
+        layer.updateLocal(next, 2000);
+        layer.updateLocal(next, 2016);
+        QCOMPARE(layer.cameraPosition(2128).first, 10.5);
+        QCOMPARE(layer.cameraPosition(2256).first, 11.0);
+        layer.updateLocal(makeState(4, 2, 2), 2300); // cambio de mapa
+        QCOMPARE(layer.cameraPosition(2300).first, 2.0);
+    }
 };
 
 QTEST_MAIN(PresenceTest)

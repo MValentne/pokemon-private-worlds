@@ -600,19 +600,25 @@ private:
 
     void updateGame() {
         if (!emulator_.isLoaded() || !adapter_) return;
+        // Primero avanza el juego: estado, gráfico del jugador e imagen quedan
+        // del mismo frame.
+        emulator_.stepFrame();
         auto state = adapter_->readGameState();
-        const std::string detectedAvatar = emulator_.detectAvatarMode(state.gender);
-        if (!detectedAvatar.empty()) state.avatar_mode = detectedAvatar;
-        remotePlayers_.updateLocal(state);
-        if (joinedRoom_ && network_.isConnected() && session_.shouldBroadcast(elapsed_.elapsed(), state)) {
+        if (const auto pose = emulator_.localPose(state.gender)) {
+            state.direction = pose->direction;
+            state.avatar_mode = pose->mode;
+        }
+        const auto now = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
+        remotePlayers_.updateLocal(state, now);
+        if (joinedRoom_ && network_.isConnected() && session_.shouldBroadcast(elapsed_.elapsed(), state, 50)) {
             PlayerState local{playerID_.toStdString(), state,
                               static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch())};
             network_.sendPlayerState(QString::fromStdString(session_.serializeStateUpdate(local)));
         }
-        const auto now = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
         remotePlayers_.pruneStale(now);
-        const auto frame = emulator_.renderFrame(remotePlayers_, state.x, state.y, now,
-                                                 state.gender, state.direction);
+        const auto camera = remotePlayers_.cameraPosition(now);
+        const auto frame = emulator_.composeFrame(remotePlayers_, camera.first, camera.second, now,
+                                                  state.gender, state.direction);
         if (frame.pixels) {
             const QImage image(reinterpret_cast<const uchar*>(frame.pixels), frame.width, frame.height,
                                static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_RGBX8888);

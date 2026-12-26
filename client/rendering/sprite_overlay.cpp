@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 
 namespace {
 
@@ -95,12 +96,7 @@ void drawAvatar(FrameBuffer& frame, int originX, int originY,
     }
 }
 
-void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
-                  const SpriteSnapshot& sprite, uint32_t badgeColor) {
-    // Ancla la base del sprite al borde inferior del tile (16x32 / 32x32 en Gen III).
-    const int drawX = tileOriginX + (SpriteOverlay::kTileSize - sprite.width) / 2;
-    const int drawY = tileOriginY + SpriteOverlay::kTileSize - sprite.height;
-
+void drawPixels(FrameBuffer& frame, int drawX, int drawY, const SpriteSnapshot& sprite) {
     for (int y = 0; y < sprite.height; ++y) {
         const int py = drawY + y;
         if (py < 0 || py >= frame.height) continue;
@@ -113,6 +109,15 @@ void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
             frame.pixels[static_cast<size_t>(py) * frame.stride + static_cast<size_t>(px)] = color;
         }
     }
+}
+
+void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
+                  const SpriteSnapshot& sprite, uint32_t badgeColor) {
+    // Ancla la base del sprite al borde inferior del tile (16x32 / 32x32 en Gen III).
+    const int drawX = tileOriginX + (SpriteOverlay::kTileSize - sprite.width) / 2;
+    const int drawY = tileOriginY + SpriteOverlay::kTileSize - sprite.height;
+
+    drawPixels(frame, drawX, drawY, sprite);
 
     // Marcador mínimo sobre la cabeza para distinguir al jugador remoto del local.
     const int markerX = tileOriginX + SpriteOverlay::kTileSize / 2;
@@ -130,15 +135,15 @@ void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
 } // namespace
 
 std::pair<int, int> SpriteOverlay::tileToScreen(double tileX, double tileY,
-                                                uint16_t localX, uint16_t localY,
+                                                double localX, double localY,
                                                 int width, int height) {
-    const int x = static_cast<int>((tileX - localX) * kTileSize + (width - kTileSize) / 2);
-    const int y = static_cast<int>((tileY - localY) * kTileSize + (height - kTileSize) / 2);
+    const int x = static_cast<int>(std::lround((tileX - localX) * kTileSize)) + (width - kTileSize) / 2;
+    const int y = static_cast<int>(std::lround((tileY - localY) * kTileSize)) + (height - kTileSize) / 2;
     return {x, y};
 }
 
 void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& layer,
-                                  uint16_t localX, uint16_t localY, uint64_t now_ms,
+                                  double localX, double localY, uint64_t now_ms,
                                   const SpriteAtlas& atlas) {
     if (!frame.pixels || frame.stride < static_cast<size_t>(frame.width) ||
         frame.width <= 0 || frame.height <= 0) {
@@ -148,8 +153,16 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
         const auto pos = layer.interpolate(player, now_ms);
         const auto origin = tileToScreen(pos.first, pos.second, localX, localY,
                                          frame.width, frame.height);
-        const SpriteSnapshot* sprite = atlas.resolve(player.state.gender, player.state.direction,
-                                                      player.state.avatar_mode);
+        const std::string& mode = player.state.avatar_mode;
+        const PlayerMotion motion = layer.motion(player.player_id, now_ms);
+        const SpriteSnapshot* sprite = nullptr;
+        if (motion.moving) {
+            // Sin avanzar (contra una pared) el juego camina en el sitio.
+            const bool slow = mode == "run" && !motion.stepping;
+            sprite = atlas.animationFrame(player.state.gender, player.state.direction,
+                                          slow ? std::string("walk") : mode, motion.elapsed_ms);
+        }
+        if (!sprite) sprite = atlas.resolve(player.state.gender, player.state.direction, mode);
         const bool useSnapshot = sprite && sprite->valid();
         const int spriteW = useSnapshot ? sprite->width : kTileSize;
         const int spriteH = useSnapshot ? sprite->height : kTileSize;
@@ -162,10 +175,18 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
         if (x0 >= x1 || y0 >= y1) continue;
         const uint32_t color = playerColor(player.player_id);
         if (useSnapshot) {
-            const int runBob = player.state.avatar_mode == "run" && player.state.movement == "moving"
-                                   ? static_cast<int>((now_ms / 100u) % 2u)
-                                   : 0;
-            drawSnapshot(frame, origin.first, origin.second + runBob, *sprite, color);
+            // Surfeando no hay pasos: jinete y montura se mecen juntos (±1 px
+            // cada 4 frames, como en FireRed).
+            int bob = 0;
+            if (mode == "surf") {
+                const int phase = static_cast<int>((now_ms * 60u / 1000u / 4u) % 8u);
+                bob = phase < 4 ? phase : 8 - phase;
+                if (const auto* mount = atlas.animationFrame("mount", player.state.direction, "surf", now_ms)) {
+                    drawPixels(frame, origin.first + (kTileSize - mount->width) / 2,
+                               origin.second + kTileSize - mount->height + 8 + bob, *mount);
+                }
+            }
+            drawSnapshot(frame, origin.first, origin.second + bob, *sprite, color);
         } else {
             drawAvatar(frame, origin.first, origin.second, player.state.direction, color);
         }
@@ -173,7 +194,7 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
 }
 
 void SpriteOverlay::draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
-                         uint16_t localX, uint16_t localY, uint64_t now_ms,
+                         double localX, double localY, uint64_t now_ms,
                          const SpriteSnapshot* remoteSprite) {
     if (!frame.pixels || frame.stride < static_cast<size_t>(frame.width) ||
         frame.width <= 0 || frame.height <= 0) {

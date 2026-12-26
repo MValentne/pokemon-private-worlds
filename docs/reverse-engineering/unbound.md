@@ -42,12 +42,44 @@ Unbound; la primera entrada apunta a `SaveBlock2` (`size=0x0F24`) y la segunda a
 | Estado de warp / transición | `*gSaveBlock1Ptr + 0x06` (`warpId`) | `s8` | `0xFF` = sin warp activo; `0..254` = warp en curso | En estado estable: `warpId = 0xFF` (`location` byte `+0x06`) |
 | Género del jugador | `*gSaveBlock2Ptr + 0x08` (`playerGender`) | `u8` | `0 = male`, `1 = female` | Verificado empíricamente con dos clientes locales (uno masculino y otro femenino): el atlas por género dejó de clonar el sprite opuesto y ambos mostraron dirección simétrica |
 
-**Limitación documentada:** `direction` y `movement` se derivan de `gMain.heldKeys`
-(entrada verificada), no del `facingDirection`/`movementActionId` de `struct ObjectEvent`.
-El adaptador conserva la última dirección pulsada para que el avatar provisional no cambie
-a `none` al soltar la tecla; `movement` pasa a `idle` al quedar sin teclas. Esto representa
-la entrada del jugador y **no confirma** hacia dónde mira el avatar dentro del juego. La
-verificación dinámica de facing/movement requiere un `.sav` válido o una partida ya iniciada.
+**Orientación y modo reales (2026-12-25):** con el personaje visible, el cliente ignora la
+aproximación por teclas y lee `direction` y `avatar_mode` del cuadro que el juego tiene cargado
+en el OBJ del jugador (ver *Sprites del jugador*). `movement` sigue saliendo de las teclas.
+Fuera del mapa (combates, algunos menús) no hay cuadro reconocible y vuelve a usarse la tabla
+de arriba.
+
+## Sprites del jugador (verificado 2026-12-25)
+
+Todo se lee de la ROM y la memoria locales; no se versiona ni se envía ningún gráfico.
+
+| Dato | Valor |
+|---|---|
+| `gObjectEventGraphicsInfoPointers` | `0x088110E0`; jugador masculino en entradas `0..6`, femenino `7..13` |
+| `gObjectEventSpritePalettes` | `0x08EB9E9C`; jugador `tag 0x1100`, montura de surf `tag 0x11A2` |
+| `ObjectEventGraphicsInfo` | `paletteTag +0x02`, `size +0x06`, `width +0x08`, `height +0x0A`, `anims +0x18`, `images +0x1C` (`{ptr u32, size u16}`, 8 bytes) |
+| `AnimCmd` (`u32`) | cuadro en bits 0-15 (`0xFFFF` fin, `0xFFFE` salto, `0xFFFD` bucle), duración en 1/60 s en bits 16-21, `hFlip` bit 22 |
+| Orden de animaciones | abajo, arriba, izquierda, derecha |
+| `SpriteTemplate` de la montura de surf | `0x083A556C` (`anims 0x083A555C`, `images 0x083A54FC`, 6 cuadros 32×32, 48 ticks) |
+
+| Entrada | Modo | Animaciones usadas |
+|---|---|---|
+| 0 | caminar / correr | caminar `4..7` (8 ticks por cuadro), correr `20..23` |
+| 1 | bicicleta | `8..11` (pedaleo de 4 ticks) |
+| 2 | surf (sentado) | `0..3`, quietas |
+| 3 | movimiento de campo (MO) | `0`, única |
+| 4 | pesca | `0..3` |
+| 5, 6 | variantes sin uso en el cliente | — |
+
+El mapeo anterior (`acro_bike` en la entrada 2, `surf` en la 3, `watering` en la 6) era
+incorrecto: se verificó dibujando los cuadros de cada entrada. Unbound no tiene bicicleta
+acrobática ni regadera para el jugador.
+
+**Evidencia dentro del juego:** el jugador es un OBJ 32×32 de 4bpp en `x=104, y=56`, y sus 512
+bytes en OBJ VRAM coinciden exactamente con el cuadro de la ROM. Correr (sin B, por defecto)
+tarda 8 frames por casilla; caminar (con B), 16. `SaveBlock1.pos` cambia al **empezar** el paso.
+
+**Sin verificar en el juego:** la velocidad de bicicleta (4 frames/casilla) y surf (8) son las
+de FireRed. No se alcanzó bicicleta, surf ni pesca en una partida nueva.
 
 ## Metodología (§8 del informe)
 
@@ -71,9 +103,9 @@ libmgba (sonda C++ local) · Ghidra · ImHex · Python · Git
   - `gObjectEventGraphicsInfoPointers` @ `0x088110E0` (referenciado en `0x0805F2F4`, 141 entradas válidas): `[0]` = jugador masculino (`32×32`, `size=0x200`, `palTag=0x1100`, `images=0x08EC0FF0`), `[7]` = jugadora femenina (`32×32`, `size=0x200`, `palTag=0x1100`, `images=0x08EC0C20`).
   - `gObjectEventSpritePalettes` @ `0x08EB9E9C` (`tag 0x1100` → paleta 16 colores BGR555 en `0x08EF66C8`).
   - Evidencia adicional: `0x08EF42C8` (`male frame[2]`) y `0x08FCAFA8` (`female frame[2]`) observados cargándose a VRAM `0x06010000` vía SWI `0x0B` durante ejecución en mGBA. Si falla la precarga, se mantiene el fallback OAM/avatar pixelado.
-- El mismo lector precarga las entradas contiguas `0..6` (masculino) y `7..13` (femenino) de `gObjectEventGraphicsInfoPointers`; el orden usado por el cliente es `walk`, `mach_bike`, `acro_bike`, `surf`, `field_move`, `fishing`, `watering`. Los nombres de modo siguen el orden estándar de gráficos de objeto de FireRed; un test opcional con la ROM local decodifica ambos géneros, las siete variantes y las cuatro direcciones y comprueba bici/surf contra los gráficos reales. Según el comportamiento observado por el usuario en Unbound, moverse sin B se representa como `run` por defecto y mantener B como `walk`; ambos modos se derivan de `gMain.heldKeys` (`0x10/0x20/0x40/0x80`, B=`0x02`). Bici/surf se detectan comparando el OBJ del jugador en OAM con las variantes decodificadas localmente; se exige similitud ≥78% y una ventaja de al menos 4 puntos porcentuales contra caminar para reducir falsos positivos. No se envían sprites ni bytes de ROM por la red.
+- El cliente precarga esas entradas al abrir la ROM y reconoce el estado del jugador local comparando byte a byte su OBJ (ver *Sprites del jugador*). Los jugadores remotos se animan con las tablas de la ROM y avanzan de casilla al ritmo del modo.
 - Verificación local reproducible (la variable apunta a un archivo aportado por el usuario y no se versiona): `PPW_UNBOUND_ROM=/ruta/local/unbound.gba ctest --test-dir build --output-on-failure`.
-- Límite actual: `run` usa la silueta local de caminar con un bob alternado de 1 px; todavía no reproduce el ciclo de pasos original de Unbound. La detección de bicicleta/surf se cubrió con sprites sintéticos, pero falta prueba manual en overworld para confirmar las variantes reales y su animación.
+- Límites actuales: los remotos usan la paleta por defecto (no reflejan el tono de piel o pelo elegido en el juego), se dibujan también encima de menús y combates, y en el menú pulsar direcciones puede verse como caminar en el sitio.
 - Todo cambio de versión de Unbound exige una nueva ficha y un nuevo `package_version`, con su propio SHA-256.
 - Copias locales de trabajo del usuario (fuera del repo, **nunca versionar**): `~/Games/Pokemon Private Worlds/roms/unbound-2.1.1-patched.gba`, `~/Games/Pokemon Private Worlds/roms/firered-base.gba`, `~/Games/Pokemon Private Worlds/patches/Pokemon Unbound Official.ups`. Ver `README.md` de esa carpeta para hashes e inventario.
-- El parche oficial de Unbound 2.1.1+ está en formato **UPS**; `server/packages/manifest.go` soporta ahora IPS y UPS1 (`go test ./server/packages/...` 12/12 en verde; falta integrar el flujo guiado en la UI).
+- El parche oficial de Unbound 2.1.1+ está en formato **UPS**; lo aplican `server/packages/manifest.go` y el botón **Preparar ROM…** del cliente.

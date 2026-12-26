@@ -90,6 +90,12 @@ private slots:
             if (sameMapFrame.pixels[i] != baseline[i]) ++changed;
         }
         QCOMPARE(changed, static_cast<size_t>(16 * 16));
+
+        // mGBA no redibuja las líneas que no cambian: los remotos no deben
+        // quedar estampados en el frame del juego al moverse o irse.
+        layer.removePlayer("same");
+        const FrameBuffer afterFrame = core.renderFrame(layer, 8, 4, 1000);
+        QVERIFY(std::equal(baseline.begin(), baseline.end(), afterFrame.pixels));
     }
 
     void TestVerifyHashRejectsMismatch() {

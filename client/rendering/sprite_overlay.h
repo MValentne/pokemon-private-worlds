@@ -24,15 +24,15 @@ public:
     // Convierte coordenadas de tile a píxel de pantalla con la cámara centrada
     // en el jugador local.
     static std::pair<int, int> tileToScreen(double tileX, double tileY,
-                                            uint16_t localX, uint16_t localY,
+                                            double localX, double localY,
                                             int width, int height);
 
     static void draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
-                     uint16_t localX, uint16_t localY, uint64_t now_ms,
+                     double localX, double localY, uint64_t now_ms,
                      const SpriteSnapshot* remoteSprite = nullptr);
 
     static void drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& layer,
-                              uint16_t localX, uint16_t localY, uint64_t now_ms,
+                              double localX, double localY, uint64_t now_ms,
                               const SpriteAtlas& atlas);
 };
 
