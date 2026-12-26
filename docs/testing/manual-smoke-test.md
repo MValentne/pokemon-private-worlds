@@ -8,7 +8,7 @@ Esta guía levanta el servidor local y abre dos clientes en la misma computadora
 - Go 1.24.
 - Qt 6.8 con `Core`, `Gui`, `Widgets`, `Network`, `WebSockets` y `Test`.
 - libmgba construida como biblioteca.
-- Una copia propia de la ROM resultante de Unbound con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
+- Copias propias de la ROM base (SHA-256 `3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac`) y del parche `.ups` de Unbound, o la ROM ya parcheada con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
 
 El entorno portátil tiene Go y libmgba bajo `/tmp/opencode/tools`. Durante la preparación de esta prueba se instaló Qt WebSockets 6.8 en el mismo prefijo de Qt. En otro entorno, instala el módulo de la misma versión y prefijo; si tienes Internet y `aqt`, el comando es:
 
@@ -61,7 +61,7 @@ En las dos ventanas:
 
 1. Para cada ventana, pulsa **Crear cuenta**, escribe un nombre distinto y la misma contraseña en ambos campos. La contraseña debe tener entre 8 y 128 caracteres.
 2. En una cuenta ya registrada, prueba una contraseña incorrecta: debe aparecer el error, la ventana debe quedar sin sesión y el botón volver a **Iniciar sesión**. Luego inicia sesión con la contraseña correcta; solo después debe aparecer **Desconectar** y habilitarse las salas.
-3. Pulsa **Abrir ROM…** y selecciona la ROM resultante propia. La UI debe confirmar el hash; una ROM distinta debe rechazarse.
+3. Pulsa **Preparar ROM…** y elige tu ROM base y luego el parche `.ups`. La UI debe confirmar el hash y arrancar el juego sin modificar los originales; una base distinta debe rechazarse. Si ya tienes la ROM parcheada, **Abrir ROM…** hace la misma verificación.
 4. Usa `ws://127.0.0.1:8080/ws` para el servidor local. Si ya existe una cuenta, inicia sesión con nombre y contraseña.
 5. En la primera, pulsa **Crear mundo**. La ventana entra a la sala automáticamente.
 6. Abre la segunda ventana después de crear la sala. Si la lista no la muestra, pulsa **Actualizar salas**; después haz doble clic en ella.
@@ -77,4 +77,4 @@ En las dos ventanas:
 
 ## Alcance de la prueba
 
-La UI verifica y carga una ROM resultante ya preparada; todavía no aplica un parche a una ROM base. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas ni la prueba de TLS detrás de un proxy.
+La UI prepara (UPS) o abre la ROM resultante y la verifica. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas ni la prueba de TLS detrás de un proxy.

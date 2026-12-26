@@ -1,6 +1,6 @@
 # MVP Unbound — Plan de implementación
 
-> **Estado:** En curso · **Actualizado:** 2026-12-24 · **Punto de entrada para agentes:** `AGENTS.md`
+> **Estado:** En curso · **Actualizado:** 2026-12-25 · **Punto de entrada para agentes:** `AGENTS.md`
 > **Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` · **Informe base:** `docs/spec/Pokemon Private Worlds.md`  
 > **Ejecución:** `executing-plans` (inline) o `subagent-driven-development`. TDD en cada tarea: test rojo → implementación → test verde → commit. Marcar `- [x]` al completar.
 
@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (Dockerfile sin `docker build` local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto; aplicar un parche a la ROM base desde la UI no está implementado. **Pendiente: validar desde redes distintas; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto o la prepara desde la ROM base y el parche `.ups` del usuario (**Preparar ROM…**). **Pendiente: validar desde redes distintas; completar SRAM individual; probar el Dockerfile donde exista daemon Docker.**
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -32,7 +32,7 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 | Área del plan original | Estado comprobable | Trabajo pendiente |
 |---|---|---|
 | Fases 2–3: servicio, salas y chat global | Implementado y probado localmente con dos clientes | Desplegar con TLS y verificar catálogo/chat desde redes distintas |
-| Fase 4: paquetes | Manifiestos, hash y `ApplyPatch` IPS/UPS1 existen en Go | La aplicación no ofrece un flujo guiado para aplicar un parche local y cargar la ROM resultante; resolver dependencias descargables sigue sin implementarse |
+| Fase 4: paquetes | Manifiestos, hash y `ApplyPatch` IPS/UPS1 existen en Go | El cliente aplica UPS local y carga la ROM verificada; resolver dependencias descargables sigue sin implementarse |
 | Fase 5: presencia | Dos clientes ven y mueven un marcador provisional | Confirmar dirección/orientación real del jugador en Unbound y decidir/dibujar un avatar propio con una fuente de arte autorizada |
 | Fase 6: partidas | Hay backups de archivos y API de save state de mGBA | No se encontró un flujo de carga/guardado SRAM `.sav` conectado a la UI; no asumir que los save states cubren la partida persistente de Pokémon |
 | Distribución | Linux x86-64 compilado en el entorno local | Builds y empaquetado por plataforma para Windows, Linux y macOS siguen pendientes |
@@ -75,6 +75,8 @@ El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo lo
 - Probar con fixtures sintéticos; la prueba con el juego real usa solo archivos que aporte el usuario.
 
 **Avance parcial (2026-12-24):** `server/packages/manifest.go` (`ApplyPatch`) ahora detecta y aplica parches **UPS1** además de IPS, validando CRC32 de entrada, salida y parche, tamaños exactos, límites de asignación y escritura atómica; `go test ./server/packages/... -v` pasó **12/12** con Go 1.24.13. Pendiente integrar el flujo guiado en la UI Qt.
+
+**Cerrada (2026-12-25):** `client/package-manager/patch.{h,cpp}` (`applyUPSPatch`) y el botón **Preparar ROM…** verifican el SHA-256 de la base, el CRC32 del parche/entrada/salida y el SHA-256 del resultado; escriben de forma atómica en los datos locales de la app, nunca sobre los originales, y cargan la ROM. `ctest` **7/7 PASS**. Probado manejando la UI real (plataforma `offscreen`) con la ROM base y el parche locales: el resultado coincide con `result_sha256`, el juego arranca y una base equivocada se rechaza. No se publica catálogo ni se automatizan descargas.
 
 **Criterio de cierre:** el usuario puede preparar y verificar el paquete localmente, y un hash incorrecto nunca habilita cargar o entrar.
 
@@ -314,7 +316,7 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 
 ## Self-review
 
-- Cobertura del spec: están los componentes de cliente, mGBA, servicio, catálogo, salas, SHA-256, chat global y presencia. El criterio integral P0 aún no está cerrado: faltan red remota, persistencia SRAM por jugador y completar el flujo de paquetes en UI. Chat por sala, intercambios, combates y multi-hack permanecen fuera del MVP según el diseño aprobado.
+- Cobertura del spec: están los componentes de cliente, mGBA, servicio, catálogo, salas, SHA-256, chat global y presencia. El criterio integral P0 aún no está cerrado: faltan red remota y confirmar la persistencia del save por jugador. Chat por sala, intercambios, combates y multi-hack permanecen fuera del MVP según el diseño aprobado.
 - Tipos consistentes entre tareas: `Manifest`, `Envelope`, `GameState`, `PlayerState`.
 - Review Focus cubierto: hash mismatch, direcciones inválidas, corrupción de guardado, desconexión, abuso de chat y versionado de paquetes.
 
@@ -349,3 +351,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-24 | Precarga de sprites de ambos géneros desde ROM local: localizadas empíricamente en Unbound 2.1.1+ `gObjectEventGraphicsInfoPointers` @ `0x088110E0` (`male=[0]`, `female=[7]`, `32×32`, `palTag=0x1100`) y `gObjectEventSpritePalettes` @ `0x08EB9E9C` (`tag 0x1100` → `0x08EF66C8`). Añadido `GbaSpriteExtractor::loadPairFromROM` + `decode4bppFrame` + `SpriteAtlas::storePreloaded` y conectado en `EmulatorCore::loadROM` (sin assets del juego en el repo). Añadido `TestLoadPairFromSyntheticROM`; `ctest` **5/5 PASS** (0.07s). Pendiente prueba visual real con dos clientes (hombre y mujer) en el overworld. |
 | 2026-12-24 | Iteración F parcial: `avatar_mode` viaja en `PLAYER_STATE_UPDATE`; el cliente precarga variantes locales para ambos géneros, deriva `run` por defecto al moverse (sin B) y `walk` al mantener B, y clasifica bicicleta/surf por comparación del sprite OAM. La primera prueba con ROM real encontró un falso positivo entre caminar y transporte; se añadió margen mínimo de 4 puntos porcentuales contra caminar. Test de ROM local: 56 combinaciones válidas, bici/surf detectadas y caminar sin falsos positivos. Correr usa bob provisional; queda el ciclo de pasos original y la prueba de OAM durante overworld. |
 | 2026-12-24 | Validación y fix de autenticación: confirmado que el backend ya rechazaba contraseñas incorrectas y que `GET_SERVERS` seguía protegido; el cliente confundía WebSocket abierto con sesión autenticada y dejaba el socket abierto tras `ERROR`. Ahora la UI muestra `Cancelar` mientras autentica, solo `AUTHENTICATED` habilita sesión/`Desconectar`, y un error de registro/login cierra el socket y cancela reintentos. Añadidos tests Go de registro/login válido/incorrecto y Qt de rechazo sin reconexión/login aceptado; `go test ./server/...` PASS, `ctest` 6/6 PASS.
+| 2026-12-25 | Iteración C cerrada: flujo **Preparar ROM…** en el cliente (ROM base + `.ups` propios → ROM verificada). Ruling: el cliente solo aplica **UPS1** (formato del paquete Unbound); IPS sigue disponible en Go y se portará cuando un paquete lo requiera. Nota: `applyIPS` en Go no interpreta registros RLE (tamaño 0); resolverlo antes de publicar un paquete IPS. Los hashes siguen fijados en `main.cpp`, como antes; leer el manifiesto en el cliente queda pendiente para cuando haya más de un paquete. `go test` no se corrió (no se tocó Go y el toolchain de `/tmp/opencode` ya no existe). |

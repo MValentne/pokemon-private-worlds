@@ -7,6 +7,7 @@
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QDir>
 #include <QFormLayout>
 #include <QHBoxLayout>
@@ -34,9 +35,11 @@
 #include "client/emulator/core.h"
 #include "client/networking/session.h"
 #include "client/networking/websocket_client.h"
+#include "client/package-manager/patch.h"
 #include "client/package-manager/verify.h"
 
 namespace {
+constexpr auto kBaseSHA256 = "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac";
 constexpr auto kResultSHA256 = "7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7";
 constexpr auto kPackageVersion = "2.1.1+";
 }
@@ -74,6 +77,9 @@ public:
         auto* chooseROM = new QPushButton(tr("Abrir ROM…"), this);
         romRow->addWidget(romPath_, 1);
         romRow->addWidget(chooseROM);
+        auto* prepareROM = new QPushButton(tr("Preparar ROM…"), this);
+        prepareROM->setToolTip(tr("Genera la ROM verificada a partir de tu ROM base y tu parche .ups. No modifica los originales."));
+        romRow->addWidget(prepareROM);
         ui_->serversLayout->insertLayout(1, romRow);
 
         roomName_ = new QLineEdit(this);
@@ -109,6 +115,7 @@ public:
         connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
         connect(registerButton_, &QPushButton::clicked, this, [this]() { showRegisterDialog(); });
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
+        connect(prepareROM, &QPushButton::clicked, this, [this]() { prepareROMFile(); });
         connect(ui_->createWorldButton, &QPushButton::clicked, this, [this]() { createRoom(); });
         connect(refreshRoomsButton_, &QPushButton::clicked, this, [this]() { network_.requestRooms(); });
         connect(editRoomButton_, &QPushButton::clicked, this, [this]() { editSelectedRoom(); });
@@ -325,19 +332,68 @@ private:
     void chooseROMFile() {
         const QString path = QFileDialog::getOpenFileName(this, tr("Elegir ROM resultante"), {},
                                                           tr("Archivos GBA (*.gba);;Todos los archivos (*)"));
-        if (path.isEmpty()) return;
+        if (!path.isEmpty()) loadVerifiedROM(path);
+    }
+
+    bool requireProfile() {
+        if (!playerName_->text().trimmed().isEmpty()) return true;
+        QMessageBox::warning(this, tr("Falta el perfil"),
+                             tr("Escribe tu nombre de jugador antes de abrir el juego para mantener un guardado independiente."));
+        return false;
+    }
+
+    void prepareROMFile() {
+        if (!requireProfile()) return;
+        const QString basePath = QFileDialog::getOpenFileName(this, tr("Elegir tu ROM base (sin parchear)"), {},
+                                                              tr("Archivos GBA (*.gba);;Todos los archivos (*)"));
+        if (basePath.isEmpty()) return;
+        const QString patchPath = QFileDialog::getOpenFileName(this, tr("Elegir tu parche de Unbound"),
+                                                               QFileInfo(basePath).absolutePath(),
+                                                               tr("Parches UPS (*.ups);;Todos los archivos (*)"));
+        if (patchPath.isEmpty()) return;
+
+        const QDir romDirectory(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
+                                    .filePath(QStringLiteral("roms")));
+        if (!romDirectory.mkpath(QStringLiteral("."))) {
+            QMessageBox::warning(this, tr("No se pudo preparar la ROM"),
+                                 tr("No se pudo crear la carpeta local para la ROM. Revisa los permisos."));
+            return;
+        }
+        const QString outPath = romDirectory.filePath(
+            QStringLiteral("unbound-%1.gba").arg(QString::fromLatin1(kResultSHA256).left(12)));
+        QApplication::setOverrideCursor(Qt::WaitCursor);
+        const PatchStatus status = applyUPSPatch(basePath, patchPath, outPath, kBaseSHA256, kResultSHA256);
+        QApplication::restoreOverrideCursor();
+        if (status != PatchStatus::Ok) {
+            QMessageBox::warning(this, tr("No se pudo preparar la ROM"), patchErrorMessage(status));
+            return;
+        }
+        loadVerifiedROM(outPath);
+    }
+
+    static QString patchErrorMessage(PatchStatus status) {
+        switch (status) {
+        case PatchStatus::BaseUnreadable: return tr("No se pudo leer la ROM base. Revisa que el archivo exista y sea una ROM GBA.");
+        case PatchStatus::BaseMismatch: return tr("La ROM base no es la que requiere Unbound %1 (SHA-256 distinto). Elige la copia original sin parchear.").arg(kPackageVersion);
+        case PatchStatus::PatchUnreadable: return tr("No se pudo leer el parche.");
+        case PatchStatus::UnsupportedFormat: return tr("Formato de parche no soportado: se requiere un archivo .ups.");
+        case PatchStatus::CorruptPatch: return tr("El parche está dañado o no corresponde a esta ROM base. Vuelve a obtenerlo.");
+        case PatchStatus::ResultMismatch: return tr("El parche se aplicó, pero el resultado no es Unbound %1. Revisa la versión del parche.").arg(kPackageVersion);
+        case PatchStatus::WriteFailed: return tr("No se pudo guardar la ROM preparada. Revisa permisos y espacio disponible.");
+        case PatchStatus::Ok: break;
+        }
+        return {};
+    }
+
+    void loadVerifiedROM(const QString& path) {
         PackageVerifier verifier;
         if (!verifier.matches(path.toStdString(), kResultSHA256)) {
             QMessageBox::warning(this, tr("SHA-256 incorrecto"),
                                  tr("La ROM no coincide con el SHA-256 del paquete Unbound %1. La emulación y el ingreso a salas quedan bloqueados.").arg(kPackageVersion));
             return;
         }
+        if (!requireProfile()) return;
         const QString profile = playerName_->text().trimmed();
-        if (profile.isEmpty()) {
-            QMessageBox::warning(this, tr("Falta el perfil"),
-                                 tr("Escribe tu nombre de jugador antes de abrir el juego para mantener un guardado independiente."));
-            return;
-        }
         const QString saveDirectory = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
                                           .filePath(QStringLiteral("saves"));
         if (!QDir().mkpath(saveDirectory)) {

@@ -16,7 +16,7 @@ No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye R
 - **Mundo compartido, partidas individuales:** la posición y el movimiento se sincronizan; el progreso, los NPC y los eventos son propios de cada jugador.
 - **Cuentas:** crea una cuenta con nombre y contraseña confirmada, o inicia sesión; el servidor conserva un hash de contraseña con salt y requiere TLS para conexiones externas.
 - **Salas propias:** la pestaña **Configuración** muestra las salas de la cuenta; su creador puede renombrarlas, cambiar el cupo o eliminarlas. Los nombres son únicos por servidor, sin distinguir mayúsculas. Otros jugadores pueden entrar, pero no administrarlas.
-- **Paquetes versionados:** cada sala exige un hash SHA-256 exacto. El cliente comprueba localmente la ROM resultante antes de entrar; la aplicación del parche a la ROM base aún no está integrada en la UI.
+- **Paquetes versionados:** cada sala exige un hash SHA-256 exacto. El cliente puede generar la ROM resultante a partir de tu ROM base y tu parche `.ups` (**Preparar ROM…**) y la comprueba localmente antes de entrar.
 
 ## Stack elegido (Opción A)
 
@@ -73,12 +73,12 @@ pokemon-private-worlds/
 | 1 | Cliente Qt 6 + libmgba ejecutando GBA | Integrado, compilado y con tests en verde |
 | 2 | Servicio central: WebSocket, catálogo y salas | Implementado; cliente reintenta conexión; dos clientes locales probados |
 | 3 | Chat global | Implementado en servidor y cliente |
-| 4 | Manifiestos y SHA-256 | Verificación de ROM resultante y soporte IPS/UPS1 en Go implementados; aplicación de parches en UI pendiente |
+| 4 | Manifiestos y SHA-256 | Verificación de ROM resultante, IPS/UPS1 en Go y preparación de ROM con UPS desde la UI implementadas |
 | 5 | Presencia: adaptador Unbound y marcadores remotos | Dos clientes locales se ven; usuario confirmó facing adecuado; avatar pixelado propio provisional |
-| 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA y validación básica de archivo; falta correr `ctest` y confirmar manualmente guardar, cerrar y reabrir |
+| 6 | Guardados individuales | Save `.sav` por perfil integrado con mGBA y validación básica de archivo; falta confirmar manualmente guardar, cerrar y reabrir |
 | 7 | Compatibilidad ampliada a otros ROM hacks | Pendiente, posterior al MVP |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota, un ciclo de guardado individual del juego completo y el flujo guiado para preparar el paquete desde los archivos que aporta el usuario.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean/entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. El flujo de salas, chat y presencia ya se probó con dos clientes locales. Faltan la validación remota y un ciclo de guardado individual del juego completo.
 
 ## Legal
 

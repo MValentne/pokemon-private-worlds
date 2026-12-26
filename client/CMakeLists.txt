@@ -18,6 +18,8 @@ add_library(ppw_client_core STATIC
   emulator/core.h
   package-manager/verify.cpp
   package-manager/verify.h
+  package-manager/patch.cpp
+  package-manager/patch.h
   application/saves.cpp
   application/saves.h
   ../adapters/gba/pokemon-unbound/unbound_adapter.h
@@ -67,3 +69,7 @@ add_test(NAME unbound_adapter_test COMMAND unbound_adapter_test)
 add_executable(sprite_overlay_test ../tests/client/sprite_overlay_test.cpp)
 target_link_libraries(sprite_overlay_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME sprite_overlay_test COMMAND sprite_overlay_test)
+
+add_executable(patch_test ../tests/client/patch_test.cpp)
+target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME patch_test COMMAND patch_test)
