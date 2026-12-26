@@ -62,7 +62,8 @@ func send(t *testing.T, conn *websocket.Conn, msgType string, payload any) {
 
 func nextEnvelope(t *testing.T, conn *websocket.Conn) messages.Envelope {
 	t.Helper()
-	if err := conn.SetReadDeadline(time.Now().Add(3 * time.Second)); err != nil {
+	// Holgado a propósito: cada registro calcula PBKDF2 y con -race tarda ~3 s.
+	if err := conn.SetReadDeadline(time.Now().Add(15 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
 	var env messages.Envelope

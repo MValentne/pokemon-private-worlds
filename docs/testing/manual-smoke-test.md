@@ -10,7 +10,22 @@ Esta guía levanta el servidor local y abre dos clientes en la misma computadora
 - libmgba construida como biblioteca.
 - Copias propias de la ROM base (SHA-256 `3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac`) y del parche `.ups` de Unbound, o la ROM ya parcheada con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
 
-En la máquina de desarrollo actual, Qt 6.8 y libmgba están en el prefijo portátil `~/.local/opt/ppw-deps`. En otro entorno, instala esos módulos y ajusta las rutas de los comandos.
+En la máquina de desarrollo actual (Debian 13 x86-64) las dependencias están así:
+
+| Dependencia | Versión | Ubicación |
+|---|---|---|
+| g++ / CMake | 14.2 / 3.31 | paquetes del sistema |
+| Go | 1.24.13 | `~/.local/opt/ppw-deps/go` (enlaces `go` y `gofmt` en `~/.local/bin`) |
+| Qt | 6.8.0 (`Core`, `Gui`, `Widgets`, `Network`, `WebSockets`, `Test`) | `~/.local/opt/ppw-deps/qt` |
+| libmgba | estática, commit `d77f1f6` | `~/.local/opt/ppw-deps/mgba` |
+| Headers OpenGL | — | `~/.local/opt/ppw-deps/sysroot` |
+| Docker | no instalado | solo hace falta para construir la imagen de despliegue |
+
+Las dependencias Go (incluido SQLite, vía `modernc.org/sqlite`) se descargan solas según `go.mod`. No instales herramientas bajo `/tmp`: en este equipo vive en memoria y se borra al reiniciar.
+
+Para comprobar el servidor: `go test ./...` y `go test -race ./...` (la segunda tarda unos minutos por el cifrado de contraseñas).
+
+En otro entorno, instala esas versiones y ajusta las rutas de los comandos.
 
 ## 1. Iniciar el servidor
 
