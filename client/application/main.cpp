@@ -32,6 +32,7 @@
 
 #include <mgba/internal/gba/input.h>
 
+#include "client/rendering/camera.h"
 #include "client/rendering/name_labels.h"
 #include "ui_MainWindow.h"
 #include "client/emulator/core.h"
@@ -613,14 +614,15 @@ private:
             state.avatar_mode = pose->mode;
         }
         const auto now = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());
-        remotePlayers_.updateLocal(state, now);
+        remotePlayers_.updateLocal(state);
         if (joinedRoom_ && network_.isConnected() && session_.shouldBroadcast(elapsed_.elapsed(), state, 50)) {
             PlayerState local{playerID_.toStdString(), state,
                               static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch())};
             network_.sendPlayerState(QString::fromStdString(session_.serializeStateUpdate(local)));
         }
         remotePlayers_.pruneStale(now);
-        const auto camera = remotePlayers_.cameraPosition(now);
+        const auto scroll = emulator_.mapScroll();
+        const auto camera = camera_.update(state, scroll.first, scroll.second);
         const auto frame = emulator_.composeFrame(remotePlayers_, camera.first, camera.second, now,
                                                   state.gender, state.direction);
         if (frame.pixels) {
@@ -647,6 +649,7 @@ private:
     EmulatorCore emulator_;
     std::unique_ptr<UnboundAdapter> adapter_;
     RemotePlayerLayer remotePlayers_;
+    CameraTracker camera_;
     Session session_;
     QElapsedTimer elapsed_;
     QTimer frameTimer_;

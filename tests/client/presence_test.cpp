@@ -1,5 +1,7 @@
 #include <QtTest/QtTest>
 
+#include "client/rendering/camera.h"
+
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -82,7 +84,7 @@ private slots:
 
     void TestTileStepIsInterpolatedOverItsDurationDespiteHeartbeats() {
         RemotePlayerLayer layer;
-        layer.updateLocal(makeState(3, 10, 20), 0);
+        layer.updateLocal(makeState(3, 10, 20));
         GameState walking = makeState(3, 12, 20);
         walking.movement = "moving";
         walking.avatar_mode = "walk";
@@ -100,7 +102,7 @@ private slots:
 
     void TestRunningStepsAreFasterAndTeleportsSnap() {
         RemotePlayerLayer layer;
-        layer.updateLocal(makeState(3, 10, 20), 0);
+        layer.updateLocal(makeState(3, 10, 20));
         GameState running = makeState(3, 12, 20);
         running.avatar_mode = "run";
         layer.onPlayerStateUpdate(PlayerState{"a", running, 1000});
@@ -115,7 +117,7 @@ private slots:
 
     void TestMotionClockRunsContinuouslyAndStops() {
         RemotePlayerLayer layer;
-        layer.updateLocal(makeState(3, 10, 20), 0);
+        layer.updateLocal(makeState(3, 10, 20));
         GameState state = makeState(3, 12, 20);
         layer.onPlayerStateUpdate(PlayerState{"a", state, 1000});
         QVERIFY(!layer.motion("a", 1000).moving);
@@ -141,18 +143,38 @@ private slots:
         QVERIFY(!layer.motion("a", 4100).stepping);
     }
 
-    void TestLocalCameraScrollsWithTheLocalStep() {
-        RemotePlayerLayer layer;
-        layer.updateLocal(makeState(3, 10, 20), 1000);
-        QCOMPARE(layer.cameraPosition(1000).first, 10.0);
-        GameState next = makeState(3, 11, 20);
-        next.avatar_mode = "walk";
-        layer.updateLocal(next, 2000);
-        layer.updateLocal(next, 2016);
-        QCOMPARE(layer.cameraPosition(2128).first, 10.5);
-        QCOMPARE(layer.cameraPosition(2256).first, 11.0);
-        layer.updateLocal(makeState(4, 2, 2), 2300); // cambio de mapa
-        QCOMPARE(layer.cameraPosition(2300).first, 2.0);
+    // La cámara sigue el desplazamiento de fondo del juego, no un reloj.
+    // En reposo: scroll horizontal múltiplo de 16 y vertical 16n+8.
+    void TestCameraFollowsTheGameScrollPixelByPixel() {
+        CameraTracker camera;
+        QCOMPARE(camera.update(makeState(3, 10, 20), 0, 40).first, 10.0);
+        for (int i = 0; i < 30; ++i) camera.update(makeState(3, 10, 20), 0, 40);
+        // El juego cambia la casilla un frame antes de mover el mapa.
+        QCOMPARE(camera.update(makeState(3, 11, 20), 0, 40).first, 10.0);
+        for (int px = 1; px <= 16; ++px) {
+            QCOMPARE(camera.update(makeState(3, 11, 20), px, 40).first, 10.0 + px / 16.0);
+        }
+        QCOMPARE(camera.update(makeState(3, 11, 20), 16, 40).first, 11.0);
+    }
+
+    void TestCameraFollowsScrollAcrossRegisterWraparound() {
+        CameraTracker camera;
+        camera.update(makeState(3, 10, 20), 0, 8);
+        camera.update(makeState(3, 10, 19), 0, 8);
+        // Subiendo, el registro de 9 bits pasa de 8 a 510, 508...
+        QCOMPARE(camera.update(makeState(3, 10, 19), 0, 6).second, 20.0 - 2 / 16.0);
+        QCOMPARE(camera.update(makeState(3, 10, 19), 0, 510).second, 20.0 - 10 / 16.0);
+    }
+
+    void TestCameraSnapsOnWarpsAndAfterStandingStill() {
+        CameraTracker camera;
+        camera.update(makeState(3, 10, 20), 0, 40);
+        QCOMPARE(camera.update(makeState(4, 2, 3), 96, 200).first, 2.0);  // otro mapa
+        QCOMPARE(camera.update(makeState(4, 30, 3), 0, 40).first, 30.0);  // teletransporte
+        camera.update(makeState(4, 30, 3), 5, 40); // un menú mueve el fondo
+        double x = 0;
+        for (int i = 0; i < 10; ++i) x = camera.update(makeState(4, 30, 3), 5, 40).first;
+        QCOMPARE(x, 30.0); // quieto: se realinea con la casilla
     }
 };
 

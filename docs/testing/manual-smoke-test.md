@@ -83,6 +83,7 @@ En las dos ventanas:
 15. Con ambos en el mismo mapa, camina (manteniendo B) y corre (sin B) en las cuatro direcciones: en la otra ventana el avatar debe mover las piernas, desplazarse de forma continua y quedarse quieto al detenerte.
 16. Si tu partida tiene bicicleta, Surf o caña, repite con cada una: debe verse el vehículo o la montura correspondiente y avanzar al mismo ritmo, sin saltos ni retrasos.
 17. Cada personaje debe llevar su nombre de usuario sobre la cabeza, también el propio, y el nombre debe seguirlo al moverse. Durante un combate el propio no se muestra.
+    Con el otro jugador quieto en pantalla, camina y corre: el otro no debe desplazarse respecto del mapa.
 18. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
 
 ## Alcance de la prueba

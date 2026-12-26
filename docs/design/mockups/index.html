@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Worlds: mockups del cliente</title>
+<style>
+  :root {
+    --bg: #0e1219; --panel: rgba(19, 25, 36, .9); --panel-2: #1c2536; --line: #2e3a52;
+    --text: #e8ecf4; --muted: #9aa6bd; --accent: #f0b23e; --accent-ink: #221703;
+    --ok: #63c58a; --bad: #ee7d72; --r: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body { background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, "Noto Sans", sans-serif; display: flex; flex-direction: column; }
+  a { color: var(--accent); }
+  button, input, select { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .top { display: flex; align-items: center; gap: 4px; padding: 0 12px; background: #141b29; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .brand { font-weight: 700; margin-right: 16px; padding: 12px 0; }
+  .top a { color: var(--muted); text-decoration: none; padding: 12px 14px; border-bottom: 3px solid transparent; }
+  .top a:hover { color: var(--text); }
+  .top a[aria-current="page"] { color: var(--text); border-color: var(--accent); }
+  .top .state { margin-left: auto; color: var(--muted); font-size: 13px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); margin-right: 6px; }
+
+  main { flex: 1; min-height: 0; position: relative; }
+  .screen { display: none; position: absolute; inset: 0; overflow: auto; background-size: cover; background-position: center; }
+  .screen.on { display: flex; }
+  .credit { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: #d5dbe8; background: rgba(0,0,0,.6); padding: 2px 8px; border-radius: 4px; }
+
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); }
+  .panel > h2 { font-size: 13px; font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .body { padding: 14px; }
+  .btn { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 14px; cursor: pointer; white-space: nowrap; }
+  .btn:hover { border-color: var(--muted); }
+  .btn:active { transform: translateY(1px); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .tag { font-size: 12px; border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; color: var(--muted); white-space: nowrap; }
+
+  /* Inicio */
+  #inicio { align-items: center; justify-content: space-between; gap: 32px; padding: 32px clamp(16px, 6vw, 96px); flex-wrap: wrap; }
+  .hero { width: min(320px, 100%); display: grid; gap: 10px; }
+  .hero h1 { font-size: 44px; line-height: 1.02; letter-spacing: -.02em; margin-bottom: 14px; text-shadow: 0 2px 18px #000; }
+  .hero .btn { text-align: left; padding: 12px 16px; background: var(--panel); }
+  .hero .btn.primary { background: var(--accent); font-size: 18px; padding: 18px 16px; }
+  .side { width: min(340px, 100%); }
+  .rows { list-style: none; padding: 0; }
+  .rows li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .rows li:last-child { border: 0; }
+
+  /* Cuenta */
+  #cuenta { align-items: center; justify-content: center; padding: 24px; }
+  .auth { width: min(380px, 100%); }
+  .switch { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--line); }
+  .switch button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 12px; color: var(--muted); cursor: pointer; }
+  .switch button[aria-selected="true"] { color: var(--text); border-color: var(--accent); }
+  form { display: grid; gap: 12px; }
+  label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; }
+  input, select { background: #0f1521; border: 1px solid var(--line); border-radius: var(--r); padding: 9px 10px; width: 100%; }
+  .error { color: var(--bad); font-size: 13px; }
+  .only-register { display: none; }
+  .registering .only-register { display: grid; }
+  .registering .only-login { display: none; }
+
+  /* Servidores */
+  #servidores { padding: 16px 16px 32px; gap: 16px; align-items: stretch; }
+  .worlds { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .filters input { flex: 1; min-width: 160px; width: auto; }
+  .world { display: grid; grid-template-columns: 1fr auto auto; gap: 16px; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .world:hover { background: #ffffff08; }
+  .world strong { display: block; }
+  .count { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .chat { width: 300px; display: flex; flex-direction: column; }
+  .log { flex: 1; min-height: 60px; overflow: auto; padding: 10px 14px; font-size: 13px; display: grid; gap: 6px; align-content: end; }
+  .log b { color: var(--accent); font-weight: 600; }
+  .send { display: flex; gap: 6px; padding: 8px; border-top: 1px solid var(--line); }
+
+  /* Juego */
+  #juego { background: #05070b; align-items: center; justify-content: center; }
+  .view { width: min(100%, calc((100vh - 50px) * 1.5)); aspect-ratio: 3 / 2; position: relative; overflow: hidden;
+    background-color: #6e7a78;
+    background-image: linear-gradient(#0000 calc(100% - 1px), #0002 0), linear-gradient(90deg, #0000 calc(100% - 1px), #0002 0);
+    background-size: 6.666% 10%; }
+  .wall { position: absolute; left: 0; right: 0; top: 0; height: 30%; background: #4d5a5c; border-bottom: 6px solid #3b4547; }
+  .box { position: absolute; left: 53%; top: 20%; width: 13%; height: 20%; background: repeating-linear-gradient(90deg, #2f77a8 0 14%, #245f87 14% 20%); }
+  .who { position: absolute; width: 5%; height: 14%; translate: -50% -100%; border-radius: 45% 45% 12% 12%; background: linear-gradient(#9a5b3c 0 45%, #b8423c 45% 75%, #2b2f38 75%); }
+  .who span { position: absolute; bottom: calc(100% + 4px); left: 50%; translate: -50% 0; font-size: 11px; background: #0007; color: #ffffffe0; padding: 0 7px; border-radius: 999px; white-space: nowrap; }
+  .hud { position: absolute; }
+  .tools { left: 12px; top: 12px; display: flex; gap: 6px; }
+  .tools .btn { background: var(--panel); padding: 6px 10px; font-size: 13px; }
+  .players { right: 12px; top: 12px; width: 190px; font-size: 13px; }
+  .players .body { padding: 4px 14px; }
+  .gamechat { left: 12px; bottom: 12px; width: min(320px, 45%); height: 34%; display: flex; flex-direction: column; background: rgba(14,18,25,.72); }
+  .gamechat .switch button { padding: 6px; font-size: 13px; }
+  .placeholder { position: absolute; right: 12px; bottom: 12px; font-size: 11px; color: #ffffffb0; }
+
+  @media (max-width: 760px) {
+    #servidores { flex-direction: column; }
+    .chat { width: auto; min-height: 220px; }
+    .world { grid-template-columns: 1fr auto; }
+    .players, .gamechat, .placeholder { display: none; }
+    .top .state { display: none; }
+  }
+</style>
+</head>
+<body>
+<nav class="top" aria-label="Pantallas">
+  <span class="brand">Private Worlds</span>
+  <a href="#inicio">Inicio</a>
+  <a href="#cuenta">Cuenta</a>
+  <a href="#servidores">Servidores</a>
+  <a href="#juego">Juego</a>
+  <span class="state"><i class="dot"></i>Servidor conectado</span>
+</nav>
+
+<main>
+  <!-- Fondos enlazados desde Wikimedia Commons: no se versionan en el repo. -->
+  <section class="screen" id="inicio" style="background-image: linear-gradient(90deg, #0a0d14cc, #0a0d1433), url('https://commons.wikimedia.org/wiki/Special:FilePath/Eagletail_Mountains_Wilderness_-_Milky_Way.jpg?width=1920')">
+    <div class="hero">
+      <h1>Private<br>Worlds</h1>
+      <button class="btn primary" onclick="location.hash='servidores'">Jugar</button>
+      <button class="btn">Mis mundos</button>
+      <button class="btn">Preparar ROM</button>
+      <button class="btn">Ajustes</button>
+    </div>
+    <aside class="panel side">
+      <h2>Tus juegos <button class="btn">Agregar</button></h2>
+      <div class="body">
+        <ul class="rows">
+          <li><span>Pokémon Unbound 2.1.1</span><span style="color:var(--ok)">Verificado</span></li>
+          <li><span>Otro hack</span><span class="muted">Falta la ROM</span></li>
+        </ul>
+        <p class="muted" style="margin-top:10px">Tus ROMs y partidas se quedan en tu equipo.</p>
+      </div>
+    </aside>
+    <p class="credit">Foto: <a href="https://commons.wikimedia.org/wiki/File:Eagletail_Mountains_Wilderness_-_Milky_Way.jpg">Jim Vajda</a>, <a href="https://creativecommons.org/licenses/by/2.0/">CC BY 2.0</a>, oscurecida</p>
+  </section>
+
+  <section class="screen" id="cuenta" style="background-image: linear-gradient(#0a0d1466, #0a0d1499), url('https://commons.wikimedia.org/wiki/Special:FilePath/Forest_path_through_a_deciduous_forest_in_spring,_Finland.jpg?width=1920')">
+    <div class="panel auth" id="auth">
+      <div class="switch" role="tablist">
+        <button role="tab" aria-selected="true" onclick="mode(false, this)">Iniciar sesión</button>
+        <button role="tab" aria-selected="false" onclick="mode(true, this)">Crear cuenta</button>
+      </div>
+      <form class="body" onsubmit="event.preventDefault(); location.hash='servidores'">
+        <label>Nombre<input autocomplete="off" value="Ash" maxlength="24"></label>
+        <label>Contraseña<input type="password" value="12345678"></label>
+        <label class="only-register">Repite la contraseña<input type="password"></label>
+        <p class="error only-login" role="alert">Nombre o contraseña incorrectos.</p>
+        <p class="muted only-register">Entre 8 y 128 caracteres.</p>
+        <button class="btn primary">Entrar</button>
+        <details><summary class="muted">Cambiar de servidor</summary>
+          <label style="margin-top:8px">Dirección<input value="ws://127.0.0.1:8080/ws"></label>
+        </details>
+      </form>
+    </div>
+    <p class="credit">Foto: <a href="https://commons.wikimedia.org/wiki/File:Forest_path_through_a_deciduous_forest_in_spring,_Finland.jpg">Sanzzu</a>, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, oscurecida</p>
+  </section>
+
+  <section class="screen" id="servidores" style="background-image: linear-gradient(#0a0d14b3, #0a0d14b3), url('https://commons.wikimedia.org/wiki/Special:FilePath/Stars_and_Milky_Way_over_%C3%85byfjorden_1.jpg?width=1920')">
+    <div class="panel worlds">
+      <h2>Mundos <button class="btn primary">Crear mundo</button></h2>
+      <div class="filters">
+        <input type="search" placeholder="Buscar por nombre o dueño" aria-label="Buscar mundo">
+        <select aria-label="Juego" style="width:auto"><option>Todos los juegos</option><option>Pokémon Unbound</option></select>
+        <button class="btn">Actualizar</button>
+      </div>
+      <div class="world">
+        <div><strong>Sala de Ash</strong><span class="muted">de Ash</span> <span class="tag">Unbound 2.1.1</span></div>
+        <span class="count">2 / 8</span><button class="btn" onclick="location.hash='juego'">Entrar</button>
+      </div>
+      <div class="world">
+        <div><strong>Los del jueves</strong><span class="muted">de Misty</span> <span class="tag">Unbound 2.1.1</span></div>
+        <span class="count">8 / 8</span><button class="btn" disabled>Lleno</button>
+      </div>
+      <div class="world">
+        <div><strong>Nuzlocke entre amigos</strong><span class="muted">de Brock. No tienes esta versión.</span> <span class="tag">Otro hack 1.0</span></div>
+        <span class="count">1 / 4</span><button class="btn">Preparar ROM</button>
+      </div>
+    </div>
+    <aside class="panel chat">
+      <h2>Chat global <span class="muted">5 en línea</span></h2>
+      <div class="log"><p><b>Misty</b> ¿Quién entra hoy?</p><p><b>Brock</b> Yo en un rato.</p></div>
+      <div class="send"><input placeholder="Escribe un mensaje" aria-label="Mensaje"><button class="btn">Enviar</button></div>
+    </aside>
+    <p class="credit">Foto: <a href="https://commons.wikimedia.org/wiki/File:Stars_and_Milky_Way_over_%C3%85byfjorden_1.jpg">W.carter</a>, CC0, oscurecida</p>
+  </section>
+
+  <section class="screen" id="juego">
+    <div class="view">
+      <div class="wall"></div><div class="box"></div>
+      <div class="who" style="left:50%; top:57%"><span>Ash</span></div>
+      <div class="who" style="left:36.7%; top:77%"><span>Misty</span></div>
+      <div class="hud tools">
+        <button class="btn" onclick="location.hash='servidores'">Salir</button>
+        <button class="btn">Guardar estado</button>
+        <button class="btn">Ajustes</button>
+      </div>
+      <aside class="panel hud players">
+        <h2>Sala de Ash <span class="muted">2/8</span></h2>
+        <div class="body"><ul class="rows"><li>Ash <span class="muted">tú</span></li><li>Misty <span class="muted">mismo mapa</span></li></ul></div>
+      </aside>
+      <aside class="panel hud gamechat">
+        <div class="switch" role="tablist"><button role="tab" aria-selected="true">Sala</button><button role="tab" aria-selected="false">Global</button></div>
+        <div class="log"><p><b>Misty</b> Estoy abajo.</p><p><b>Ash</b> Voy.</p></div>
+        <div class="send"><input placeholder="Enter para escribir" aria-label="Mensaje a la sala"></div>
+      </aside>
+      <span class="placeholder">Dibujo de relleno: aquí va la imagen del juego</span>
+    </div>
+  </section>
+</main>
+
+<script>
+  function show() {
+    const id = location.hash.slice(1) || 'inicio';
+    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
+    document.querySelectorAll('.top a').forEach(a => a.toggleAttribute('aria-current', false));
+    document.querySelector(`.top a[href="#${id}"]`)?.setAttribute('aria-current', 'page');
+  }
+  function mode(registering, tab) {
+    document.getElementById('auth').classList.toggle('registering', registering);
+    tab.parentElement.querySelectorAll('button').forEach(b => b.setAttribute('aria-selected', b === tab));
+  }
+  addEventListener('hashchange', show); show();
+</script>
+</body>
+</html>

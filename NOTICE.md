@@ -38,3 +38,7 @@ de redistribuirlo fuera del repositorio.
 
 Las licencias y el estado de cada proyecto deben verificarse nuevamente antes de
 incorporar dependencias o fragmentos de código.
+
+## Fotos de los mockups
+
+Enlazadas, no incluidas en el repositorio; créditos y licencias en [docs/design/mockups/README.md](docs/design/mockups/README.md).

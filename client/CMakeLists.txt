@@ -28,6 +28,8 @@ add_library(ppw_client_core STATIC
   networking/session.h
   networking/websocket_client.cpp
   networking/websocket_client.h
+  rendering/camera.cpp
+  rendering/camera.h
   rendering/remote_players.cpp
   rendering/remote_players.h
   rendering/sprite_extractor.cpp

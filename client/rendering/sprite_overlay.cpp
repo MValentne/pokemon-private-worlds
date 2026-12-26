@@ -118,18 +118,6 @@ void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
     const int drawY = tileOriginY + SpriteOverlay::kTileSize - sprite.height;
 
     drawPixels(frame, drawX, drawY, sprite);
-
-    // Marcador mínimo sobre la cabeza para distinguir al jugador remoto del local.
-    const int markerX = tileOriginX + SpriteOverlay::kTileSize / 2;
-    const int markerY = drawY - 2;
-    if (markerY >= 0 && markerY < frame.height) {
-        for (int dx = -1; dx <= 1; ++dx) {
-            const int px = markerX + dx;
-            if (px >= 0 && px < frame.width) {
-                frame.pixels[static_cast<size_t>(markerY) * frame.stride + static_cast<size_t>(px)] = badgeColor;
-            }
-        }
-    }
 }
 
 } // namespace
@@ -224,9 +212,9 @@ void SpriteOverlay::draw(FrameBuffer& frame, const RemotePlayerLayer& layer,
 }
 
 namespace {
-// La cabeza del sprite 32x32 empieza unos píxeles bajo su borde superior, que
-// queda 16 px sobre la casilla.
-constexpr int kNameAboveTile = 13;
+// El cuadro 32x32 del jugador empieza 16 px sobre la casilla; con el nombre
+// por encima, ningún paso ni animación queda tapado.
+constexpr int kNameAboveTile = 16;
 } // namespace
 
 std::vector<NameLabel> SpriteOverlay::nameLabels(const RemotePlayerLayer& layer, double localX, double localY,

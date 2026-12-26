@@ -20,9 +20,7 @@ struct PlayerMotion {
 // deben dibujarse sobre el frame del emulador (solo en el mismo mapa).
 class RemotePlayerLayer {
 public:
-    void updateLocal(const GameState& local, uint64_t now_ms = 0);
-    // Posición (en casillas) de la cámara: la del jugador local, suavizada.
-    std::pair<double, double> cameraPosition(uint64_t now_ms) const;
+    void updateLocal(const GameState& local);
     PlayerMotion motion(const std::string& playerId, uint64_t now_ms) const;
     void onPlayerStateUpdate(const PlayerState& player);
     void removePlayer(const std::string& playerId);
@@ -47,7 +45,6 @@ private:
 
     GameState local_{};
     bool hasLocal_ = false;
-    Track camera_;
     std::map<std::string, PlayerState> players_;
     std::map<std::string, Track> tracks_;
 };

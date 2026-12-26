@@ -155,6 +155,16 @@ void EmulatorCore::stepFrame() {
     }
 }
 
+std::pair<uint16_t, uint16_t> EmulatorCore::mapScroll() const {
+    if (!core_ || !loaded_ || !core_->rawRead16) {
+        return {0, 0};
+    }
+    // Registros de solo escritura: el bus no los devuelve, la lectura cruda sí.
+    // BG1 es una capa del mapa en los juegos Gen III.
+    return {static_cast<uint16_t>(core_->rawRead16(core_, 0x04000014u, -1) & 0x1FFu),
+            static_cast<uint16_t>(core_->rawRead16(core_, 0x04000016u, -1) & 0x1FFu)};
+}
+
 std::optional<AvatarPose> EmulatorCore::localPose(const std::string& gender) {
     if (!core_ || !loaded_ || !spriteAtlas_.hasPreloaded()) return std::nullopt;
     return GbaSpriteExtractor::readLocalPose(*this, spriteAtlas_, gender);

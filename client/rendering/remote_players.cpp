@@ -45,22 +45,9 @@ void RemotePlayerLayer::advance(Track& track, const GameState& previous, const G
     track.durationMs = stepMs(next.avatar_mode) * static_cast<uint64_t>(distance);
 }
 
-void RemotePlayerLayer::updateLocal(const GameState& local, uint64_t now_ms) {
-    if (local.valid) {
-        if (hasLocal_) {
-            advance(camera_, local_, local, now_ms);
-        } else {
-            camera_ = Track{};
-            camera_.toX = local.x;
-            camera_.toY = local.y;
-        }
-    }
+void RemotePlayerLayer::updateLocal(const GameState& local) {
     local_ = local;
     hasLocal_ = local.valid;
-}
-
-std::pair<double, double> RemotePlayerLayer::cameraPosition(uint64_t now_ms) const {
-    return camera_.at(now_ms);
 }
 
 PlayerMotion RemotePlayerLayer::motion(const std::string& playerId, uint64_t now_ms) const {

@@ -78,6 +78,11 @@ acrobática ni regadera para el jugador.
 bytes en OBJ VRAM coinciden exactamente con el cuadro de la ROM. Correr (sin B, por defecto)
 tarda 8 frames por casilla; caminar (con B), 16. `SaveBlock1.pos` cambia al **empezar** el paso.
 
+**Cámara (verificado 2026-12-26):** el desplazamiento del mapa se lee de `BG1HOFS`/`BG1VOFS`
+(`0x04000014`/`0x04000016`, lectura cruda del core porque son de solo escritura). Cambia en el
+mismo frame que la imagen, 1 px por frame caminando y 2 corriendo; en reposo, horizontal `16n` y
+vertical `16n+8`.
+
 **Sin verificar en el juego:** la velocidad de bicicleta (4 frames/casilla) y surf (8) son las
 de FireRed. No se alcanzó bicicleta, surf ni pesca en una partida nueva.
 

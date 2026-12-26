@@ -36,6 +36,8 @@ public:
                              const std::string& localGender = {},
                              const std::string& localDirection = {});
     std::optional<AvatarPose> localPose(const std::string& gender);
+    // Scroll (HOFS, VOFS) del fondo del mapa que se ve en el frame actual.
+    std::pair<uint16_t, uint16_t> mapScroll() const;
     bool saveState(const std::string& path);
     bool closeROM();
     bool isLoaded() const;

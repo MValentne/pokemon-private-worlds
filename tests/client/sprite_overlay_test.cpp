@@ -427,7 +427,7 @@ private slots:
         QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
 
         RemotePlayerLayer layer;
-        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true}, 0);
+        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true});
         GameState remote{5, 9, 4, "down", "moving", true, "male", "run"};
         layer.onPlayerStateUpdate(PlayerState{"a", remote, 1000});
         remote.y = 5;
@@ -481,7 +481,7 @@ private slots:
 
         const auto draw = [&](const std::string& mode) {
             RemotePlayerLayer layer;
-            layer.updateLocal(GameState{5, 8, 4, "down", "idle", true}, 0);
+            layer.updateLocal(GameState{5, 8, 4, "down", "idle", true});
             layer.onPlayerStateUpdate(PlayerState{"a", GameState{5, 9, 4, "down", "idle", true, "male", mode}, 0});
             std::vector<uint32_t> storage;
             FrameBuffer frame = makeFrame(storage, 240, 160);
@@ -497,7 +497,7 @@ private slots:
 
     void TestNameLabelsFollowPlayersOnTheSameMap() {
         RemotePlayerLayer layer;
-        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true}, 0);
+        layer.updateLocal(GameState{5, 8, 4, "down", "idle", true});
         const auto add = [&](const char* id, const char* name, GameState state) {
             layer.onPlayerStateUpdate(PlayerState{id, state, 0, name});
         };
@@ -512,7 +512,8 @@ private slots:
         // Centrada sobre la casilla y por encima de la cabeza del sprite 32x32.
         const auto origin = SpriteOverlay::tileToScreen(9, 4, 8, 4, 240, 160);
         QCOMPARE(labels[0].x, origin.first + 8);
-        QVERIFY(labels[0].y <= origin.second - 12);
+        // Por encima del cuadro entero del sprite: ninguna animación lo pisa.
+        QCOMPARE(labels[0].y, origin.second - 16);
 
         const auto own = SpriteOverlay::localNameLabel("Ash", 240, 160);
         QCOMPARE(own.x, 120);
@@ -526,16 +527,19 @@ private slots:
             QPainter painter(&image);
             paintNameLabels(painter, {NameLabel{"Ash", 120, 58}}, 2.0);
         }
-        int painted = 0, below = 0;
+        int painted = 0, below = 0, top = image.height(), bottom = 0;
         for (int y = 0; y < image.height(); ++y) {
             for (int x = 0; x < image.width(); ++x) {
                 if (image.pixel(x, y) == qRgb(0, 255, 0)) continue;
                 ++painted;
+                top = std::min(top, y);
+                bottom = std::max(bottom, y);
                 if (y > 116 || x < 180 || x > 300) ++below;
             }
         }
         QVERIFY(painted > 50);
         QCOMPARE(below, 0);
+        QVERIFY2(bottom - top <= 14, "la etiqueta no debe superar 7 px de GBA de alto");
     }
 
     void TestLoadAllPlayerModesFromSyntheticROM() {
