@@ -7,7 +7,8 @@
 #include <string>
 #include <vector>
 
-#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "adapters/gba/gen3/gen3_adapter.h"
+#include "client/games/profile.h"
 
 // Sprite RGBA/RGBX capturado en tiempo de ejecución desde la memoria de video
 // local de GBA (OAM + OBJ VRAM + OBJ Palette RAM). El valor 0x00000000 indica
@@ -102,17 +103,14 @@ public:
                                 uint32_t paletteTableAddr,
                                 SpriteAtlas& atlas);
 
-    // Precarga variantes del jugador desde las entradas consecutivas de la
-    // tabla de gráficos validada para Unbound 2.1.1+.
-    static bool loadPlayerModesFromROM(IMemoryReader& reader,
-                                       uint32_t gfxTableAddr,
-                                       uint32_t paletteTableAddr,
+    // Precarga todos los modos del jugador que describe el perfil del juego.
+    static bool loadPlayerModesFromROM(IMemoryReader& reader, const PlayerSprites& sprites,
                                        SpriteAtlas& atlas);
 
     // Montura de surf (gráfico aparte del jugador), desde su SpriteTemplate.
     // Queda como animación del género ficticio "mount", modo "surf".
     static bool loadSurfMount(IMemoryReader& reader, uint32_t templateAddr,
-                              uint32_t paletteTableAddr, SpriteAtlas& atlas);
+                              uint32_t paletteTableAddr, SpriteAtlas& atlas, uint16_t paletteTag = 0);
 
     // Modo y orientación reales del jugador local, leídos del gráfico que el
     // juego tiene cargado en su OBJ. Vacío fuera del mapa (menús, combates).

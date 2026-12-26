@@ -6,6 +6,8 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QSet>
+#include <QWebSocket>
+#include <QWebSocketServer>
 #include <QPushButton>
 #include <QStackedWidget>
 
@@ -217,6 +219,46 @@ private slots:
             QVERIFY(left + 113 * scale >= 0);
             QVERIFY(left + 159 * scale <= area.width());
         }
+    }
+
+    void TestEveryRoomSaysWhichGameItBelongsTo() {
+        MainWindow window;
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        button(window, "menuRooms")->click();
+        const auto room = [](const QString& id, const QString& package, const QString& hash) {
+            return QJsonObject{{"id", id}, {"name", id}, {"package_id", package}, {"package_version", "9"},
+                               {"result_sha256", hash}, {"players", 0}, {"max_players", 8}};
+        };
+        window.handleMessage("SERVER_LIST", QJsonObject{{"rooms", QJsonArray{
+            room("hoenn", "pokemon_emerald", "a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af"),
+            room("borrius", "pokemon_unbound", "7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7"),
+            room("otra", "pokemon_crystal", QString(64, 'c'))}}});
+        auto* list = window.findChild<QListWidget*>("rooms");
+        QVERIFY(list->item(0)->text().contains("Emerald"));
+        QVERIFY(list->item(1)->text().contains("Unbound"));
+        QVERIFY(list->item(2)->text().contains("pokemon_crystal"));
+        QVERIFY(!list->item(0)->icon().isNull());
+
+        // Sin esa ROM cargada no se entra, y el botón dice cuál hace falta.
+        list->setCurrentRow(0);
+        QVERIFY(!button(window, "joinRoom")->isEnabled());
+        QVERIFY(button(window, "joinRoom")->text().contains("Emerald"));
+        list->setCurrentRow(2);
+        QVERIFY(button(window, "joinRoom")->text().contains("no compatible"));
+    }
+
+    void TestClosingAConnectedWindowDoesNotTouchItsDestroyedInterface() {
+        QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        auto window = std::make_unique<MainWindow>();
+        window->findChild<QLineEdit*>("serverUrl")->setText(server.serverUrl().toString());
+        window->findChild<QLineEdit*>("playerName")->setText("Ash");
+        window->findChild<QLineEdit*>("password")->setText("password123");
+        button(*window, "connectButton")->click();
+        auto* status = window->findChild<QLabel*>("connectionStatus");
+        QTRY_VERIFY(status->text().contains("verificando"));
+        window.reset(); // antes: uso de memoria liberada en el aviso de desconexión
+        QTest::qWait(50);
     }
 
     void TestEveryScreenFitsASmallWindow() {

@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <utility>
 
-#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "adapters/gba/gen3/gen3_adapter.h"
 
 // Posición de la cámara en casillas, con precisión de píxel: parte de la
 // casilla del jugador y sigue el desplazamiento de fondo que el juego aplica,

@@ -12,6 +12,7 @@ class WebSocketClient : public QObject {
     Q_OBJECT
 public:
     explicit WebSocketClient(QObject* parent = nullptr);
+    ~WebSocketClient() override;
 
     void connectToServer(const QUrl& url, const QString& playerName,
                          const QString& password, bool createAccount,
@@ -19,7 +20,8 @@ public:
     void disconnectFromServer();
     bool isConnected() const;
     void requestRooms();
-    void createRoom(const QString& name, const QString& resultSHA256);
+    void createRoom(const QString& name, const QString& packageID, const QString& packageVersion,
+                    const QString& resultSHA256);
     void editRoom(const QString& roomID, const QString& name, int maxPlayers);
     void deleteRoom(const QString& roomID);
     void joinRoom(const QString& roomID, const QString& resultSHA256);

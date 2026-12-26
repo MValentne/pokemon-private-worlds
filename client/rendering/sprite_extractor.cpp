@@ -398,9 +398,11 @@ bool readGraphics(IMemoryReader& reader, uint32_t gfxTableAddr, uint32_t index,
     gfx.anims = readReaderLE32(reader, infoPtr + 0x18u);
     gfx.images = readReaderLE32(reader, infoPtr + 0x1Cu);
     if (gfx.width <= 0 || gfx.height <= 0 || gfx.width > 64 || gfx.height > 64 ||
-        static_cast<int>(gfx.size) != (gfx.width * gfx.height) / 2 || !isValidRomPtr(gfx.images)) {
+        static_cast<int>(gfx.size) < (gfx.width * gfx.height) / 2 || !isValidRomPtr(gfx.images)) {
         return false;
     }
+    // El tamaño declarado puede reservar más que un cuadro (Emerald, 16x32).
+    gfx.size = static_cast<uint16_t>((gfx.width * gfx.height) / 2);
     return findPaletteByTag(reader, paletteTableAddr, palTag, gfx.palette);
 }
 
@@ -468,19 +470,22 @@ bool loadCharacterDirections(IMemoryReader& reader,
     return true;
 }
 
-// Animaciones de un modo: `first` es el índice de la animación hacia abajo y
-// le siguen arriba, izquierda y derecha. Con directional=false hay una sola.
-// Son opcionales: si faltan, el modo se dibuja quieto.
+// Animaciones de un modo: `anim` es la de abajo y le siguen arriba, izquierda y
+// derecha. Con directional=false hay una sola. Son opcionales: si faltan, el
+// modo se dibuja quieto.
 void loadModeAnimations(IMemoryReader& reader, uint32_t gfxTableAddr, uint32_t index,
-                        uint32_t paletteTableAddr, const std::string& gender, const std::string& mode,
-                        uint32_t first, bool directional, SpriteAtlas& atlas) {
+                        uint32_t paletteTableAddr, const std::string& gender,
+                        const PlayerModeSprites& mode, SpriteAtlas& atlas) {
     CharacterGraphics gfx;
     if (!readGraphics(reader, gfxTableAddr, index, paletteTableAddr, gfx)) return;
     for (uint32_t d = 0; d < 4u; ++d) {
         std::vector<AnimStep> steps;
-        if (loadAnimation(reader, gfx, directional ? first + d : first, gender, mode,
+        if (loadAnimation(reader, gfx, mode.directional ? mode.anim + d : mode.anim, gender, mode.mode,
                           kAnimDirections[d], steps, &atlas)) {
-            atlas.storeAnimation(gender, kAnimDirections[d], mode, std::move(steps));
+            if (mode.stand == StandFrames::Anim) {
+                atlas.storePreloaded(gender, kAnimDirections[d], steps.back().sprite, mode.mode);
+            }
+            atlas.storeAnimation(gender, kAnimDirections[d], mode.mode, std::move(steps));
         }
     }
 }
@@ -520,35 +525,25 @@ bool GbaSpriteExtractor::loadPairFromROM(IMemoryReader& reader,
     return true;
 }
 
-bool GbaSpriteExtractor::loadPlayerModesFromROM(IMemoryReader& reader,
-                                                 uint32_t gfxTableAddr,
-                                                 uint32_t paletteTableAddr,
+bool GbaSpriteExtractor::loadPlayerModesFromROM(IMemoryReader& reader, const PlayerSprites& sprites,
                                                  SpriteAtlas& atlas) {
-    if (!isValidRomPtr(gfxTableAddr) || !isValidRomPtr(paletteTableAddr)) return false;
-    // Entradas del jugador en la tabla de gráficos (masculino 0.., femenino 7..),
-    // verificadas renderizando los cuadros de la ROM local.
-    struct Mode { const char* name; uint32_t entry; uint32_t anim; bool directional; };
-    static constexpr std::array<Mode, 6> kModes = {{
-        {"walk", 0u, 4u, true},        // ANIM_STD_GO
-        {"run", 0u, 20u, true},
-        {"mach_bike", 1u, 8u, true},   // GO_FASTER: pedaleo de 4 ticks
-        {"surf", 2u, 0u, true},        // sentado: sin ciclo de pasos
-        {"field_move", 3u, 0u, false},
-        {"fishing", 4u, 0u, true},
-    }};
+    const uint32_t gfxTable = sprites.gfxTable, palTable = sprites.paletteTable;
+    if (!isValidRomPtr(gfxTable) || !isValidRomPtr(palTable)) return false;
     SpriteAtlas loaded;
     for (const char* gender : {"male", "female"}) {
-        const uint32_t base = std::string(gender) == "male" ? 0u : 7u;
+        const bool male = std::string(gender) == "male";
         // Las poses quietas se registran antes que los pasos: comparten cuadros
         // y deben contar como "walk".
-        for (const Mode& mode : kModes) {
-            if (std::string(mode.name) == "run") continue;
-            if (!loadCharacterDirections(reader, gfxTableAddr, base + mode.entry, paletteTableAddr,
-                                         gender, mode.name, loaded)) return false;
+        for (const auto& mode : sprites.modes) {
+            if (mode.stand != StandFrames::Sheet) continue;
+            const bool ok = loadCharacterDirections(reader, gfxTable, male ? mode.maleEntry : mode.femaleEntry,
+                                                    palTable, gender, mode.mode, loaded);
+            // Sin caminar no hay nada que mostrar; el resto es opcional.
+            if (!ok && mode.mode == "walk") return false;
         }
-        for (const Mode& mode : kModes) {
-            loadModeAnimations(reader, gfxTableAddr, base + mode.entry, paletteTableAddr, gender,
-                               mode.name, mode.anim, mode.directional, loaded);
+        for (const auto& mode : sprites.modes) {
+            loadModeAnimations(reader, gfxTable, male ? mode.maleEntry : mode.femaleEntry, palTable, gender,
+                               mode, loaded);
         }
     }
     atlas = std::move(loaded);
@@ -556,7 +551,7 @@ bool GbaSpriteExtractor::loadPlayerModesFromROM(IMemoryReader& reader,
 }
 
 bool GbaSpriteExtractor::loadSurfMount(IMemoryReader& reader, uint32_t templateAddr,
-                                       uint32_t paletteTableAddr, SpriteAtlas& atlas) {
+                                       uint32_t paletteTableAddr, SpriteAtlas& atlas, uint16_t paletteTag) {
     if (!isValidRomPtr(templateAddr)) return false;
     CharacterGraphics gfx;
     gfx.width = 32;
@@ -565,7 +560,8 @@ bool GbaSpriteExtractor::loadSurfMount(IMemoryReader& reader, uint32_t templateA
     gfx.anims = readReaderLE32(reader, templateAddr + 8u);
     gfx.images = readReaderLE32(reader, templateAddr + 12u);
     if (!isValidRomPtr(gfx.images) ||
-        !findPaletteByTag(reader, paletteTableAddr, readReaderLE16(reader, templateAddr + 2u), gfx.palette)) {
+        !findPaletteByTag(reader, paletteTableAddr,
+                          paletteTag ? paletteTag : readReaderLE16(reader, templateAddr + 2u), gfx.palette)) {
         return false;
     }
     for (uint32_t d = 0; d < 4u; ++d) {
@@ -584,12 +580,13 @@ std::optional<AvatarPose> GbaSpriteExtractor::readLocalPose(IMemoryReader& reade
         const uint16_t attr1 = readReaderLE16(reader, entry + 2u);
         if (((attr0 >> 8) & 0x3u) == 0x2u || (attr0 & 0x2000u) != 0u) continue; // oculto u 8bpp
         const auto dims = objDimensions(attr0, attr1);
-        if (dims.first != 32 || dims.second != 32) continue;
+        const int width = dims.first;
+        if ((width != 16 && width != 32) || dims.second != 32) continue;
         // El jugador está centrado: centro x=120, base y=88.
-        if (std::abs(decodeScreenX(attr1) + 16 - kGbaScreenW / 2) > 24 ||
+        if (std::abs(decodeScreenX(attr1) + width / 2 - kGbaScreenW / 2) > 24 ||
             std::abs(decodeScreenY(attr0) + 32 - (kGbaScreenH / 2 + 8)) > 24) continue;
         const uint32_t tile = readReaderLE16(reader, entry + 4u) & 0x3FFu;
-        std::vector<uint8_t> tiles(32u * 32u / 2u);
+        std::vector<uint8_t> tiles(static_cast<size_t>(width) * 32u / 2u);
         for (size_t b = 0; b < tiles.size(); ++b) {
             tiles[b] = static_cast<uint8_t>(reader.read8(kObjVramAddr + tile * 32u + static_cast<uint32_t>(b)));
         }

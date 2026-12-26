@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "adapters/gba/gen3/gen3_adapter.h"
 #include "client/rendering/remote_players.h"
 #include "client/rendering/sprite_overlay.h"
 
@@ -21,7 +21,9 @@ public:
     EmulatorCore(const EmulatorCore&) = delete;
     EmulatorCore& operator=(const EmulatorCore&) = delete;
 
-    bool loadROM(const std::string& path, const std::string& savePath = {});
+    // Con perfil se precargan de la ROM los gráficos de los jugadores.
+    bool loadROM(const std::string& path, const std::string& savePath = {},
+                 const PlayerSprites* sprites = nullptr);
     uint32_t read8(uint32_t addr) override;
     void setKeys(uint32_t keys);
     void stepFrame();

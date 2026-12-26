@@ -22,8 +22,11 @@ add_library(ppw_client_core STATIC
   package-manager/patch.h
   application/saves.cpp
   application/saves.h
-  ../adapters/gba/pokemon-unbound/unbound_adapter.h
-  ../adapters/gba/pokemon-unbound/unbound_adapter.cpp
+  ../adapters/gba/gen3/gen3_adapter.h
+  ../adapters/gba/gen3/gen3_adapter.cpp
+  games/profile.h
+  games/catalog.cpp
+  games/catalog.h
   networking/session.cpp
   networking/session.h
   networking/websocket_client.cpp
@@ -36,9 +39,11 @@ add_library(ppw_client_core STATIC
   rendering/sprite_extractor.h
   rendering/sprite_overlay.cpp
   rendering/sprite_overlay.h)
+qt6_add_resources(CATALOG_RESOURCES games/catalog.qrc)
+target_sources(ppw_client_core PRIVATE ${CATALOG_RESOURCES})
 target_include_directories(ppw_client_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/.. ${CMAKE_CURRENT_SOURCE_DIR} ${MGBA_INCLUDE_DIR})
 target_compile_definitions(ppw_client_core PUBLIC ENABLE_VFS ENABLE_DIRECTORIES)
-target_link_libraries(ppw_client_core PUBLIC Qt6::Core Qt6::Network Qt6::WebSockets ${MGBA_LIBRARY} pthread)
+target_link_libraries(ppw_client_core PUBLIC Qt6::Core Qt6::Gui Qt6::Network Qt6::WebSockets ${MGBA_LIBRARY} pthread)
 
 qt6_wrap_ui(MAIN_WINDOW_UI_H ui/MainWindow.ui)
 qt6_add_resources(THEME_RESOURCES ui/theme.qrc)
@@ -67,15 +72,19 @@ add_executable(websocket_client_test ../tests/client/websocket_client_test.cpp)
 target_link_libraries(websocket_client_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME websocket_client_test COMMAND websocket_client_test)
 
-add_executable(unbound_adapter_test ../tests/adapters/unbound_adapter_test.cpp)
-target_link_libraries(unbound_adapter_test PRIVATE ppw_client_core Qt6::Test)
-add_test(NAME unbound_adapter_test COMMAND unbound_adapter_test)
+add_executable(gen3_adapter_test ../tests/adapters/gen3_adapter_test.cpp)
+target_link_libraries(gen3_adapter_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME gen3_adapter_test COMMAND gen3_adapter_test)
 
 add_executable(sprite_overlay_test ../tests/client/sprite_overlay_test.cpp rendering/name_labels.cpp)
 target_link_libraries(sprite_overlay_test PRIVATE ppw_client_core Qt6::Gui Qt6::Test)
 add_test(NAME sprite_overlay_test COMMAND sprite_overlay_test)
 # Dibuja texto: necesita QGuiApplication, pero no una pantalla.
 set_tests_properties(sprite_overlay_test PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
+
+add_executable(catalog_test ../tests/client/catalog_test.cpp)
+target_link_libraries(catalog_test PRIVATE ppw_client_core Qt6::Gui Qt6::Test)
+add_test(NAME catalog_test COMMAND catalog_test)
 
 add_executable(patch_test ../tests/client/patch_test.cpp)
 target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)

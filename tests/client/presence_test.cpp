@@ -7,7 +7,7 @@
 
 #include <string>
 
-#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "adapters/gba/gen3/gen3_adapter.h"
 #include "client/networking/session.h"
 #include "client/rendering/remote_players.h"
 

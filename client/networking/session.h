@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <string>
 
-#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "adapters/gba/gen3/gen3_adapter.h"
 
 struct PlayerState {
     std::string player_id;

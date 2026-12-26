@@ -1,0 +1,49 @@
+#ifndef PPW_CLIENT_GAMES_PROFILE_H
+#define PPW_CLIENT_GAMES_PROFILE_H
+
+#include <QColor>
+#include <QString>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "adapters/gba/gen3/gen3_adapter.h"
+
+// De dónde sale el cuadro quieto de un modo.
+enum class StandFrames {
+    Sheet, // cuadros 0, 1 y 2 del gráfico: abajo, arriba, izquierda
+    None,  // comparte los de otro modo (correr usa los de caminar)
+    Anim,  // el último cuadro de cada animación (p. ej. pesca)
+};
+
+struct PlayerModeSprites {
+    std::string mode; // walk, run, mach_bike, acro_bike, surf, field_move, fishing
+    uint32_t maleEntry = 0;
+    uint32_t femaleEntry = 0;
+    uint32_t anim = 0; // animación hacia abajo; le siguen arriba, izquierda y derecha
+    bool directional = true;
+    StandFrames stand = StandFrames::Sheet;
+};
+
+struct PlayerSprites {
+    uint32_t gfxTable = 0;
+    uint32_t paletteTable = 0;
+    uint32_t surfMountTemplate = 0;
+    uint16_t surfMountPaletteTag = 0; // 0: la que diga la plantilla
+    std::vector<PlayerModeSprites> modes;
+};
+
+// Todo lo que el cliente necesita saber de una ROM concreta.
+struct GameProfile {
+    QString id;      // package_id que se envía al servidor
+    QString name;    // nombre que ve el jugador
+    QString version; // package_version
+    QString sha256;  // ROM que se ejecuta
+    QString baseSha256; // ROM original, si se obtiene aplicando un parche
+    QString savePrefix;
+    QColor color;    // distintivo en la lista de salas
+    GameMemory memory;
+    PlayerSprites sprites;
+};
+
+#endif

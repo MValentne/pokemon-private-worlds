@@ -1,4 +1,7 @@
 #include <QtTest/QtTest>
+#include <QWebSocket>
+#include <QWebSocketServer>
+#include <memory>
 
 #include <QHostAddress>
 #include <QJsonDocument>
@@ -13,6 +16,19 @@ class WebSocketClientTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void TestDestroyingAConnectedClientLeavesNoTimerBehind() {
+        QWebSocketServer server("test", QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        auto client = std::make_unique<WebSocketClient>();
+        client->connectToServer(server.serverUrl(), "Ash", "password123", false);
+        QTRY_VERIFY(client->isConnected());
+        // Si el socket avisa su cierre durante la destrucción, se rearma el
+        // reintento sobre un temporizador que ya no existe.
+        QSignalSpy closed(client.get(), &WebSocketClient::disconnected);
+        client.reset();
+        QCOMPARE(closed.size(), 0);
+    }
+
     void TestRejectedLoginClosesTransportWithoutRetrying() {
         QWebSocketServer server(QStringLiteral("auth test"), QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));

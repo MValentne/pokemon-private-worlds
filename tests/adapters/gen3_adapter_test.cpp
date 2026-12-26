@@ -4,7 +4,7 @@
 #include <cstring>
 #include <string>
 
-#include "adapters/gba/pokemon-unbound/unbound_adapter.h"
+#include "adapters/gba/gen3/gen3_adapter.h"
 
 namespace {
 
@@ -44,23 +44,43 @@ private:
 
 } // namespace
 
-class UnboundAdapterTest : public QObject {
+const GameMemory kUnbound{0x03005008, 0x0300500C, 0x03003118, true};
+const GameMemory kEmerald{0x03005D8C, 0x03005D90, 0x030022EC, false};
+const std::string kHash(64, 'b');
+
+class Gen3AdapterTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void TestEmeraldUsesItsOwnAddressesAndRunsOnlyWithB() {
+        FixtureMemory mem;
+        mem.set32(kEmerald.saveBlock1Ptr, 0x02025A00);
+        mem.set16(0x02025A00, 3);
+        mem.set16(0x02025A00 + 2, 9);
+        mem.set8(0x02025A00 + 4, 1);
+        mem.set16(kEmerald.heldKeys, 0x0080); // DOWN
+        Gen3Adapter adapter(mem, kEmerald, kHash);
+        GameState s = adapter.readGameState();
+        QVERIFY(s.valid);
+        QCOMPARE(s.x, static_cast<uint16_t>(3));
+        QCOMPARE(s.avatar_mode, std::string("walk"));
+        mem.set16(kEmerald.heldKeys, 0x0082); // DOWN + B
+        QCOMPARE(adapter.readGameState().avatar_mode, std::string("run"));
+    }
+
     void TestAdapterReadsKnownStateFromFixture() {
         FixtureMemory mem;
-        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK1_PTR, 0x0202552C);
-        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK2_PTR, 0x02024588);
+        mem.set32(kUnbound.saveBlock1Ptr, 0x0202552C);
+        mem.set32(kUnbound.saveBlock2Ptr, 0x02024588);
         mem.set16(0x0202552C + 0x00, 8);
         mem.set16(0x0202552C + 0x02, 4);
         mem.set8(0x0202552C + 0x04, 31); // mapGroup
         mem.set8(0x0202552C + 0x05, 5);  // mapNum
         mem.set8(0x0202552C + 0x06, 0xFF);
         mem.set8(0x02024588 + 0x08, 1);  // SaveBlock2.playerGender = female
-        mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0010); // RIGHT
+        mem.set16(kUnbound.heldKeys, 0x0010); // RIGHT
 
-        UnboundAdapter adapter(mem);
+        Gen3Adapter adapter(mem, kUnbound, kHash);
         const GameState s = adapter.readGameState();
         QVERIFY(s.valid);
         QCOMPARE(s.map_id, static_cast<uint32_t>((31u << 8) | 5u));
@@ -71,9 +91,9 @@ private slots:
         QCOMPARE(s.avatar_mode, std::string("run"));
         QCOMPARE(s.gender, std::string("female"));
 
-        mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0012); // RIGHT + B
+        mem.set16(kUnbound.heldKeys, 0x0012); // RIGHT + B
         QCOMPARE(adapter.readGameState().avatar_mode, std::string("walk"));
-        mem.set16(UnboundAdapter::ADDR_HELD_KEYS, 0x0002); // B sin dirección mantiene idle visual
+        mem.set16(kUnbound.heldKeys, 0x0002); // B sin dirección mantiene idle visual
         QCOMPARE(adapter.readGameState().avatar_mode, std::string("walk"));
 
         mem.set8(0x02024588 + 0x08, 0); // male
@@ -82,11 +102,11 @@ private slots:
 
     void TestAdapterMarksInvalidWhenOutOfRange() {
         FixtureMemory mem;
-        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK1_PTR, 0x00000000); // fuera de EWRAM
-        UnboundAdapter adapter(mem);
+        mem.set32(kUnbound.saveBlock1Ptr, 0x00000000); // fuera de EWRAM
+        Gen3Adapter adapter(mem, kUnbound, kHash);
         QVERIFY(!adapter.readGameState().valid);
 
-        mem.set32(UnboundAdapter::ADDR_SAVE_BLOCK1_PTR, 0x0202552C);
+        mem.set32(kUnbound.saveBlock1Ptr, 0x0202552C);
         mem.set16(0x0202552C + 0x00, 0xFFFF); // X fuera de rango
         mem.set8(0x0202552C + 0x04, 31);
         mem.set8(0x0202552C + 0x05, 5);
@@ -95,9 +115,9 @@ private slots:
 
     void TestAdapterRejectsUnknownROMHash() {
         FixtureMemory mem;
-        UnboundAdapter adapter(mem);
-        QVERIFY(adapter.isCompatible(UnboundAdapter::SUPPORTED_ROM_SHA256));
-        std::string upper = UnboundAdapter::SUPPORTED_ROM_SHA256;
+        Gen3Adapter adapter(mem, kUnbound, kHash);
+        QVERIFY(adapter.isCompatible(kHash));
+        std::string upper = kHash;
         for (char& c : upper) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
         QVERIFY(adapter.isCompatible(upper));
         QVERIFY(!adapter.isCompatible(std::string(64, '0')));
@@ -105,5 +125,5 @@ private slots:
     }
 };
 
-QTEST_MAIN(UnboundAdapterTest)
-#include "unbound_adapter_test.moc"
+QTEST_MAIN(Gen3AdapterTest)
+#include "gen3_adapter_test.moc"

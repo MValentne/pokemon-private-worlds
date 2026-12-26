@@ -89,3 +89,9 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 ## Alcance de la prueba
 
 La UI prepara (UPS) o abre la ROM resultante y la verifica. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas ni la prueba de TLS detrás de un proxy.
+
+## Varios juegos
+
+1. En una ventana carga Unbound y crea una sala; en otra carga Emerald y crea la suya.
+2. En **Salas**, cada una debe mostrar su juego. La del otro juego no deja entrar y el botón dice qué ROM necesita.
+3. Carga la ROM que pide: la ventana sale de su sala anterior y ahora puede entrar.

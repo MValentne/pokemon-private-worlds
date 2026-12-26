@@ -1,0 +1,46 @@
+#include <QtTest/QtTest>
+#include <QSet>
+
+#include "client/games/catalog.h"
+
+class CatalogTest : public QObject {
+    Q_OBJECT
+private slots:
+    void TestBundledCatalogDescribesEveryGameCompletely() {
+        const auto& games = gameCatalog();
+        QVERIFY(games.size() >= 2);
+        QSet<QString> ids, hashes, saves;
+        for (const auto& game : games) {
+            QCOMPARE(game.sha256.size(), 64);
+            QVERIFY2(!game.name.isEmpty() && !game.version.isEmpty() && game.color.isValid(), qPrintable(game.id));
+            QVERIFY(game.memory.saveBlock1Ptr && game.memory.saveBlock2Ptr && game.memory.heldKeys);
+            QVERIFY(game.sprites.gfxTable && game.sprites.paletteTable && !game.sprites.modes.empty());
+            ids.insert(game.id); hashes.insert(game.sha256); saves.insert(game.savePrefix);
+        }
+        QCOMPARE(ids.size(), static_cast<qsizetype>(games.size()));
+        QCOMPARE(hashes.size(), static_cast<qsizetype>(games.size()));
+        QCOMPARE(saves.size(), static_cast<qsizetype>(games.size()));
+    }
+
+    void TestGamesAreFoundByRomHash() {
+        const auto* emerald = findGameBySha256("A9DEC84DFE7F62AB2220BAFAEF7479DA0929D066ECE16A6885F6226DB19085AF");
+        QVERIFY(emerald != nullptr);
+        QCOMPARE(emerald->id, QString("pokemon_emerald"));
+        QVERIFY(emerald->baseSha256.isEmpty());
+        QVERIFY(!emerald->memory.runsByDefault);
+        const auto* unbound = findGameBySha256("7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7");
+        QVERIFY(unbound != nullptr);
+        QCOMPARE(unbound->savePrefix, QString("unbound")); // no perder partidas ya hechas
+        QCOMPARE(unbound->baseSha256.size(), 64);
+        QVERIFY(findGameBySha256(QString(64, 'a')) == nullptr);
+        QVERIFY(findGameBySha256(QString()) == nullptr);
+    }
+
+    void TestAnIncompleteEntryIsIgnored() {
+        const auto games = parseGameCatalog(R"({"families":{},"games":[{"id":"x","name":"X","sha256":"12"}]})");
+        QVERIFY(games.empty());
+    }
+};
+
+QTEST_GUILESS_MAIN(CatalogTest)
+#include "catalog_test.moc"

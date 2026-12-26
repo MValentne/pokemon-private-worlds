@@ -76,6 +76,13 @@ WebSocketClient::WebSocketClient(QObject* parent) : QObject(parent) {
     });
 }
 
+WebSocketClient::~WebSocketClient() {
+    // socket_ se destruye después que reconnectTimer_ y al cerrarse avisaría
+    // "desconectado", que volvería a arrancar un temporizador ya destruido.
+    socket_.disconnect(this);
+    reconnectTimer_.stop();
+}
+
 void WebSocketClient::connectToServer(const QUrl& url, const QString& playerName,
                                       const QString& password, bool createAccount,
                                       const QString& passwordConfirmation) {
@@ -101,11 +108,12 @@ void WebSocketClient::disconnectFromServer() {
 bool WebSocketClient::isConnected() const { return socket_.state() == QAbstractSocket::ConnectedState; }
 void WebSocketClient::requestRooms() { sendEnvelope(QStringLiteral("GET_SERVERS")); }
 
-void WebSocketClient::createRoom(const QString& name, const QString& resultSHA256) {
+void WebSocketClient::createRoom(const QString& name, const QString& packageID,
+                                 const QString& packageVersion, const QString& resultSHA256) {
     sendEnvelope(QStringLiteral("CREATE_ROOM"), {
         {QStringLiteral("name"), name},
-        {QStringLiteral("package_id"), QStringLiteral("pokemon_unbound")},
-        {QStringLiteral("package_version"), QStringLiteral("2.1.1+")},
+        {QStringLiteral("package_id"), packageID},
+        {QStringLiteral("package_version"), packageVersion},
         {QStringLiteral("result_sha256"), resultSHA256},
         {QStringLiteral("max_players"), 32}
     });

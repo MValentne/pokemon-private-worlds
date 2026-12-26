@@ -3,7 +3,7 @@
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
 > **Estado:** prototipo local funcional con dos clientes; faltan validación manual de guardados, validación remota y empaquetado
-> **Primer juego objetivo:** Pokémon Unbound (GBA, Generación III)
+> **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
 
@@ -16,6 +16,7 @@ No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye R
 - **Mundo compartido, partidas individuales:** la posición y el movimiento se sincronizan; el progreso, los NPC y los eventos son propios de cada jugador.
 - **Cuentas:** crea una cuenta con nombre y contraseña confirmada, o inicia sesión; el servidor conserva un hash de contraseña con salt y requiere TLS para conexiones externas.
 - **Salas propias:** la pantalla **Mis salas** muestra las salas de la cuenta; su creador puede renombrarlas, cambiar el cupo o eliminarlas. Los nombres son únicos por servidor, sin distinguir mayúsculas. Otros jugadores pueden entrar, pero no administrarlas.
+- **Varios juegos:** cada ROM se reconoce por su hash; la lista muestra a qué juego pertenece cada sala y solo deja entrar con esa ROM cargada.
 - **Paquetes versionados:** cada sala exige un hash SHA-256 exacto. El cliente puede generar la ROM resultante a partir de tu ROM base y tu parche `.ups` (**Preparar ROM…**) y la comprueba localmente antes de entrar.
 
 ## Stack elegido (Opción A)

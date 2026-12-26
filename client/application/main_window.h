@@ -47,15 +47,13 @@
 #include "client/ui/scene.h"
 #include "ui_MainWindow.h"
 #include "client/emulator/core.h"
+#include "client/games/catalog.h"
 #include "client/networking/session.h"
 #include "client/networking/websocket_client.h"
 #include "client/package-manager/patch.h"
 #include "client/package-manager/verify.h"
 
 namespace {
-constexpr auto kBaseSHA256 = "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac";
-constexpr auto kResultSHA256 = "7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7";
-constexpr auto kPackageVersion = "2.1.1+";
 }
 
 class MainWindow : public QMainWindow {
@@ -121,7 +119,12 @@ public:
         elapsed_.start();
     }
 
-    ~MainWindow() override { delete ui_; }
+    ~MainWindow() override {
+        // El socket avisa su cierre al destruirse, cuando la interfaz ya no está.
+        frameTimer_.stop();
+        network_.disconnect(this);
+        delete ui_;
+    }
 
 protected:
     void closeEvent(QCloseEvent* event) override {
@@ -173,6 +176,7 @@ private:
         header->addWidget(back);
         auto* heading = new QLabel(title, this);
         heading->setObjectName(QStringLiteral("heading"));
+        lastHeading_ = heading;
         header->addWidget(heading, 1);
         layout->addLayout(header);
         return header;
@@ -284,7 +288,7 @@ private:
     void buildRomPage() {
         auto* layout = addPanel(ui_->pageRom, 440);
         addHeader(layout, tr("ROM"), QStringLiteral("backFromRom"));
-        addHint(layout, tr("La ROM resultante se valida localmente por SHA-256; los guardados permanecen en este equipo."));
+        addHint(layout, tr("Se reconoce por su SHA-256. Juegos soportados: %1. Los guardados permanecen en este equipo.").arg(supportedGames()));
         romPath_ = new QLineEdit(this);
         romPath_->setReadOnly(true);
         romPath_->setPlaceholderText(tr("Ninguna ROM cargada"));
@@ -367,6 +371,7 @@ private:
         auto* layout = qobject_cast<QVBoxLayout*>(ui_->pageGame->layout());
         layout->setContentsMargins(12, 8, 12, 4);
         addHeader(layout, tr("Juego"), QStringLiteral("backFromGame"));
+        gameHeading_ = lastHeading_;
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
@@ -425,10 +430,16 @@ private:
         registerButton_->setEnabled(!authenticated_);
         offlineButton_->setText(authenticated_ ? tr("← Menú") : tr("Continuar sin sesión"));
 
-        roomsHint_->setText(romLoaded_ ? tr("Elige una sala y pulsa Entrar (o doble clic).")
-                                       : tr("Carga la ROM verificada para crear una sala o entrar."));
-        goToRom_->setVisible(!romLoaded_);
-        joinButton_->setEnabled(authenticated_ && romLoaded_ && rooms_->currentItem() != nullptr);
+        roomsHint_->setText(game_ ? tr("Tienes cargado %1: puedes entrar a sus salas.").arg(game_->name)
+                                  : tr("Carga una ROM verificada para crear una sala o entrar."));
+        const auto* selected = rooms_->currentItem();
+        const bool mismatched = selected && !canJoin(selected);
+        goToRom_->setVisible(!romLoaded_ || mismatched);
+        joinButton_->setEnabled(authenticated_ && canJoin(selected));
+        if (!mismatched) joinButton_->setText(tr("Entrar a la sala"));
+        else if (!selected->data(kKnownRole).toBool()) joinButton_->setText(tr("Juego no compatible"));
+        else joinButton_->setText(tr("Necesita %1").arg(selected->data(kGameRole).toString()));
+        createWorldButton_->setText(game_ ? tr("Crear sala de %1").arg(game_->name) : tr("Crear mundo"));
     }
 
     bool eventFilter(QObject* watched, QEvent* event) override {
@@ -614,7 +625,18 @@ private:
         const QString basePath = QFileDialog::getOpenFileName(this, tr("Elegir tu ROM base (sin parchear)"), {},
                                                               tr("Archivos GBA (*.gba);;Todos los archivos (*)"));
         if (basePath.isEmpty()) return;
-        const QString patchPath = QFileDialog::getOpenFileName(this, tr("Elegir tu parche de Unbound"),
+        // La ROM base dice qué juego se puede generar a partir de ella.
+        const QString baseHash = fileSha256(basePath);
+        const GameProfile* game = nullptr;
+        for (const auto& candidate : gameCatalog()) {
+            if (candidate.baseSha256 == baseHash) game = &candidate;
+        }
+        if (!game) {
+            QMessageBox::warning(this, tr("No se pudo preparar la ROM"),
+                                 tr("Ningún juego soportado se genera a partir de esta ROM. Si es una ROM original, ábrela con «Abrir ROM…»."));
+            return;
+        }
+        const QString patchPath = QFileDialog::getOpenFileName(this, tr("Elegir tu parche de %1").arg(game->name),
                                                                QFileInfo(basePath).absolutePath(),
                                                                tr("Parches UPS (*.ups);;Todos los archivos (*)"));
         if (patchPath.isEmpty()) return;
@@ -627,36 +649,52 @@ private:
             return;
         }
         const QString outPath = romDirectory.filePath(
-            QStringLiteral("unbound-%1.gba").arg(QString::fromLatin1(kResultSHA256).left(12)));
+            QStringLiteral("%1-%2.gba").arg(game->savePrefix, game->sha256.left(12)));
         QApplication::setOverrideCursor(Qt::WaitCursor);
-        const PatchStatus status = applyUPSPatch(basePath, patchPath, outPath, kBaseSHA256, kResultSHA256);
+        const PatchStatus status = applyUPSPatch(basePath, patchPath, outPath,
+                                                 game->baseSha256.toStdString(), game->sha256.toStdString());
         QApplication::restoreOverrideCursor();
         if (status != PatchStatus::Ok) {
-            QMessageBox::warning(this, tr("No se pudo preparar la ROM"), patchErrorMessage(status));
+            QMessageBox::warning(this, tr("No se pudo preparar la ROM"), patchErrorMessage(status, *game));
             return;
         }
         loadVerifiedROM(outPath);
     }
 
-    static QString patchErrorMessage(PatchStatus status) {
+    static QString patchErrorMessage(PatchStatus status, const GameProfile& game) {
+        const QString label = QStringLiteral("%1 %2").arg(game.name, game.version);
         switch (status) {
         case PatchStatus::BaseUnreadable: return tr("No se pudo leer la ROM base. Revisa que el archivo exista y sea una ROM GBA.");
-        case PatchStatus::BaseMismatch: return tr("La ROM base no es la que requiere Unbound %1 (SHA-256 distinto). Elige la copia original sin parchear.").arg(kPackageVersion);
+        case PatchStatus::BaseMismatch: return tr("La ROM base no es la que requiere %1 (SHA-256 distinto). Elige la copia original sin parchear.").arg(label);
         case PatchStatus::PatchUnreadable: return tr("No se pudo leer el parche.");
         case PatchStatus::UnsupportedFormat: return tr("Formato de parche no soportado: se requiere un archivo .ups.");
         case PatchStatus::CorruptPatch: return tr("El parche está dañado o no corresponde a esta ROM base. Vuelve a obtenerlo.");
-        case PatchStatus::ResultMismatch: return tr("El parche se aplicó, pero el resultado no es Unbound %1. Revisa la versión del parche.").arg(kPackageVersion);
+        case PatchStatus::ResultMismatch: return tr("El parche se aplicó, pero el resultado no es %1. Revisa la versión del parche.").arg(label);
         case PatchStatus::WriteFailed: return tr("No se pudo guardar la ROM preparada. Revisa permisos y espacio disponible.");
         case PatchStatus::Ok: break;
         }
         return {};
     }
 
+    static QString fileSha256(const QString& path) {
+        QFile file(path);
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        if (!file.open(QIODevice::ReadOnly) || !hash.addData(&file)) return {};
+        return QString::fromLatin1(hash.result().toHex());
+    }
+
+    static QString supportedGames() {
+        QStringList names;
+        for (const auto& game : gameCatalog()) names << QStringLiteral("%1 %2").arg(game.name, game.version);
+        return names.join(QStringLiteral(", "));
+    }
+
+    // Identifica la ROM por su hash exacto y la carga con el perfil del juego.
     void loadVerifiedROM(const QString& path) {
-        PackageVerifier verifier;
-        if (!verifier.matches(path.toStdString(), kResultSHA256)) {
-            QMessageBox::warning(this, tr("SHA-256 incorrecto"),
-                                 tr("La ROM no coincide con el SHA-256 del paquete Unbound %1. La emulación y el ingreso a salas quedan bloqueados.").arg(kPackageVersion));
+        const GameProfile* game = findGameBySha256(fileSha256(path));
+        if (!game) {
+            QMessageBox::warning(this, tr("ROM no soportada"),
+                                 tr("La ROM no coincide con ningún juego soportado (%1). La emulación y el ingreso a salas quedan bloqueados.").arg(supportedGames()));
             return;
         }
         if (!requireProfile()) return;
@@ -671,30 +709,49 @@ private:
         const QByteArray profileHash = QCryptographicHash::hash(
             profile.toUtf8(), QCryptographicHash::Sha256).toHex().left(16);
         const QString savePath = QDir(saveDirectory).filePath(
-            QStringLiteral("unbound-%1-%2.sav")
-                .arg(QString::fromLatin1(profileHash), QString::fromLatin1(kResultSHA256).left(12)));
-        if (!emulator_.loadROM(path.toStdString(), savePath.toStdString())) {
+            QStringLiteral("%1-%2-%3.sav")
+                .arg(game->savePrefix, QString::fromLatin1(profileHash), game->sha256.left(12)));
+        // Cambiar de juego saca de la sala: era de la ROM anterior.
+        if (joinedRoom_ && game_ != game) leaveCurrentRoom();
+        if (!emulator_.loadROM(path.toStdString(), savePath.toStdString(), &game->sprites)) {
             QMessageBox::warning(this, tr("No se pudo cargar"),
                                  tr("mGBA no pudo cargar la ROM o el guardado local no coincide con el formato esperado. El archivo de guardado se conservó."));
             return;
         }
+        game_ = game;
         romPath_->setText(path);
         romLoaded_ = true;
-        adapter_ = std::make_unique<UnboundAdapter>(emulator_);
+        keys_ = 0;
+        camera_ = CameraTracker{};
+        adapter_ = std::make_unique<Gen3Adapter>(emulator_, game->memory, game->sha256.toStdString());
         createWorldButton_->setEnabled(authenticated_);
+        gameHeading_->setText(tr("Juego · %1").arg(game->name));
+        refreshRoomItems();
         updateMenu();
         showPage(ui_->pageGame);
-        ui_->statusbar->showMessage(tr("ROM verificada: SHA-256 coincide con el paquete Unbound %1.").arg(kPackageVersion), 5000);
+        ui_->statusbar->showMessage(tr("ROM verificada: %1 %2.").arg(game->name, game->version), 5000);
+    }
+
+    void leaveCurrentRoom() {
+        if (network_.isConnected()) network_.leaveRoom();
+        joinedRoom_ = false;
+        activeRoomID_.clear();
+        session_.reset();
+        remotePlayers_ = RemotePlayerLayer{};
     }
 
     void createRoom() {
-        if (!romLoaded_ || !authenticated_) return;
-        network_.createRoom(roomName_->text().trimmed(), QString::fromLatin1(kResultSHA256));
+        if (!romLoaded_ || !authenticated_ || !game_) return;
+        network_.createRoom(roomName_->text().trimmed(), game_->id, game_->version, game_->sha256);
     }
 
     void joinRoom(QListWidgetItem* item) {
-        if (!authenticated_ || !romLoaded_ || !item) return;
-        network_.joinRoom(item->data(Qt::UserRole).toString(), QString::fromLatin1(kResultSHA256));
+        if (!authenticated_ || !item) return;
+        if (!canJoin(item)) {
+            ui_->statusbar->showMessage(tr("Para entrar carga la ROM de esa sala: %1.").arg(item->data(kGameRole).toString()), 7000);
+            return;
+        }
+        network_.joinRoom(item->data(Qt::UserRole).toString(), game_->sha256);
     }
 
     void sendChat() {
@@ -775,19 +832,58 @@ private:
         }
     }
 
+    static constexpr int kGameRole = Qt::UserRole + 5;
+    static constexpr int kHashRole = Qt::UserRole + 6;
+    static constexpr int kKnownRole = Qt::UserRole + 7;
+    static constexpr int kLabelRole = Qt::UserRole + 8;
+
+    bool canJoin(const QListWidgetItem* item) const {
+        return item && romLoaded_ && game_ &&
+               item->data(kHashRole).toString().compare(game_->sha256, Qt::CaseInsensitive) == 0;
+    }
+
+    static QIcon gameBadge(const QColor& color) {
+        QPixmap badge(12, 12);
+        badge.fill(color);
+        return QIcon(badge);
+    }
+
     void addRoomItem(QListWidget* list, const QJsonObject& room) {
         const QString name = room.value(QStringLiteral("name")).toString();
         const QString owner = room.value(QStringLiteral("owner_name")).toString();
-        auto* item = new QListWidgetItem(QStringLiteral("%1  (%2/%3)")
-            .arg(name)
-            .arg(room.value(QStringLiteral("players")).toInt())
-            .arg(room.value(QStringLiteral("max_players")).toInt()), list);
+        const QString hash = room.value(QStringLiteral("result_sha256")).toString();
+        // El hash manda: el nombre del paquete lo declara quien creó la sala.
+        const GameProfile* game = findGameBySha256(hash);
+        const QString label = game ? QStringLiteral("%1 %2").arg(game->name, game->version)
+                                   : tr("ROM desconocida (%1)").arg(room.value(QStringLiteral("package_id")).toString());
+        auto* item = new QListWidgetItem(gameBadge(game ? game->color : QColor(QStringLiteral("#8d7590"))), QString(), list);
         item->setData(Qt::UserRole, room.value(QStringLiteral("id")).toString());
         item->setData(Qt::UserRole + 1, name);
         item->setData(Qt::UserRole + 2, owner);
         item->setData(Qt::UserRole + 3, room.value(QStringLiteral("players")).toInt());
         item->setData(Qt::UserRole + 4, room.value(QStringLiteral("max_players")).toInt());
+        item->setData(kGameRole, game ? game->name : label);
+        item->setData(kHashRole, hash);
+        item->setData(kKnownRole, game != nullptr);
+        item->setData(kLabelRole, label);
+        describeRoom(item);
         if (!owner.isEmpty()) item->setToolTip(tr("Sala de %1").arg(owner));
+    }
+
+    // Segunda línea: el juego de la sala y si sirve la ROM cargada.
+    void describeRoom(QListWidgetItem* item) {
+        item->setText(QStringLiteral("%1  (%2/%3)\n%4%5")
+                          .arg(item->data(Qt::UserRole + 1).toString())
+                          .arg(item->data(Qt::UserRole + 3).toInt())
+                          .arg(item->data(Qt::UserRole + 4).toInt())
+                          .arg(item->data(kLabelRole).toString(),
+                               canJoin(item) ? tr("  ·  lista para entrar") : QString()));
+    }
+
+    void refreshRoomItems() {
+        for (QListWidget* list : {rooms_, myRooms_}) {
+            for (int i = 0; i < list->count(); ++i) describeRoom(list->item(i));
+        }
     }
 
 public:
@@ -827,7 +923,7 @@ public:
             updateMenu();
         } else if (type == QStringLiteral("ROOM_CREATED")) {
             const auto room = payload.value(QStringLiteral("room")).toObject();
-            network_.joinRoom(room.value(QStringLiteral("id")).toString(), QString::fromLatin1(kResultSHA256));
+            if (game_) network_.joinRoom(room.value(QStringLiteral("id")).toString(), game_->sha256);
             network_.requestRooms();
         } else if (type == QStringLiteral("ROOM_UPDATED")) {
             ui_->statusbar->showMessage(tr("Sala actualizada."), 5000);
@@ -943,7 +1039,10 @@ private:
     Ui::MainWindow* ui_;
     WebSocketClient network_;
     EmulatorCore emulator_;
-    std::unique_ptr<UnboundAdapter> adapter_;
+    std::unique_ptr<Gen3Adapter> adapter_;
+    const GameProfile* game_ = nullptr;
+    QLabel* gameHeading_ = nullptr;
+    QLabel* lastHeading_ = nullptr;
     RemotePlayerLayer remotePlayers_;
     CameraTracker camera_;
     Session session_;

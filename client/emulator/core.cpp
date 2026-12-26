@@ -63,7 +63,8 @@ EmulatorCore::~EmulatorCore() {
     }
 }
 
-bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath) {
+bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath,
+                           const PlayerSprites* sprites) {
     if (!core_ || !std::filesystem::is_regular_file(path)) {
         return false;
     }
@@ -97,12 +98,11 @@ bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath)
     loaded_ = true;
     // Precarga ambos géneros y las 4 direcciones directamente desde la ROM local
     // (sin assets en el repo). Si falla, se mantiene fallback al atlas OAM/avatar.
-    GbaSpriteExtractor::loadPlayerModesFromROM(*this,
-                                               UnboundAdapter::ADDR_GFX_TABLE,
-                                               UnboundAdapter::ADDR_PAL_TABLE,
-                                               spriteAtlas_);
-    GbaSpriteExtractor::loadSurfMount(*this, UnboundAdapter::ADDR_SURF_MOUNT_TEMPLATE,
-                                      UnboundAdapter::ADDR_PAL_TABLE, spriteAtlas_);
+    if (sprites) {
+        GbaSpriteExtractor::loadPlayerModesFromROM(*this, *sprites, spriteAtlas_);
+        GbaSpriteExtractor::loadSurfMount(*this, sprites->surfMountTemplate, sprites->paletteTable,
+                                          spriteAtlas_, sprites->surfMountPaletteTag);
+    }
     return true;
 }
 

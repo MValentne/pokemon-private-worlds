@@ -11,6 +11,7 @@ namespace {
 uint64_t stepMs(const std::string& avatarMode) {
     if (avatarMode == "run" || avatarMode == "surf") return 128;
     if (avatarMode == "mach_bike") return 64;
+    if (avatarMode == "acro_bike") return 171; // 6 casillas/s en pokeemerald
     return 256;
 }
 

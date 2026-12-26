@@ -1,0 +1,48 @@
+{
+  "families": {
+    "unbound": [
+      {"mode": "walk", "male": 0, "female": 7, "anim": 4},
+      {"mode": "run", "male": 0, "female": 7, "anim": 20, "stand": "none"},
+      {"mode": "mach_bike", "male": 1, "female": 8, "anim": 8},
+      {"mode": "surf", "male": 2, "female": 9, "anim": 0},
+      {"mode": "field_move", "male": 3, "female": 10, "anim": 0, "directional": false},
+      {"mode": "fishing", "male": 4, "female": 11, "anim": 0}
+    ],
+    "emerald": [
+      {"mode": "walk", "male": 0, "female": 89, "anim": 4},
+      {"mode": "run", "male": 0, "female": 89, "anim": 20, "stand": "none"},
+      {"mode": "mach_bike", "male": 1, "female": 90, "anim": 8},
+      {"mode": "acro_bike", "male": 63, "female": 91, "anim": 4},
+      {"mode": "surf", "male": 2, "female": 92, "anim": 0},
+      {"mode": "field_move", "male": 3, "female": 93, "anim": 0, "directional": false},
+      {"mode": "fishing", "male": 137, "female": 138, "anim": 0, "stand": "anim"}
+    ]
+  },
+  "games": [
+    {
+      "id": "pokemon_unbound",
+      "name": "Unbound",
+      "version": "2.1.1+",
+      "family": "unbound",
+      "sha256": "7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7",
+      "baseSha256": "3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac",
+      "savePrefix": "unbound",
+      "color": "#e98a86",
+      "runsByDefault": true,
+      "memory": {"saveBlock1Ptr": "0x03005008", "saveBlock2Ptr": "0x0300500C", "heldKeys": "0x03003118"},
+      "sprites": {"gfxTable": "0x088110E0", "paletteTable": "0x08EB9E9C", "surfMountTemplate": "0x083A556C"}
+    },
+    {
+      "id": "pokemon_emerald",
+      "name": "Emerald",
+      "version": "1.0 (USA, Europe)",
+      "family": "emerald",
+      "sha256": "a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af",
+      "savePrefix": "emerald",
+      "color": "#6fcf8f",
+      "runsByDefault": false,
+      "memory": {"saveBlock1Ptr": "0x03005D8C", "saveBlock2Ptr": "0x03005D90", "heldKeys": "0x030022EC"},
+      "sprites": {"gfxTable": "0x08505620", "paletteTable": "0x0850BBC8", "surfMountTemplate": "0x0850CBC4", "surfMountPaletteTag": "0x1100"}
+    }
+  ]
+}

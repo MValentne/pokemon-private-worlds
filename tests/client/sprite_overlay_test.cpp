@@ -13,11 +13,31 @@
 #include <map>
 #include <vector>
 
+#include "client/games/catalog.h"
 #include "client/rendering/remote_players.h"
 #include "client/rendering/sprite_extractor.h"
 #include "client/rendering/sprite_overlay.h"
 
 namespace {
+
+const GameProfile& unbound() { return *findGameById("pokemon_unbound"); }
+
+// Los modos de Unbound sobre tablas sintéticas en otra dirección.
+PlayerSprites unboundSprites(uint32_t gfxTable, uint32_t paletteTable) {
+    PlayerSprites sprites = unbound().sprites;
+    sprites.gfxTable = gfxTable;
+    sprites.paletteTable = paletteTable;
+    return sprites;
+}
+
+struct FixtureRom : IMemoryReader {
+    explicit FixtureRom(std::vector<uint8_t> data) : rom(std::move(data)) {}
+    uint32_t read8(uint32_t addr) override {
+        const size_t offset = addr - 0x08000000u;
+        return offset < rom.size() ? rom[offset] : 0u;
+    }
+    std::vector<uint8_t> rom;
+};
 
 FrameBuffer makeFrame(std::vector<uint32_t>& storage, int width, int height) {
     storage.assign(static_cast<size_t>(width) * static_cast<size_t>(height), 0u);
@@ -372,7 +392,7 @@ private slots:
     void TestAnimationCyclesFramesFromTheROMTables() {
         AnimatedRom reader;
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal), atlas));
 
         const uint32_t stand = frameColor(atlas.resolve("male", "down", "walk"));
         const uint32_t step = frameColor(atlas.animationFrame("male", "down", "walk", 0));
@@ -389,7 +409,7 @@ private slots:
     void TestSurfAndFieldMoveUseTheirOwnGraphicsEntries() {
         AnimatedRom reader;
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal), atlas));
         // Entrada 2 = surf y 3 = movimiento de campo (verificado en la ROM real).
         reader.showPlayer(2, 0, false);
         auto pose = GbaSpriteExtractor::readLocalPose(reader, atlas, "male");
@@ -404,7 +424,7 @@ private slots:
     void TestLocalPoseReportsRealFacingAndMode() {
         AnimatedRom reader;
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal), atlas));
 
         reader.showPlayer(0, 2, true); // quieto mirando al este
         auto pose = GbaSpriteExtractor::readLocalPose(reader, atlas, "male");
@@ -424,7 +444,7 @@ private slots:
     void TestOverlayAnimatesMovingRemotePlayers() {
         AnimatedRom reader;
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal), atlas));
 
         RemotePlayerLayer layer;
         layer.updateLocal(GameState{5, 8, 4, "down", "idle", true});
@@ -473,7 +493,7 @@ private slots:
         }
 
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, AnimatedRom::kGfx, AnimatedRom::kPal, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal), atlas));
         QVERIFY(GbaSpriteExtractor::loadSurfMount(reader, kTemplate, AnimatedRom::kPal, atlas));
         const uint32_t mount = frameColor(atlas.animationFrame("mount", "down", "surf", 0));
         QVERIFY(mount != 0u);
@@ -590,12 +610,41 @@ private slots:
         }
 
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, kGfxTable, kPalTable, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(kGfxTable, kPalTable), atlas));
         QVERIFY(atlas.hasPreloaded());
         QVERIFY(atlas.resolve("male", "down", "mach_bike") != nullptr);
         QVERIFY(atlas.resolve("female", "up", "surf") != nullptr);
         const SpriteSnapshot* bike = atlas.resolve("male", "down", "mach_bike");
         QVERIFY(bike->pixels != atlas.resolve("male", "down", "walk")->pixels);
+    }
+
+    void TestNarrowWalkingSpritesLoadEvenWhenTheGameReservesMoreSpace() {
+        // Emerald: el jugador a pie es 16x32 (256 bytes por cuadro) aunque su
+        // ficha declare 512.
+        std::vector<uint8_t> rom(0x1000, 0);
+        const auto put32 = [&](uint32_t at, uint32_t v) { for (int i = 0; i < 4; ++i) rom[at + i] = static_cast<uint8_t>(v >> (8 * i)); };
+        const auto put16 = [&](uint32_t at, uint16_t v) { rom[at] = v & 0xFF; rom[at + 1] = v >> 8; };
+        constexpr uint32_t kBase = 0x08000000;
+        put32(0x000, kBase + 0x100);            // tabla de gráficos
+        put16(0x102, 0x1100);                   // paletteTag
+        put16(0x106, 512);                      // size
+        put16(0x108, 16); put16(0x10A, 32);
+        put32(0x11C, kBase + 0x200);            // images
+        for (int f = 0; f < 3; ++f) { put32(0x200 + f * 8, kBase + 0x400 + f * 0x100); put16(0x204 + f * 8, 256); }
+        put32(0x300, kBase + 0x340); put16(0x304, 0x1100);
+        put16(0x342, 0x001F);                   // color 1
+        for (int b = 0; b < 0x300; ++b) rom[0x400 + b] = 0x11;
+        FixtureRom reader(rom);
+        PlayerSprites sprites;
+        sprites.gfxTable = kBase;
+        sprites.paletteTable = kBase + 0x300;
+        sprites.modes = {PlayerModeSprites{"walk", 0, 0, 4, true, StandFrames::Sheet}};
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, sprites, atlas));
+        const auto* down = atlas.resolve("female", "down", "walk");
+        QVERIFY(down != nullptr);
+        QCOMPARE(down->width, 16);
+        QCOMPARE(down->height, 32);
     }
 
     void TestLoadAndClassifyModesFromLocalUnboundROM() {
@@ -617,8 +666,7 @@ private slots:
         } reader(std::vector<uint8_t>(std::istreambuf_iterator<char>(input), {}));
 
         SpriteAtlas atlas;
-        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(
-            reader, UnboundAdapter::ADDR_GFX_TABLE, UnboundAdapter::ADDR_PAL_TABLE, atlas));
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unbound().sprites, atlas));
         static const char* const genders[] = {"male", "female"};
         static const char* const modes[] = {
             "walk", "run", "mach_bike", "surf", "field_move", "fishing"
@@ -643,7 +691,7 @@ private slots:
         }
 
         QVERIFY(GbaSpriteExtractor::loadSurfMount(
-            reader, UnboundAdapter::ADDR_SURF_MOUNT_TEMPLATE, UnboundAdapter::ADDR_PAL_TABLE, atlas));
+            reader, unbound().sprites.surfMountTemplate, unbound().sprites.paletteTable, atlas));
         for (const char* direction : directions) {
             QVERIFY(atlas.animationFrame("mount", direction, "surf", 0)->pixels !=
                     atlas.animationFrame("mount", direction, "surf", 900)->pixels);
