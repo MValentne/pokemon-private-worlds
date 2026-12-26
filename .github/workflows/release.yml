@@ -71,8 +71,8 @@ jobs:
           cp LICENSE dist/licencias/LICENSE.txt
           cp NOTICE.md infrastructure/windows/THIRD-PARTY.txt assets/ui/PixelifySans-OFL.txt dist/licencias/
           cp mgba-install/mGBA-LICENSE.txt dist/licencias/
-          curl -fsSL https://www.gnu.org/licenses/lgpl-3.0.txt -o dist/licencias/LGPL-3.0.txt
-          curl -fsSL https://www.gnu.org/licenses/gpl-3.0.txt -o dist/licencias/GPL-3.0.txt
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 https://www.gnu.org/licenses/lgpl-3.0.txt -o dist/licencias/LGPL-3.0.txt
+          curl -fsSL --retry 8 --retry-all-errors --retry-delay 15 https://www.gnu.org/licenses/gpl-3.0.txt -o dist/licencias/GPL-3.0.txt
       - name: Crear el instalador
         shell: pwsh
         run: |
