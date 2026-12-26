@@ -139,9 +139,29 @@ private:
             connect(back, &QPushButton::clicked, this, [this]() { showPage(ui_->pageMenu); });
             header->addWidget(back);
         }
-        header->addWidget(new QLabel(title, page), 1);
+        auto* heading = new QLabel(title, page);
+        QFont font = heading->font();
+        font.setPointSizeF(font.pointSizeF() * 1.5);
+        font.setBold(true);
+        heading->setFont(font);
+        header->addWidget(heading, 1);
         layout->addLayout(header);
         return layout;
+    }
+
+    // Columna centrada de ancho fijo máximo, para formularios y menús.
+    QVBoxLayout* addColumn(QVBoxLayout* page) {
+        auto* row = new QHBoxLayout;
+        auto* holder = new QWidget(this);
+        holder->setMaximumWidth(420);
+        auto* column = new QVBoxLayout(holder);
+        column->setContentsMargins(0, 0, 0, 0);
+        row->addStretch(1);
+        row->addWidget(holder, 100);
+        row->addStretch(1);
+        page->addLayout(row);
+        page->addStretch(1);
+        return column;
     }
 
     QPushButton* addButton(QBoxLayout* layout, const char* name, const QString& text) {
@@ -162,28 +182,37 @@ private:
     }
 
     void buildLoginPage() {
-        auto* layout = addPageHeader(ui_->pageLogin, tr("Cuenta"));
+        auto* layout = addColumn(addPageHeader(ui_->pageLogin, tr("Cuenta")));
         serverURL_ = new QLineEdit(QStringLiteral("ws://127.0.0.1:8080/ws"), this);
-        serverURL_->setPlaceholderText(tr("WebSocket del servidor"));
+        serverURL_->setObjectName(QStringLiteral("serverUrl"));
         playerName_ = new QLineEdit(this);
-        playerName_->setPlaceholderText(tr("Nombre (2–24 caracteres)"));
+        playerName_->setObjectName(QStringLiteral("playerName"));
+        playerName_->setPlaceholderText(tr("2–24 caracteres"));
         password_ = new QLineEdit(this);
-        password_->setPlaceholderText(tr("Contraseña"));
+        password_->setObjectName(QStringLiteral("password"));
+        password_->setPlaceholderText(tr("8–128 caracteres"));
         password_->setEchoMode(QLineEdit::Password);
-        layout->addWidget(serverURL_);
-        layout->addWidget(playerName_);
-        layout->addWidget(password_);
+        auto* form = new QFormLayout;
+        form->addRow(tr("Nombre"), playerName_);
+        form->addRow(tr("Contraseña"), password_);
+        form->addRow(tr("Servidor"), serverURL_);
+        layout->addLayout(form);
         connectButton_ = addButton(layout, "connectButton", tr("Iniciar sesión"));
         registerButton_ = addButton(layout, "registerButton", tr("Crear cuenta"));
-        auto* offline = addButton(layout, "offlineButton", tr("Continuar sin sesión"));
-        connect(offline, &QPushButton::clicked, this, [this]() { showPage(ui_->pageMenu); });
-        layout->addStretch(1);
+        offlineButton_ = addButton(layout, "offlineButton", tr("Continuar sin sesión"));
+        connect(offlineButton_, &QPushButton::clicked, this, [this]() { showPage(ui_->pageMenu); });
+        for (QLineEdit* field : {serverURL_, playerName_, password_}) {
+            connect(field, &QLineEdit::returnPressed, this, [this]() {
+                if (!network_.isConnected()) toggleConnection();
+            });
+        }
     }
 
     void buildMenuPage() {
-        auto* layout = addPageHeader(ui_->pageMenu, tr("Menú principal"));
+        auto* layout = addColumn(addPageHeader(ui_->pageMenu, tr("Menú principal")));
         const auto entry = [&](const char* name, const QString& text, QWidget* target) {
             auto* button = addButton(layout, name, text);
+            button->setMinimumHeight(36);
             connect(button, &QPushButton::clicked, this, [this, target]() { showPage(target); });
             return button;
         };
@@ -193,11 +222,13 @@ private:
         menuMyRooms_ = entry("menuMyRooms", tr("Mis salas"), ui_->pageMyRooms);
         menuChat_ = entry("menuChat", tr("Chat"), ui_->pageChat);
         entry("menuAccount", tr("Cuenta"), ui_->pageLogin);
-        layout->addStretch(1);
+        menuHint_ = new QLabel(this);
+        menuHint_->setWordWrap(true);
+        layout->addWidget(menuHint_);
     }
 
     void buildRomPage() {
-        auto* layout = addPageHeader(ui_->pageRom, tr("ROM"), QStringLiteral("backFromRom"));
+        auto* layout = addColumn(addPageHeader(ui_->pageRom, tr("ROM"), QStringLiteral("backFromRom")));
         auto* hint = new QLabel(tr("La ROM resultante se valida localmente por SHA-256; los guardados permanecen en este equipo."), this);
         hint->setWordWrap(true);
         layout->addWidget(hint);
@@ -210,14 +241,17 @@ private:
         prepareROM->setToolTip(tr("Genera la ROM verificada a partir de tu ROM base y tu parche .ups. No modifica los originales."));
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
         connect(prepareROM, &QPushButton::clicked, this, [this]() { prepareROMFile(); });
-        layout->addStretch(1);
     }
 
     void buildRoomsPages() {
         auto* layout = addPageHeader(ui_->pageRooms, tr("Salas"), QStringLiteral("backFromRooms"));
-        auto* hint = new QLabel(tr("Carga la ROM verificada para crear una sala o entrar con doble clic."), this);
-        hint->setWordWrap(true);
-        layout->addWidget(hint);
+        roomsHint_ = new QLabel(this);
+        roomsHint_->setWordWrap(true);
+        auto* hintRow = new QHBoxLayout;
+        hintRow->addWidget(roomsHint_, 1);
+        goToRom_ = addButton(hintRow, "goToRom", tr("Ir a ROM"));
+        connect(goToRom_, &QPushButton::clicked, this, [this]() { showPage(ui_->pageRom); });
+        layout->addLayout(hintRow);
         roomName_ = new QLineEdit(this);
         roomName_->setPlaceholderText(tr("Nombre de sala"));
         layout->addWidget(roomName_);
@@ -225,8 +259,15 @@ private:
         createWorldButton_->setEnabled(false);
         refreshRoomsButton_ = addButton(layout, "refreshRooms", tr("Actualizar salas"));
         refreshRoomsButton_->setEnabled(false);
+        roomsEmpty_ = new QLabel(tr("Todavía no hay salas. Crea la primera."), this);
+        roomsEmpty_->setObjectName(QStringLiteral("roomsEmpty"));
+        layout->addWidget(roomsEmpty_);
         rooms_ = new QListWidget(this);
+        rooms_->setObjectName(QStringLiteral("rooms"));
         layout->addWidget(rooms_, 1);
+        joinButton_ = addButton(layout, "joinRoom", tr("Entrar a la sala"));
+        connect(joinButton_, &QPushButton::clicked, this, [this]() { joinRoom(rooms_->currentItem()); });
+        connect(rooms_, &QListWidget::itemSelectionChanged, this, [this]() { updateMenu(); });
 
         auto* mine = addPageHeader(ui_->pageMyRooms, tr("Mis salas"), QStringLiteral("backFromMyRooms"));
         auto* mineHint = new QLabel(tr("Tus salas creadas aparecen aquí. Puedes cambiar su nombre y cupo o eliminarlas; las salas de otros jugadores son solo para entrar."), this);
@@ -249,6 +290,8 @@ private:
         chatLog_ = new QPlainTextEdit(chatBox_);
         chatLog_->setReadOnly(true);
         chatInput_ = new QLineEdit(chatBox_);
+        chatInput_->setObjectName(QStringLiteral("chatInput"));
+        chatInput_->installEventFilter(this);
         chatInput_->setPlaceholderText(tr("Escribe un mensaje…"));
         chatInput_->setEnabled(false);
         chat->addWidget(chatLog_, 1);
@@ -259,21 +302,39 @@ private:
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
+        gameFrame_->setObjectName(QStringLiteral("gameFrame"));
         gameFrame_->setAlignment(Qt::AlignCenter);
         gameFrame_->setFocusPolicy(Qt::StrongFocus);
         gameFrame_->setMinimumSize(480, 320);
-        gameFrame_->setStyleSheet(QStringLiteral("background: #111; color: #eee; border: 1px solid #555;"));
+        // El borde marca cuándo el teclado está en el juego.
+        gameFrame_->setStyleSheet(QStringLiteral(
+            "QLabel { background: #111; color: #eee; border: 2px solid #555; }"
+            "QLabel:focus { border-color: #2a82da; }"));
         gameFrame_->setToolTip(tr("Controles: flechas, Z=A, X=B, Enter=Start, Backspace=Select, A=L, S=R. Haz clic en el juego para jugar."));
         // La imagen escalada no debe fijar el tamaño mínimo de la ventana.
         gameFrame_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
         gameFrame_->installEventFilter(this);
         gameRow_->addWidget(gameFrame_, 3);
+        gameHint_ = new QLabel(this);
+        gameHint_->setObjectName(QStringLiteral("gameHint"));
+        gameHint_->setWordWrap(true);
+        layout->addWidget(gameHint_);
+        ui_->pageGame->findChild<QPushButton*>(QStringLiteral("backFromGame"))->setFocusPolicy(Qt::NoFocus);
+        updateGameHint(false);
+        chatBox_->setMaximumWidth(320);
+    }
+
+    void updateGameHint(bool playing) {
+        gameHint_->setText(playing
+            ? tr("Flechas: moverse · Z = A · X = B · Enter = Start · Retroceso = Select · A = L · S = R")
+            : tr("Haz clic en la imagen para jugar."));
     }
 
     void showPage(QWidget* page) {
         if (page == ui_->pageGame) gameRow_->addWidget(chatBox_, 1);
         if (page == ui_->pageChat) ui_->pageChat->layout()->addWidget(chatBox_);
         ui_->pages->setCurrentWidget(page);
+        ui_->notice->setVisible(page != ui_->pageGame);
         if (page == ui_->pageGame) gameFrame_->setFocus();
         if ((page == ui_->pageRooms || page == ui_->pageMyRooms) && network_.isConnected() && authenticated_) {
             network_.requestRooms();
@@ -286,9 +347,35 @@ private:
         menuRooms_->setEnabled(authenticated_);
         menuMyRooms_->setEnabled(authenticated_);
         menuChat_->setEnabled(authenticated_);
+        QStringList missing;
+        if (!authenticated_) missing << tr("Salas y chat necesitan una sesión iniciada.");
+        if (!romLoaded_) missing << tr("Para jugar, carga primero la ROM.");
+        menuHint_->setText(missing.join(QLatin1Char('\n')));
+
+        for (QLineEdit* field : {serverURL_, playerName_, password_}) field->setEnabled(!authenticated_);
+        registerButton_->setEnabled(!authenticated_);
+        offlineButton_->setText(authenticated_ ? tr("← Menú") : tr("Continuar sin sesión"));
+
+        roomsHint_->setText(romLoaded_ ? tr("Elige una sala y pulsa Entrar (o doble clic).")
+                                       : tr("Carga la ROM verificada para crear una sala o entrar."));
+        goToRom_->setVisible(!romLoaded_);
+        joinButton_->setEnabled(authenticated_ && romLoaded_ && rooms_->currentItem() != nullptr);
     }
 
     bool eventFilter(QObject* watched, QEvent* event) override {
+        if (watched == gameFrame_ && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)) {
+            updateGameHint(event->type() == QEvent::FocusIn);
+        }
+        // Jugando, Esc o Enter en el chat devuelven el teclado al juego.
+        if (watched == chatInput_ && event->type() == QEvent::KeyPress &&
+            ui_->pages->currentWidget() == ui_->pageGame) {
+            const int key = static_cast<QKeyEvent*>(event)->key();
+            if (key == Qt::Key_Escape || key == Qt::Key_Return || key == Qt::Key_Enter) {
+                if (key != Qt::Key_Escape) sendChat();
+                gameFrame_->setFocus();
+                return true;
+            }
+        }
         if (watched == gameFrame_ && event->type() == QEvent::FocusOut && keys_ != 0) {
             keys_ = 0;
             emulator_.setKeys(keys_);
@@ -592,6 +679,17 @@ private:
             .arg(payload.value(QStringLiteral("user")).toString(), payload.value(QStringLiteral("text")).toString()));
     }
 
+    static QString selectedRoom(const QListWidget* list) {
+        const auto* item = list->currentItem();
+        return item ? item->data(Qt::UserRole).toString() : QString();
+    }
+
+    static void selectRoom(QListWidget* list, const QString& id) {
+        for (int i = 0; !id.isEmpty() && i < list->count(); ++i) {
+            if (list->item(i)->data(Qt::UserRole).toString() == id) list->setCurrentRow(i);
+        }
+    }
+
     void addRoomItem(QListWidget* list, const QJsonObject& room) {
         const QString name = room.value(QStringLiteral("name")).toString();
         const QString owner = room.value(QStringLiteral("owner_name")).toString();
@@ -624,6 +722,7 @@ public:
             updateMenu();
             if (ui_->pages->currentWidget() == ui_->pageLogin) showPage(ui_->pageMenu);
         } else if (type == QStringLiteral("SERVER_LIST")) {
+            const QString selected = selectedRoom(rooms_), selectedMine = selectedRoom(myRooms_);
             rooms_->clear();
             myRooms_->clear();
             const auto rooms = payload.value(QStringLiteral("rooms")).toArray();
@@ -635,7 +734,11 @@ public:
                     addRoomItem(myRooms_, room);
                 }
             }
+            selectRoom(rooms_, selected);
+            selectRoom(myRooms_, selectedMine);
             updateRoomActions();
+            roomsEmpty_->setVisible(rooms_->count() == 0);
+            updateMenu();
         } else if (type == QStringLiteral("ROOM_CREATED")) {
             const auto room = payload.value(QStringLiteral("room")).toObject();
             network_.joinRoom(room.value(QStringLiteral("id")).toString(), QString::fromLatin1(kResultSHA256));
@@ -735,7 +838,7 @@ private:
         if (frame.pixels) {
             const QImage image(reinterpret_cast<const uchar*>(frame.pixels), frame.width, frame.height,
                                static_cast<int>(frame.stride * sizeof(uint32_t)), QImage::Format_RGBX8888);
-            QPixmap scaled = QPixmap::fromImage(image).scaled(gameFrame_->size(), Qt::KeepAspectRatio,
+            QPixmap scaled = QPixmap::fromImage(image).scaled(gameFrame_->contentsRect().size(), Qt::KeepAspectRatio,
                                                               Qt::FastTransformation);
             auto labels = SpriteOverlay::nameLabels(remotePlayers_, camera.first, camera.second, now,
                                                     frame.width, frame.height);
@@ -764,7 +867,14 @@ private:
     QPlainTextEdit* chatLog_ = nullptr;
     QLineEdit* chatInput_ = nullptr;
     QHBoxLayout* gameRow_ = nullptr;
+    QLabel* gameHint_ = nullptr;
     QPushButton* createWorldButton_ = nullptr;
+    QPushButton* offlineButton_ = nullptr;
+    QPushButton* goToRom_ = nullptr;
+    QPushButton* joinButton_ = nullptr;
+    QLabel* menuHint_ = nullptr;
+    QLabel* roomsHint_ = nullptr;
+    QLabel* roomsEmpty_ = nullptr;
     QPushButton* menuPlay_ = nullptr;
     QPushButton* menuRooms_ = nullptr;
     QPushButton* menuMyRooms_ = nullptr;

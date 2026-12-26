@@ -77,7 +77,7 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 9. Crea una sala temporal, selecciónala y elimínala como su creador. Debe desaparecer de ambas listas y notificar a quienes estén dentro.
 10. Intenta crear o renombrar una sala con el mismo nombre que otra, cambiando solo mayúsculas/minúsculas. El servidor debe rechazarlo con un mensaje claro.
 11. Escribe un mensaje en **Chat** (o en el chat al costado del juego); debe verse desde ambas ventanas.
-12. Haz clic sobre la imagen del juego para darle foco. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+12. Haz clic sobre la imagen del juego para darle foco (el borde se pone azul). En el chat, **Enter** envía y **Esc** cancela; ambos devuelven el teclado al juego. Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 13. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
 14. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
 15. Con ambos en el mismo mapa, camina (manteniendo B) y corre (sin B) en las cuatro direcciones: en la otra ventana el avatar debe mover las piernas, desplazarse de forma continua y quedarse quieto al detenerte.
