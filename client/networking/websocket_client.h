@@ -27,10 +27,17 @@ public:
     void joinRoom(const QString& roomID, const QString& resultSHA256);
     void leaveRoom();
     // Debe coincidir con messages.ProtocolVersion del servidor.
-    static constexpr int kProtocolVersion = 1;
+    static constexpr int kProtocolVersion = 2;
     void sendChat(const QString& text, bool roomOnly = false);
     void moderatePlayer(const QString& playerID, const QString& action);
     void sendPlayerState(const QString& jsonPayload);
+    // Cable virtual. Las respuestas llegan por messageReceived.
+    void inviteToLink(const QString& playerID);
+    void respondToLink(const QString& playerID, bool accept);
+    void sendLinkData(const QJsonObject& packet);
+    void sendLinkPing(qint64 sentMs);
+    void sendLinkPong(qint64 sentMs);
+    void closeLink();
 
 signals:
     void connected();

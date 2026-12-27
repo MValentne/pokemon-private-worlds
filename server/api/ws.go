@@ -18,6 +18,7 @@ import (
 	"github.com/MValentne/pokemon-private-worlds/server/accounts"
 	"github.com/MValentne/pokemon-private-worlds/server/chat"
 	"github.com/MValentne/pokemon-private-worlds/server/directory"
+	"github.com/MValentne/pokemon-private-worlds/server/link"
 	"github.com/MValentne/pokemon-private-worlds/server/persistence"
 )
 
@@ -25,6 +26,7 @@ type Server struct {
 	Dir      *directory.Directory
 	Chat     *chat.Chat
 	Accounts *accounts.Service
+	Links    *link.Registry
 	// TrustProxy acepta conexiones de un proxy que termina TLS y lo declara en
 	// X-Forwarded-Proto. Solo si el puerto no es alcanzable sin pasar por él.
 	TrustProxy bool
@@ -52,6 +54,7 @@ type client struct {
 	id            string
 	name          string
 	authenticated bool
+	protocol      int
 	authStateMu   sync.RWMutex
 	remoteIP      string
 	roomMu        sync.Mutex
@@ -66,6 +69,12 @@ func (c *client) isAuthenticated() bool {
 	c.authStateMu.RLock()
 	defer c.authStateMu.RUnlock()
 	return c.authenticated
+}
+
+func (c *client) protocolVersion() int {
+	c.authStateMu.RLock()
+	defer c.authStateMu.RUnlock()
+	return c.protocol
 }
 
 func (c *client) currentRoom() string {
@@ -93,6 +102,7 @@ func NewServer(dir *directory.Directory, ch *chat.Chat, store *persistence.Store
 		Dir:          dir,
 		Chat:         ch,
 		Accounts:     accounts.NewService(store),
+		Links:        link.NewRegistry(),
 		upgrader:     websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }},
 		clients:      make(map[*client]struct{}),
 		authAttempts: make(map[string]authAttemptWindow),
@@ -261,6 +271,7 @@ func (s *Server) disconnect(c *client) {
 			}, c.id)
 		}
 	}
+	s.closeLink(c, messages.LinkPeerLeft, "")
 }
 
 func (s *Server) broadcastAll(msgType string, payload any) {
@@ -352,6 +363,12 @@ func errorCodeFor(err error) string {
 		return messages.ErrCodeRoomNameTaken
 	case errors.Is(err, directory.ErrWrongPackageHash):
 		return messages.ErrCodeWrongPackageHash
+	case errors.Is(err, link.ErrBusy):
+		return messages.ErrCodeLinkBusy
+	case errors.Is(err, link.ErrNoInvite):
+		return messages.ErrCodeLinkExpired
+	case errors.Is(err, link.ErrSelf):
+		return messages.ErrCodeInvalidMessage
 	case errors.Is(err, chat.ErrMessageTooLong):
 		return messages.ErrCodeMessageTooLong
 	case errors.Is(err, chat.ErrRateLimited):
@@ -421,6 +438,7 @@ func (s *Server) moderate(c *client, env messages.Envelope) {
 		room.Ban(target.name)
 		s.broadcastToRoom(room.ID, messages.PLAYER_MODERATED, notice, target.id)
 		target.takeRoom()
+		s.closeLink(target, messages.LinkPeerLeft, messages.LinkPeerLeft)
 		_ = s.Dir.Leave(room.ID, target.id)
 		target.enqueue(messages.Envelope{Type: messages.ROOM_KICKED, Payload: mustJSON(messages.RoomRefPayload{RoomID: room.ID})})
 		s.broadcastToRoom(room.ID, messages.PLAYER_LEFT, messages.PlayerEventPayload{
@@ -461,7 +479,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			}
 			return
 		}
-		s.authenticate(c, name)
+		s.authenticate(c, name, p.Protocol)
 
 	case messages.LOGIN:
 		if c.authenticated {
@@ -485,7 +503,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, messages.ErrCodeInvalidCredentials, "nombre o contraseña incorrectos")
 			return
 		}
-		s.authenticate(c, name)
+		s.authenticate(c, name, p.Protocol)
 
 	case messages.GET_SERVERS:
 		if !c.authenticated {
@@ -549,13 +567,18 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
 		}
+		var inside []*client
 		s.mu.Lock()
 		for connected := range s.clients {
 			if connected.currentRoom() == p.RoomID {
 				connected.setRoom("")
+				inside = append(inside, connected)
 			}
 		}
 		s.mu.Unlock()
+		for _, member := range inside {
+			s.closeLink(member, messages.LinkPeerLeft, messages.LinkPeerLeft)
+		}
 		s.broadcastAuthenticated(messages.ROOM_DELETED, messages.DeleteRoomPayload{RoomID: p.RoomID})
 
 	case messages.JOIN_ROOM:
@@ -569,6 +592,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			return
 		}
 		if prev := c.takeRoom(); prev != "" {
+			s.closeLink(c, messages.LinkPeerLeft, messages.LinkPeerLeft)
 			_ = s.Dir.Leave(prev, c.id)
 			s.broadcastToRoom(prev, messages.PLAYER_LEFT, messages.PlayerEventPayload{
 				RoomID: prev, PlayerID: c.id, Name: c.name,
@@ -594,6 +618,7 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			sendError(c, messages.ErrCodeRoomNotFound, "no está en ninguna sala")
 			return
 		}
+		s.closeLink(c, messages.LinkPeerLeft, messages.LinkPeerLeft)
 		if err := s.Dir.Leave(roomID, c.id); err != nil {
 			sendError(c, errorCodeFor(err), err.Error())
 			return
@@ -660,13 +685,26 @@ func (s *Server) handle(c *client, env messages.Envelope) {
 			Payload: mustJSON(messages.ChatHistoryPayload{Messages: items}),
 		})
 
+	case messages.LINK_INVITE:
+		s.linkInvite(c, env)
+
+	case messages.LINK_RESPOND:
+		s.linkRespond(c, env)
+
+	case messages.LINK_DATA, messages.LINK_PING, messages.LINK_PONG:
+		s.relayLink(c, env)
+
+	case messages.LINK_CLOSE:
+		s.closeLink(c, messages.LinkPeerClosed, messages.LinkClosedSelf)
+
 	default:
 		sendError(c, messages.ErrCodeInvalidMessage, "tipo de mensaje desconocido")
 	}
 }
 
-func (s *Server) authenticate(c *client, name string) {
+func (s *Server) authenticate(c *client, name string, protocol int) {
 	c.authStateMu.Lock()
+	c.protocol = protocol
 	c.name = name
 	c.authenticated = true
 	c.authStateMu.Unlock()

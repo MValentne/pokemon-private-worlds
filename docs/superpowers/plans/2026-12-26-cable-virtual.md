@@ -80,12 +80,14 @@ public:
 - Create: `server/link/link.go`, `server/link/link_test.go`, `server/api/link_test.go`
 - Modify: `protocol/messages/messages.go`, `server/api/ws.go`, `client/networking/websocket_client.{h,cpp}`
 
-**Interfaces — Produces:** mensajes `LINK_INVITE {player_id}`, `LINK_INVITATION {player_id,name}`, `LINK_RESPOND {player_id,accept}`, `LINK_OPENED {peer_id,peer_name,id}` (0 quien invita), `LINK_DATA {kind,epoch,cycle,words,sent_ms}`, `LINK_PING {sent_ms}`, `LINK_PONG {sent_ms}`, `LINK_CLOSE {}`, `LINK_CLOSED {reason}`; `link.Registry` con `Invite(from, to string) error`, `Accept(to, from string) error`, `Peer(id string) (string, bool)`, `Close(id string) (peer string, ok bool)`.
+**Interfaces — Produces:** mensajes `LINK_INVITE {player_id}`, `LINK_INVITATION {player_id,name}`, `LINK_RESPOND {player_id,accept}`, `LINK_OPENED {peer_id,peer_name,id}` (0 quien invita), `LINK_DATA {kind,epoch,cycle,words,sent_ms}`, `LINK_PING {sent_ms}`, `LINK_PONG {sent_ms}`, `LINK_CLOSE {}`, `LINK_CLOSED {reason}`; `link.Registry` con `Invite(from, to string) error`, `Accept(to, from string) error`, `Reject(to, from string) error`, `Peer(id string) (string, bool)`, `Close(id string) (peer string, ok bool)`.
 
-- [ ] Pruebas que fallen: invitación y aceptación; rechazo; invitación caducada a los 30 s; `LINK_DATA` llega solo al compañero; fuera de la sala → `not_in_room`; con cable ya abierto → `link_busy`; protocolo < 2 → `client_outdated`; salir, expulsar o desconectar → `LINK_CLOSED` al otro; tras reconectar no queda cable.
-- [ ] `go test ./...`; deben fallar.
-- [ ] Implementar. El reenvío no toma `s.mu` mientras encola.
-- [ ] `go test ./...` en verde y commit `feat: emparejar y reenviar el cable virtual`.
+Motivos de `LINK_CLOSED`: `rejected`, `closed` (quien lo pidió), `peer_closed`, `left`. Errores: `not_in_room`, `link_busy`, `link_expired`, `client_outdated`. En el cliente: `inviteToLink`, `respondToLink`, `sendLinkData`, `sendLinkPing`, `sendLinkPong`, `closeLink`.
+
+- [x] Pruebas que fallen: invitación y aceptación; rechazo; invitación caducada a los 30 s; `LINK_DATA` llega solo al compañero; fuera de la sala → `not_in_room`; con cable ya abierto → `link_busy`; protocolo < 2 → `client_outdated`; salir, expulsar o desconectar → `LINK_CLOSED` al otro; tras reconectar no queda cable.
+- [x] `go test ./...`; deben fallar.
+- [x] Implementar. El reenvío no toma `s.mu` mientras encola.
+- [x] `go test ./...` en verde y commit `feat: emparejar y reenviar el cable virtual`.
 
 ### Task 4: Driver del cable en el emulador
 

@@ -29,6 +29,16 @@ const (
 	PLAYER_MODERATED    = "PLAYER_MODERATED"
 	ROOM_KICKED         = "ROOM_KICKED"
 	ERROR               = "ERROR"
+	// Cable virtual entre dos jugadores de la misma sala.
+	LINK_INVITE     = "LINK_INVITE"
+	LINK_INVITATION = "LINK_INVITATION"
+	LINK_RESPOND    = "LINK_RESPOND"
+	LINK_OPENED     = "LINK_OPENED"
+	LINK_DATA       = "LINK_DATA"
+	LINK_PING       = "LINK_PING"
+	LINK_PONG       = "LINK_PONG"
+	LINK_CLOSE      = "LINK_CLOSE"
+	LINK_CLOSED     = "LINK_CLOSED"
 )
 
 // Códigos de error devueltos en ErrorPayload.
@@ -54,6 +64,9 @@ const (
 	ErrCodeMessageTooLong     = "message_too_long"
 	ErrCodeRateLimited        = "rate_limited"
 	ErrCodeInternal           = "internal_error"
+	ErrCodeNotInRoom          = "not_in_room"
+	ErrCodeLinkBusy           = "link_busy"
+	ErrCodeLinkExpired        = "link_expired"
 )
 
 // Envelope es la envoltura común de todos los mensajes.
@@ -167,7 +180,7 @@ type ErrorPayload struct {
 }
 
 // ProtocolVersion sube cuando un cambio deja sin poder jugar a los clientes viejos.
-const ProtocolVersion = 1
+const ProtocolVersion = 2
 
 const (
 	ScopeRoom    = "room"
@@ -189,4 +202,39 @@ type PlayerModeratedPayload struct {
 
 type RoomRefPayload struct {
 	RoomID string `json:"room_id"`
+}
+
+// LinkProtocol es la primera versión de cliente que entiende el cable virtual.
+const LinkProtocol = 2
+
+// Motivos de LINK_CLOSED.
+const (
+	LinkRejected   = "rejected"    // no aceptaron la invitación
+	LinkClosedSelf = "closed"      // lo pediste tú
+	LinkPeerClosed = "peer_closed" // el otro desconectó
+	LinkPeerLeft   = "left"        // alguien salió de la sala o se desconectó
+)
+
+type LinkPlayerPayload struct {
+	PlayerID string `json:"player_id"`
+}
+
+type LinkInvitationPayload struct {
+	PlayerID string `json:"player_id"`
+	Name     string `json:"name"`
+}
+
+type LinkRespondPayload struct {
+	PlayerID string `json:"player_id"`
+	Accept   bool   `json:"accept"`
+}
+
+type LinkOpenedPayload struct {
+	PeerID   string `json:"peer_id"`
+	PeerName string `json:"peer_name"`
+	ID       int    `json:"id"` // 0 quien invitó (principal), 1 el invitado
+}
+
+type LinkClosedPayload struct {
+	Reason string `json:"reason"`
 }

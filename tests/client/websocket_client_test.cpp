@@ -29,6 +29,44 @@ private slots:
         QCOMPARE(closed.size(), 0);
     }
 
+    void TestCableMessagesFollowTheProtocol() {
+        QWebSocketServer server(QStringLiteral("cable test"), QWebSocketServer::NonSecureMode);
+        QVERIFY(server.listen(QHostAddress::LocalHost, 0));
+        QList<QJsonObject> received;
+        connect(&server, &QWebSocketServer::newConnection, &server, [&]() {
+            QWebSocket* peer = server.nextPendingConnection();
+            connect(peer, &QWebSocket::textMessageReceived, peer, [&](const QString& text) {
+                received.append(QJsonDocument::fromJson(text.toUtf8()).object());
+            });
+        });
+        WebSocketClient client;
+        client.connectToServer(server.serverUrl(), "Ash", "password123", false);
+        QTRY_COMPARE(received.size(), 1); // el inicio de sesión
+        QCOMPARE(received[0]["payload"].toObject()["protocol"].toInt(), 2);
+        received.clear();
+
+        client.inviteToLink("p2");
+        client.respondToLink("p3", false);
+        client.sendLinkData({{"kind", 1}, {"epoch", 4}});
+        client.sendLinkPing(123);
+        client.sendLinkPong(456);
+        client.closeLink();
+        QTRY_COMPARE(received.size(), 6);
+
+        const auto message = [](const char* type, const QJsonObject& payload = {}) {
+            QJsonObject envelope{{"type", type}};
+            if (!payload.isEmpty()) envelope.insert("payload", payload);
+            return envelope;
+        };
+        QCOMPARE(received[0], message("LINK_INVITE", {{"player_id", "p2"}}));
+        QCOMPARE(received[1], message("LINK_RESPOND", {{"player_id", "p3"}, {"accept", false}}));
+        QCOMPARE(received[2], message("LINK_DATA", {{"kind", 1}, {"epoch", 4}}));
+        QCOMPARE(received[3], message("LINK_PING", {{"sent_ms", 123}}));
+        QCOMPARE(received[4], message("LINK_PONG", {{"sent_ms", 456}}));
+        QCOMPARE(received[5], message("LINK_CLOSE"));
+        client.disconnectFromServer();
+    }
+
     void TestRejectedLoginClosesTransportWithoutRetrying() {
         QWebSocketServer server(QStringLiteral("auth test"), QWebSocketServer::NonSecureMode);
         QVERIFY(server.listen(QHostAddress::LocalHost, 0));

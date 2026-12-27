@@ -166,6 +166,24 @@ void WebSocketClient::sendPlayerState(const QString& jsonPayload) {
     }
 }
 
+void WebSocketClient::inviteToLink(const QString& playerID) {
+    sendEnvelope(QStringLiteral("LINK_INVITE"), {{QStringLiteral("player_id"), playerID}});
+}
+void WebSocketClient::respondToLink(const QString& playerID, bool accept) {
+    sendEnvelope(QStringLiteral("LINK_RESPOND"),
+                 {{QStringLiteral("player_id"), playerID}, {QStringLiteral("accept"), accept}});
+}
+void WebSocketClient::sendLinkData(const QJsonObject& packet) {
+    sendEnvelope(QStringLiteral("LINK_DATA"), packet);
+}
+void WebSocketClient::sendLinkPing(qint64 sentMs) {
+    sendEnvelope(QStringLiteral("LINK_PING"), {{QStringLiteral("sent_ms"), sentMs}});
+}
+void WebSocketClient::sendLinkPong(qint64 sentMs) {
+    sendEnvelope(QStringLiteral("LINK_PONG"), {{QStringLiteral("sent_ms"), sentMs}});
+}
+void WebSocketClient::closeLink() { sendEnvelope(QStringLiteral("LINK_CLOSE")); }
+
 void WebSocketClient::sendEnvelope(const QString& type, const QJsonObject& payload) {
     if (!isConnected()) return;
     QJsonObject envelope{{QStringLiteral("type"), type}};
