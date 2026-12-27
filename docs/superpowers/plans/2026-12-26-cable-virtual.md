@@ -121,6 +121,6 @@ Hechas las tareas 4 y 5 el 2026-12-26. Cambios respecto a lo previsto: la copia 
 
 ### Task 6: Entre dos redes reales
 
-- [ ] Antes de publicar: `broadcastAll`, `broadcastAuthenticated` y `broadcastToRoom` encolan con `s.mu` tomado; un cliente lento (más probable con el tráfico del cable) puede frenar el servidor hasta 5 s. Encolar fuera del candado.
+- [x] Antes de publicar: `broadcastAll`, `broadcastAuthenticated` y `broadcastToRoom` encolan con `s.mu` tomado; un cliente lento (más probable con el tráfico del cable) puede frenar el servidor hasta 5 s. Encolar fuera del candado.
 - [ ] El usuario y un amigo completan un intercambio desde redes distintas; anotar latencia y D.
 - [ ] Publicar versión y redesplegar el servidor, con aprobación (borra cuentas y salas).

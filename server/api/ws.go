@@ -221,6 +221,11 @@ func (c *client) enqueue(env messages.Envelope) {
 	if err != nil {
 		return
 	}
+	c.push(b)
+}
+
+// push espera sitio en la cola mientras el jugador siga conectado.
+func (c *client) push(b []byte) {
 	select {
 	case c.send <- b:
 	case <-c.done:
@@ -274,27 +279,52 @@ func (s *Server) disconnect(c *client) {
 	s.closeLink(c, messages.LinkPeerLeft, "")
 }
 
-func (s *Server) broadcastAll(msgType string, payload any) {
+// recipients copia la lista de destinatarios: nadie encola con s.mu tomado.
+func (s *Server) recipients(wanted func(*client) bool) []*client {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var found []*client
+	for c := range s.clients {
+		if wanted(c) {
+			found = append(found, c)
+		}
+	}
+	return found
+}
+
+// deliver reparte un aviso sin que un jugador lento retrase a los demás.
+func deliver(to []*client, msgType string, payload any) {
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return
 	}
-	env := messages.Envelope{Type: msgType, Payload: raw}
-	s.mu.Lock()
-	for c := range s.clients {
-		c.enqueue(env)
+	b, err := json.Marshal(messages.Envelope{Type: msgType, Payload: raw})
+	if err != nil {
+		return
 	}
-	s.mu.Unlock()
+	var slow []*client
+	for _, c := range to {
+		select {
+		case c.send <- b:
+		default:
+			slow = append(slow, c)
+		}
+	}
+	// La posición se vuelve a enviar enseguida: a quien va atrasado se le omite.
+	if msgType == messages.PLAYER_STATE_UPDATE {
+		return
+	}
+	for _, c := range slow {
+		c.push(b)
+	}
+}
+
+func (s *Server) broadcastAll(msgType string, payload any) {
+	deliver(s.recipients(func(*client) bool { return true }), msgType, payload)
 }
 
 func (s *Server) broadcastAuthenticated(msgType string, payload any) {
-	s.mu.Lock()
-	for c := range s.clients {
-		if c.isAuthenticated() {
-			c.enqueue(messages.Envelope{Type: msgType, Payload: mustJSON(payload)})
-		}
-	}
-	s.mu.Unlock()
+	deliver(s.recipients((*client).isAuthenticated), msgType, payload)
 }
 
 func (s *Server) broadcastToRoom(roomID, msgType string, payload any, exceptPlayerID string) {
@@ -306,18 +336,7 @@ func (s *Server) broadcastToRoom(roomID, msgType string, payload any, exceptPlay
 	for _, p := range room.Players() {
 		allowed[p.ID] = true
 	}
-	raw, err := json.Marshal(payload)
-	if err != nil {
-		return
-	}
-	env := messages.Envelope{Type: msgType, Payload: raw}
-	s.mu.Lock()
-	for c := range s.clients {
-		if allowed[c.id] && c.id != exceptPlayerID {
-			c.enqueue(env)
-		}
-	}
-	s.mu.Unlock()
+	deliver(s.recipients(func(c *client) bool { return allowed[c.id] && c.id != exceptPlayerID }), msgType, payload)
 }
 
 func (s *Server) broadcastChat(m chat.Message) {
