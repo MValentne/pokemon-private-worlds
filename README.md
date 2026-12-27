@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo jugable en Linux con servidor público gratuito (Render + Neon); paquetes para Windows, Linux y macOS; faltan probarlos en equipos reales, la prueba desde dos redes y confirmar el guardado en la app
+> **Estado:** prototipo jugable en Linux con servidor público gratuito (Render + Neon); paquetes para Windows, Linux y macOS; faltan probarlos en equipos reales y la prueba desde dos redes
 > **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
@@ -122,13 +122,13 @@ pokemon-private-worlds/
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos, SHA-256 y preparación de la ROM con `.ups` | Hecha |
 | 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
-| 6 | Guardados individuales | `.sav` por perfil; falta confirmar el ciclo guardar y reabrir en la app |
+| 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald, falta Unbound |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
 | — | Sonido | Hecho; falta escucharlo en los tres sistemas |
 | — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar en la 0.5.0 |
 | — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y confirmar en la app un ciclo de guardado completo.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y repetir en Unbound el ciclo de guardado, comprobado en Emerald.
 
 ## Legal
 
