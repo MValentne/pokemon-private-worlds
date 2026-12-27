@@ -48,7 +48,7 @@ Construir una plataforma propia para que un grupo reducido de personas juegue RO
 4. **Protocolo:** mensajes independientes del juego (§10 del informe), separando control, presencia e interacciones.
 5. **Paquetes:** manifiesto YAML por versión de juego con `sha256` de ROM base y ROM resultante, versión de adaptador y versión de emulador. El cliente aplica parches localmente.
 6. **Primer juego:** Pokémon Unbound. Su hash exacto y las direcciones de memoria se determinan en Fase 0/5 y se documentan en `docs/reverse-engineering/unbound.md`; ningún valor se inventa de antemano.
-7. **Hosting:** evaluar Oracle Cloud Always Free (VM Debian + Go) como primera opción y Cloudflare Workers + Durable Objects como alternativa tras el prototipo. Despliegue reproducible; no asumir disponibilidad garantizada de free tiers.
+7. **Hosting:** evaluar Oracle Cloud Always Free (VM Debian + Go) como primera opción y Cloudflare Workers + Durable Objects como alternativa tras el prototipo. Despliegue reproducible; no asumir disponibilidad garantizada de free tiers. **Decidido el 2026-12-27:** Render + Neon, ambos gratis ([ADR 003](../../architecture/003-hosting.md)).
 8. **Repositorio:** público, código bajo MIT, icono y componentes de terceros detallados en `NOTICE.md`. Estructura del §16 del informe.
 
 ## Queda para el constructor

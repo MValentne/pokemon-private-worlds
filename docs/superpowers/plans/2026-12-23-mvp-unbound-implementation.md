@@ -1,14 +1,14 @@
 # MVP Unbound — Plan de implementación
 
-> **Estado:** En curso · **Actualizado:** 2026-12-26 · **Punto de entrada para agentes:** `AGENTS.md`
+> **Estado:** En curso · **Actualizado:** 2026-12-27 · **Punto de entrada para agentes:** `AGENTS.md`
 > **Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` · **Informe base:** `docs/spec/Pokemon Private Worlds.md`  
 > **Ejecución:** `executing-plans` (inline) o `subagent-driven-development`. TDD en cada tarea: test rojo → implementación → test verde → commit. Marcar `- [x]` al completar.
 
 **Goal:** Que dos jugadores en redes distintas se conecten a un servicio central, entren a una sala pública de Pokémon Unbound con el mismo SHA-256, chateen y se vean moverse en el mismo mapa, conservando partidas individuales.
 
-**Architecture:** Cliente C++/Qt 6 con libmgba embebido; servidor Go con WebSocket + SQLite; adaptador de Unbound que traduce memoria del core a un `GameState` común. El servidor nunca conoce direcciones de memoria.
+**Architecture:** Cliente C++/Qt 6 con libmgba embebido; servidor Go con WebSocket + SQLite (Postgres en el servidor público); adaptador de Unbound que traduce memoria del core a un `GameState` común. El servidor nunca conoce direcciones de memoria.
 
-**Tech Stack:** Go 1.24 (`gopkg.in/yaml.v3`, `modernc.org/sqlite`, `gorilla/websocket`), C++17, Qt 6, libmgba (MPL-2.0), CMake, `go test` / Qt Test.
+**Tech Stack:** Go 1.24 (`gopkg.in/yaml.v3`, `modernc.org/sqlite`, `jackc/pgx`, `gorilla/websocket`), C++17, Qt 6, libmgba (MPL-2.0), CMake, `go test` / Qt Test.
 
 ## Estado actual
 
@@ -27,16 +27,31 @@
 
 ## Revisión del plan original y siguientes iteraciones
 
-El plan original ya tiene implementadas las tareas técnicas 1–7 y el flujo local de salas, chat y presencia está confirmado por el usuario. Eso demuestra el núcleo de una sesión local, pero **no cierra todavía el MVP descrito en el informe**: ese criterio exige redes distintas y que cada jugador conserve su propia partida. La tabla de fases de este plan no debe confundirse con los criterios de aceptación pendientes del producto.
+Comparación del 2026-12-27 con los criterios de éxito del informe (§17). «Probado» significa usado de verdad, no solo cubierto por pruebas automáticas.
 
-| Área del plan original | Estado comprobable | Trabajo pendiente |
+| Criterio del informe | Estado | Falta |
 |---|---|---|
-| Fases 2–3: servicio, salas y chat global | Implementado; probado localmente y desplegado en Render | Verificar catálogo/chat desde redes distintas |
-| Fase 4: paquetes | Manifiestos, hash y `ApplyPatch` IPS/UPS1 existen en Go | El cliente aplica UPS local y carga la ROM verificada; resolver dependencias descargables sigue sin implementarse |
-| Fase 5: presencia | Dos clientes ven y mueven un marcador provisional | Confirmar dirección/orientación real del jugador en Unbound y decidir/dibujar un avatar propio con una fuente de arte autorizada |
-| Fase 6: partidas | Hay backups de archivos y API de save state de mGBA | No se encontró un flujo de carga/guardado SRAM `.sav` conectado a la UI; no asumir que los save states cubren la partida persistente de Pokémon |
-| Distribución | Linux x86-64 compilado en el entorno local | Builds y empaquetado por plataforma para Windows, Linux y macOS siguen pendientes |
-| Fase 7 / P2 | No forma parte del MVP probado | Adaptadores para otros hacks, intercambios y combates requieren planes posteriores separados |
+| 1. Descargar e instalar el cliente | Instaladores publicados para Windows, Linux y macOS (0.5.0) | Probarlos en equipos reales |
+| 2. Conectar al servicio público | Cumplido (cliente local contra Render) | — |
+| 3–5. Ver mundos, crear uno y unirse | Cumplido en local | Repetirlo con dos redes |
+| 6. Misma versión del juego | Cumplido: se compara el SHA-256 | — |
+| 7. Chat global | Cumplido en local | Repetirlo con dos redes |
+| 8. Partida propia de cada jugador | `.sav` por perfil con copias | Confirmar en la app guardar, cerrar y reabrir |
+| 9. Verse en el mismo mapa | Probado con dos clientes locales | Dos redes; bicicleta, surf, pesca y personaje femenino |
+| 10. Servicio disponible sin jugadores | Parcial: Render gratis duerme y despierta en cerca de un minuto; los datos se conservan | Aceptado para no gastar ([ADR 003](../../architecture/003-hosting.md)) |
+
+| Fuera del criterio (§13) | Estado |
+|---|---|
+| Reconexión automática (P1) | Hecha: reintenta, vuelve a autenticar y regresa a la sala |
+| Chat por sala (P1) | Hecho, con silenciar y expulsar |
+| Intercambios y combates (P2) | Hechos en Emerald; sin probar entre dos jugadores reales; no en Unbound |
+| Varios juegos (P2) | Unbound y Emerald |
+| Amigos, invitaciones, salas privadas, eventos (P3) | Sin hacer |
+
+Diferencias con el plan original:
+- Hay cuentas con contraseña; el informe no las exigía para el MVP (las salas siguen sin contraseña).
+- El cliente no descarga parches ni dependencias (Fase 4): cada jugador aporta su ROM y su parche.
+- El historial del chat no se guarda en la base: se pierde al reiniciar el servidor.
 
 ### Iteración A — cerrar estado de juego y presencia de Unbound
 
@@ -384,3 +399,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | El servidor puede guardar cuentas y salas en Postgres (`DATABASE_URL`), con SQLite como antes si no está. Proyecto gratuito `pokemon-private-worlds` en Neon (aws-us-west-2); las sentencias se probaron allí sobre tablas temporales. `go test ./...` en verde. Sin desplegar: falta poner `DATABASE_URL` en Render y redesplegar. |
 | 2026-12-27 | Desplegado `fdc15e8` en Render con `DATABASE_URL` apuntando a Neon. Comprobado: `/healthz` responde `ok` y el servidor creó las tablas `accounts` y `rooms` en Neon. Las cuentas anteriores (disco temporal) se perdieron. Falta ver en el cliente que una cuenta sobreviva a un reinicio. |
 | 2026-12-27 | Comprobado por el usuario: la cuenta creada en el servidor público sigue funcionando tras una noche con el servicio dormido. El alojamiento gratuito (Render + Neon) queda resuelto; falta la prueba de intercambio y combate entre dos jugadores reales. |
+| 2026-12-27 | El cliente deja de imprimir los mensajes de depuración de mGBA (solo errores y avisos). `ctest` 12/12 PASS. Documentación al día con Render + Neon y revisión contra el informe. |

@@ -1,6 +1,12 @@
 # ADR 003 — Alojamiento del servicio central
 
-**Estado:** Propuesto (decisión final tras prototipo de conexión y chat) · **Fecha:** 2026-12-23
+**Estado:** Aceptado · **Fecha:** 2026-12-23 · **Decidido:** 2026-12-27
+
+## Decisión (2026-12-27)
+
+Render gratis para el proceso y Neon gratis (Postgres) para cuentas y salas. El requisito es no gastar nada; Render ya estaba desplegado y el cambio se limitó a la persistencia (`DATABASE_URL`, con SQLite como antes si no está). Se acepta el arranque en frío de alrededor de un minuto. Supabase se descartó porque pausa los proyectos tras una semana sin uso; Cloudflare, porque exige reescribir el servidor; Oracle, porque hay que administrar una VM y las instancias inactivas pueden reclamarse.
+
+Lo que sigue es la evaluación previa.
 
 ## Contexto
 

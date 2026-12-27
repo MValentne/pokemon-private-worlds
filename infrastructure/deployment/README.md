@@ -30,23 +30,27 @@ La imagen usa multi-stage (`golang:1.24-alpine` → `distroless/static-debian12:
 
 Actívalo **solo** si el puerto del servidor no es alcanzable sin pasar por el proxy: cualquiera que llegue directo puede falsificar esas cabeceras.
 
-## Beta de prueba: Render (plan gratis)
+## Servidor público: Render + Neon (gratis)
 
 [`render.yaml`](../../render.yaml) define el servicio con el Dockerfile de este repo y el modo proxy.
 
 1. Subir el repo a GitHub.
 2. En Render: **New → Blueprint**, autorizar el acceso al repo y aplicar.
-3. Comprobar `https://<servicio>.onrender.com/healthz` y usar `wss://<servicio>.onrender.com/ws` en el cliente.
+3. En [Neon](https://neon.com), crear un proyecto gratuito en la región más cercana al servicio y copiar la cadena de **Connect** (`postgresql://…`, sin `psql` ni comillas).
+4. En Render → **Environment**, guardarla como `DATABASE_URL` con **Save and deploy**. No va nunca al repositorio.
+5. Comprobar `https://<servicio>.onrender.com/healthz`; las tablas `rooms` y `accounts` aparecen en Neon al arrancar.
 
-Los despliegues son manuales (`autoDeployTrigger: off`): tras un push que toque `server/` o `protocol/`, usar **Manual Deploy** en Render. Cada despliegue borra cuentas y salas.
+Los despliegues son manuales (`autoDeployTrigger: off`): tras un push que toque `server/` o `protocol/`, usar **Manual Deploy** en Render. Las cuentas y salas sobreviven; las conexiones abiertas se cortan y el cliente reconecta.
 
-El cliente trae esta dirección por defecto (`MainWindow::serverUrl` en `client/application/main_window.h`). Si el servicio cambia de nombre, hay que actualizarla y recompilar.
+El cliente trae esta dirección por defecto (`MainWindow::serverUrl` en `client/application/main_window.h`). Si el servicio cambia de nombre, hay que actualizarla y publicar una versión.
 
-Límites del [plan gratis](https://render.com/docs/free): el servicio se duerme tras 15 minutos sin tráfico, tarda en despertar y **pierde la base de datos** (cuentas y salas) al dormirse, reiniciarse o redesplegarse. Las partidas están en cada equipo y no se pierden; vuelve a crear la cuenta con el mismo nombre para recuperarlas. Sirve para probar entre dos redes, no como alojamiento permanente.
+Límites a vigilar:
+- [Render gratis](https://render.com/docs/free): se duerme tras 15 minutos sin tráfico y tarda en despertar; el disco es temporal (por eso `DATABASE_URL`; sin ella se usa SQLite y se pierde). Incluye 750 horas y [5 GB de tráfico al mes](https://render.com/pricing); **sin tarjeta cargada**, al superarlos suspende el servicio hasta el mes siguiente en vez de cobrar. El tráfico del cable virtual no se ha medido en Render.
+- [Neon gratis](https://neon.com/faqs/free-plan-limits-and-quotas): 1 GB por proyecto y 100 horas de cómputo al mes; se duerme tras 5 minutos y despierta solo.
 
 Comprobado en el primer despliegue (2026-12-26): `/healthz` responde, `/ws` acepta `wss://`, el undécimo intento de autenticación en un minuto se rechaza, una petición con `CF-Connecting-IP` falsa recibe `403` antes de llegar al servidor y falsificar `X-Forwarded-For` no evita el límite. Sin verificar: que jugadores con IP distinta tengan límites separados (si la cabecera faltara, el límite sería global).
 
-## Opción recomendada: Oracle Cloud Always Free
+## Alternativa: VM en Oracle Cloud Always Free
 
 1. Crear una instancia `VM.Standard.E2.1.Micro` (AMD, 1 GB RAM) con Ubuntu 24.04 y abrir los puertos 80 y 443 (no el 8080) en el firewall de la subred y en `ufw`.
 2. Instalar Docker y ejecutar el contenedor con un volumen persistente.

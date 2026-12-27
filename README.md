@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo jugable en Linux con un servidor de prueba en Render; paquetes para Windows, Linux y macOS; faltan probarlos en equipos reales, la prueba desde dos redes y confirmar el guardado en la app
+> **Estado:** prototipo jugable en Linux con servidor público gratuito (Render + Neon); paquetes para Windows, Linux y macOS; faltan probarlos en equipos reales, la prueba desde dos redes y confirmar el guardado en la app
 > **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
 
 Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
@@ -61,19 +61,19 @@ go test ./...
 ctest --test-dir build
 ```
 
-## Servidor de prueba
+## Servidor público
 
-El cliente usa por defecto `wss://ppw-server-kexs.onrender.com/ws`, desplegado desde [`render.yaml`](render.yaml). Es el plan gratis: se duerme tras 15 minutos sin tráfico (la primera conexión puede tardar un minuto) y **borra cuentas y salas** al dormirse o redesplegarse. Las partidas no se pierden; crea de nuevo la cuenta con el mismo nombre. Detalles en la [guía de despliegue](infrastructure/deployment/README.md).
+El cliente usa por defecto `wss://ppw-server-kexs.onrender.com/ws`, desplegado desde [`render.yaml`](render.yaml), y no cuesta nada: el servidor corre en el plan gratis de Render y las cuentas y salas se guardan en Postgres en el plan gratis de [Neon](https://neon.com). Render duerme el servicio tras 15 minutos sin tráfico, así que la primera conexión puede tardar un minuto; las cuentas y salas se conservan. El historial del chat vive en memoria y sí se pierde. Las partidas están en cada equipo. Detalles en la [guía de despliegue](infrastructure/deployment/README.md).
 
 ## Stack elegido (Opción A)
 
 | Componente | Elección |
 |---|---|
 | Cliente | C++ + Qt 6 + núcleo **libmgba** (MPL-2.0), Windows / Linux / macOS x86-64 |
-| Servidor | Go + WebSocket sobre TLS + SQLite |
+| Servidor | Go + WebSocket sobre TLS; SQLite en local y Postgres en el servidor público |
 | Protocolo | WebSocket + JSON en el MVP; Protobuf si hace falta optimizar |
 | Paquetes | Manifiestos YAML con SHA-256; parches y recursos distribuibles en repositorio externo |
-| Hosting | Imagen Docker; beta de prueba en Render gratis. Alojamiento permanente sin decidir ([ADR 003](docs/architecture/003-hosting.md)) |
+| Hosting | Imagen Docker en Render gratis + Postgres gratis en Neon ([ADR 003](docs/architecture/003-hosting.md)) |
 
 El servidor **no ejecuta el juego**: la emulación ocurre localmente en cada cliente. El servidor no conoce direcciones de memoria; eso vive en los adaptadores.
 
@@ -118,7 +118,7 @@ pokemon-private-worlds/
 |---|---|---|
 | 0 | Investigación: mGBA, Unbound, direcciones de memoria, licencias, hosting | Hecha |
 | 1 | Cliente Qt 6 + libmgba ejecutando GBA | Hecha |
-| 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado en un servidor de prueba |
+| 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado con cuentas y salas persistentes |
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos, SHA-256 y preparación de la ROM con `.ups` | Hecha |
 | 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |

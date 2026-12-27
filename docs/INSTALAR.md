@@ -76,6 +76,7 @@ Por ahora solo en **Emerald**. Igual que intercambiar: pulsa a tu amigo y elige 
 
 ## Preguntas frecuentes
 
-- **«No se reconoce mi cuenta».** El servidor de prueba borra las cuentas cuando se duerme. Créala otra vez **con el mismo nombre** y recuperarás tu partida, que está guardada en tu equipo.
+- **«No se reconoce mi cuenta».** Las cuentas creadas antes del 27 de diciembre de 2026 se perdieron al cambiar de base de datos. Créala otra vez **con el mismo nombre** y recuperarás tu partida, que está guardada en tu equipo. Desde entonces se conservan.
+- **Tarda en conectar.** El servidor gratuito se duerme si nadie lo usa; la primera conexión puede tardar un minuto.
 - **Actualizar.** El menú avisa cuando hay una versión nueva. Descárgala e instala encima; no se pierden las partidas.
 - **Desinstalar.** En Windows, desde *Configuración → Aplicaciones*; las partidas quedan en `%APPDATA%\Pokemon Private Worlds`.
