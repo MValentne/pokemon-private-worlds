@@ -122,13 +122,13 @@ pokemon-private-worlds/
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos, SHA-256 y preparación de la ROM con `.ups` | Hecha |
 | 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
-| 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald, falta Unbound |
+| 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
 | — | Sonido | Hecho; falta escucharlo en los tres sistemas |
 | — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar en la 0.5.0 |
 | — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y repetir en Unbound el ciclo de guardado, comprobado en Emerald.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes**. El ciclo de guardado está comprobado en los dos juegos.
 
 ## Legal
 

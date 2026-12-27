@@ -36,7 +36,7 @@ Comparación del 2026-12-27 con los criterios de éxito del informe (§17). «Pr
 | 3–5. Ver mundos, crear uno y unirse | Cumplido en local | Repetirlo con dos redes |
 | 6. Misma versión del juego | Cumplido: se compara el SHA-256 | — |
 | 7. Chat global | Cumplido en local | Repetirlo con dos redes |
-| 8. Partida propia de cada jugador | Comprobado en Emerald: guardar desde el menú, cerrar y reabrir | Repetirlo en Unbound |
+| 8. Partida propia de cada jugador | Comprobado en Emerald y Unbound: guardar desde el menú, cerrar y reabrir | — |
 | 9. Verse en el mismo mapa | Probado con dos clientes locales | Dos redes; bicicleta, surf, pesca y personaje femenino |
 | 10. Servicio disponible sin jugadores | Parcial: Render gratis duerme y despierta en cerca de un minuto; los datos se conservan | Aceptado para no gastar ([ADR 003](../../architecture/003-hosting.md)) |
 
@@ -401,3 +401,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Comprobado por el usuario: la cuenta creada en el servidor público sigue funcionando tras una noche con el servicio dormido. El alojamiento gratuito (Render + Neon) queda resuelto; falta la prueba de intercambio y combate entre dos jugadores reales. |
 | 2026-12-27 | El cliente deja de imprimir los mensajes de depuración de mGBA (solo errores y avisos). `ctest` 12/12 PASS. Documentación al día con Render + Neon y revisión contra el informe. |
 | 2026-12-27 | Guardado comprobado en Emerald con la ventana de la aplicación sin pantalla (arnés temporal, carpeta aislada, partida nueva): guardar desde el menú, cerrar la ventana y reabrir continúa la partida; los primeros 128 KiB quedan iguales y se crea la copia `.bak`. No cubre el diálogo «Abrir ROM» ni Unbound. |
+| 2026-12-27 | Guardado comprobado en Unbound 2.1.1+ con el mismo arnés que en Emerald (carpeta aislada, partida nueva): guardar desde el menú, cerrar y reabrir ofrece «Continue» y vuelve al mismo sitio; los primeros 128 KiB quedan iguales. Partidas reales sin cambios. |
