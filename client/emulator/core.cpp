@@ -4,6 +4,7 @@
 #include "application/saves.h"
 
 #include <mgba/core/core.h>
+#include <mgba/core/log.h>
 #include <mgba-util/audio-buffer.h>
 #include <mgba/internal/gba/gba.h>
 #include <mgba/internal/gba/input.h>
@@ -16,6 +17,7 @@
 #undef CXX_GUARD_END
 
 #include <chrono>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -43,9 +45,23 @@ std::string timestampSuffix() {
     return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(now).count());
 }
 
+// Sin registro propio, mGBA imprime hasta cada DMA y llamada a la BIOS.
+void logOnlyProblems(mLogger*, int category, mLogLevel level, const char* format, va_list args) {
+    if (!(level & (mLOG_FATAL | mLOG_ERROR | mLOG_WARN))) {
+        return;
+    }
+    std::fprintf(stderr, "mGBA %s: ", mLogCategoryName(category));
+    std::vfprintf(stderr, format, args);
+    std::fputc('\n', stderr);
+}
+
+mLogger logger = {logOnlyProblems, nullptr};
+
 } // namespace
 
-EmulatorCore::EmulatorCore() : core_(mCoreCreate(mPLATFORM_GBA)) {
+EmulatorCore::EmulatorCore() {
+    mLogSetDefaultLogger(&logger);
+    core_ = mCoreCreate(mPLATFORM_GBA);
     if (core_ && core_->init(core_)) {
         mCoreInitConfig(core_, "ppw");
     } else {

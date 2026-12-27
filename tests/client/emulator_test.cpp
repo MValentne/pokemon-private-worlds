@@ -6,7 +6,11 @@
 #include <QFileInfo>
 #include <QTemporaryDir>
 
+#include <mgba/core/log.h>
+
 #include <array>
+#include <cstdio>
+#include <unistd.h>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -46,6 +50,25 @@ class EmulatorTest : public QObject {
     Q_OBJECT
 
 private slots:
+    // El depurador de mGBA imprimía cada DMA y llamada a la BIOS por fotograma.
+    void emulatorDoesNotPrintDebugMessages() {
+        EmulatorCore core;
+        std::fflush(stdout);
+        FILE* capture = std::tmpfile();
+        const int saved = dup(STDOUT_FILENO);
+        dup2(fileno(capture), STDOUT_FILENO);
+        for (auto level : {mLOG_DEBUG, mLOG_STUB, mLOG_INFO, mLOG_GAME_ERROR}) {
+            mLog(0, level, "ruido");
+        }
+        std::fflush(stdout);
+        dup2(saved, STDOUT_FILENO);
+        close(saved);
+        std::fseek(capture, 0, SEEK_END);
+        const long written = std::ftell(capture);
+        std::fclose(capture);
+        QCOMPARE(written, 0L);
+    }
+
     void TestAudioIsResampledToTheOutputRate() {
         QTemporaryDir dir;
         const std::string rom = writeHomebrewROM(dir.path().toStdString());
