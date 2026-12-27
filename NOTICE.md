@@ -44,7 +44,8 @@ emblema no reemplaza a `assets/icon.png`.
 | FFmpeg (incluido con Qt Multimedia) | LGPL-2.1+ | Bibliotecas que acompañan a los paquetes | Enlace dinámico y aviso de licencia |
 | Go | BSD-3-Clause | Servicio central | Atribución estándar |
 | SQLite | Dominio público | Persistencia | Ninguna |
-| pgx (y pgpassfile, pgservicefile) | MIT | Persistencia en Postgres | Conservar el aviso |
+| pgx (y pgpassfile, pgservicefile, puddle) | MIT | Persistencia en Postgres | Conservar el aviso |
+| golang.org/x/crypto, golang.org/x/text | BSD-3-Clause | Dependencias de pgx | Conservar el aviso |
 | [GBA-PK Multiplayer](https://github.com/TheHunterManX/GBA-PK-multiplayer) | Creative Commons Atribución-NoComercial 4.0 (según el informe) | **Solo investigación** | No asumir reutilización de código; auditar licencia antes de copiar cualquier fragmento |
 | [AdishAZ/Unbound](https://github.com/AdishAZ/Unbound) | Sin licencia declarada | **Solo referencia de arquitectura** | No copiar código sin autorización explícita |
 | [pret/pokeemerald](https://github.com/pret/pokeemerald), [pokeemerald-expansion](https://github.com/rh-hideout/pokeemerald-expansion) | Ver repositorios | Investigación de estructuras internas | Revisar licencia antes de reutilizar datos o código |
