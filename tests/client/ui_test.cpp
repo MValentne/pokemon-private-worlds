@@ -535,6 +535,26 @@ private slots:
         QVERIFY(!s.barShown());
     }
 
+    // El tema usa letra clara: los desplegables no pueden quedar con fondo claro.
+    void TestDropdownsAndMenusAreReadable() {
+        MainWindow window;
+        window.show();
+        const auto dark = [](QWidget* widget) {
+            const QImage image = widget->grab().toImage();
+            return QColor(image.pixel(4, image.height() / 2)).lightness() < 100;
+        };
+        auto* scope = window.findChild<QComboBox*>("chatScope");
+        scope->resize(110, 34);
+        QVERIFY(dark(scope));
+        scope->setEnabled(true);
+        QVERIFY(dark(scope));
+        QMenu menu(&window);
+        menu.addAction("Combate")->setEnabled(false);
+        menu.ensurePolished();
+        menu.resize(menu.sizeHint());
+        QVERIFY(dark(&menu));
+    }
+
     void TestLosingTheCableIsAnnounced() {
         CableSetup s;
         s.connectAsGuest();

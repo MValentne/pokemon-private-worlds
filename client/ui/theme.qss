@@ -60,3 +60,20 @@ QScrollBar:vertical { background: transparent; width: 10px; }
 QScrollBar::handle:vertical { background: #5d4060; border-radius: 3px; min-height: 24px; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; }
 QToolTip { background: #1d1020; color: #fff3df; border: 1px solid #5d4060; padding: 4px; }
+
+QComboBox {
+    combobox-popup: 0;
+    background: #1a0e1e; color: #fff3df;
+    border: 1px solid #5d4060; border-radius: 3px; padding: 6px 8px;
+}
+QComboBox:hover { border-color: #8a5f86; }
+QComboBox:disabled { color: #8d7590; border-color: #44304a; }
+QComboBox QAbstractItemView {
+    background: #281730; color: #ece0e6; border: 1px solid #5d4060; outline: none;
+    selection-background-color: #e98a86; selection-color: #1d1020;
+}
+QMenu { background: #281730; border: 1px solid #5d4060; padding: 4px; }
+QMenu::item { padding: 8px 24px; border-radius: 2px; color: #ece0e6; }
+QMenu::item:selected { background: #e98a86; color: #1d1020; }
+QMenu::item:disabled { background: transparent; color: #8d7590; }
+QComboBoxPrivateContainer { background: #281730; border: none; }
