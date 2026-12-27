@@ -1,8 +1,8 @@
 ## Novedades
 
-- **Intercambios en Emerald** con un cable virtual: pulsa a un jugador de la sala → **Intercambiar**. Es nuevo y todavía no se ha probado entre dos redes: la aplicación copia tu partida antes de conectar, y conviene probarlo primero con Pokémon que no te duela perder.
-- El servidor ya no se atasca si un jugador tiene mala conexión.
-- El servidor se reinició con esta versión: **crea tu cuenta otra vez con el mismo nombre** y recuperarás tu partida.
+- **Combates en Emerald**: pulsa a un jugador de la sala → **Combate**, y entren los dos al Coliseo desde el Centro Pokémon. Es nuevo y no se ha probado entre dos redes. Los dos necesitan la 0.4.0.
+- El selector del chat y el menú de jugador ahora se leen bien.
+- Las cuentas no cambian con esta versión.
 
 ## Descargar
 

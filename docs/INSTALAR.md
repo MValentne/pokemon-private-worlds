@@ -70,7 +70,7 @@ Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias
 
 ## Combatir
 
-Llega en la próxima versión, y por ahora solo en **Emerald**. Es igual que intercambiar: pulsa a tu amigo, elige **Combate** y, cuando aparezca «Cable conectado», suban los dos al Centro Pokémon y entren al Coliseo por el mostrador, como en la consola. Las reglas son las del juego.
+Desde la versión 0.4.0, y por ahora solo en **Emerald**. Es igual que intercambiar: pulsa a tu amigo, elige **Combate** y, cuando aparezca «Cable conectado», suban los dos al Centro Pokémon y entren al Coliseo por el mostrador, como en la consola. Las reglas son las del juego.
 
 ## Preguntas frecuentes
 
