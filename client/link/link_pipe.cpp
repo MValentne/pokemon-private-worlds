@@ -18,7 +18,7 @@ std::optional<std::array<uint16_t, 2>> LinkPipe::transfer(uint16_t localWord) {
         ++index_;
         return data;
     }
-    if (!ready()) return std::nullopt;
+    if (!hasPeerCycle(cycle)) return std::nullopt;
 
     own_[cycle][slot - 1] = localWord;
     if (cycle >= delay_) {
@@ -91,10 +91,11 @@ bool LinkPipe::peerGreeting() const {
     return !established_ && (pendingStart_ > epoch_ || peerHello_.has_value());
 }
 
-bool LinkPipe::ready() const {
-    const uint32_t cycle = index_ / 9;
-    return !established_ || cycle < delay_ || peer_.count({epoch_, cycle - delay_}) != 0;
+bool LinkPipe::hasPeerCycle(uint32_t cycle) const {
+    return cycle < delay_ || peer_.count({epoch_, cycle - delay_}) != 0;
 }
+
+bool LinkPipe::ready() const { return !established_ || hasPeerCycle((index_ + 8) / 9); }
 
 void LinkPipe::close() {
     established_ = false;

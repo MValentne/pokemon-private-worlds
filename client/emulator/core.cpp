@@ -1,4 +1,6 @@
 #include "emulator/core.h"
+#include "emulator/link_cable.h"
+#include "link/link_pipe.h"
 #include "application/saves.h"
 
 #include <mgba/core/core.h>
@@ -116,6 +118,7 @@ bool EmulatorCore::closeROM() {
     }
     // El core escribe el save de cartucho en el VFile asociado; unloadROM
     // unmap/close ese archivo y fuerza el cierre antes de salir o cambiar ROM.
+    disconnectCable();
     core_->unloadROM(core_);
     loaded_ = false;
     framebufferReady_ = false;
@@ -149,11 +152,34 @@ void EmulatorCore::setKeys(uint32_t keys) {
     }
 }
 
-void EmulatorCore::stepFrame() {
-    if (core_ && loaded_ && core_->runFrame) {
-        ensureFramebuffer();
-        core_->runFrame(core_);
+bool EmulatorCore::stepFrame() {
+    if (!core_ || !loaded_ || !core_->runFrame) return false;
+    if (pipe_) {
+        if (!pipe_->ready()) return false;
+        pipe_->tickFrame();
     }
+    ensureFramebuffer();
+    core_->runFrame(core_);
+    return true;
+}
+
+bool EmulatorCore::connectCable(LinkPipe* pipe) {
+    if (!core_ || !loaded_ || !pipe || !core_->setPeripheral) return false;
+    disconnectCable();
+    pipe_ = pipe;
+    cable_ = std::make_unique<LinkCable>(core_, *pipe, pipe->localId());
+    return true;
+}
+
+void EmulatorCore::disconnectCable() {
+    cable_.reset();
+    pipe_ = nullptr;
+}
+
+bool EmulatorCore::cableConnected() const { return cable_ != nullptr; }
+
+bool EmulatorCore::skipsIdleLoops() const {
+    return core_ && loaded_ && static_cast<struct GBA*>(core_->board)->idleOptimization != IDLE_LOOP_IGNORE;
 }
 
 std::vector<int16_t> EmulatorCore::readAudio(unsigned outputRate) {

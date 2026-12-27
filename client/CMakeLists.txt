@@ -19,6 +19,8 @@ add_library(ppw_client_core STATIC
   link/link_pipe.cpp
   emulator/core.cpp
   emulator/core.h
+  emulator/link_cable.cpp
+  emulator/link_cable.h
   package-manager/verify.cpp
   package-manager/verify.h
   package-manager/patch.cpp
@@ -101,6 +103,10 @@ add_test(NAME patch_test COMMAND patch_test)
 add_executable(link_pipe_test ../tests/client/link_pipe_test.cpp)
 target_link_libraries(link_pipe_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME link_pipe_test COMMAND link_pipe_test)
+
+add_executable(link_cable_test ../tests/client/link_cable_test.cpp)
+target_link_libraries(link_cable_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME link_cable_test COMMAND link_cable_test)
 
 add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${THEME_RESOURCES} ${MAIN_WINDOW_UI_H})
 target_include_directories(ui_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})

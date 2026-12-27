@@ -1,3 +1,4 @@
+#include "link/link_json.h"
 #include "link/link_pipe.h"
 
 #include <QtTest/QtTest>
@@ -112,8 +113,26 @@ private slots:
         QVERIFY(!master.transfer(word(0, 1, 0)).has_value());
         QVERIFY(!master.transfer(word(0, 1, 0)).has_value());
         deliver(slave, master);
-        QVERIFY(master.ready());
         QCOMPARE(master.transfer(word(0, 1, 0)).value(), (Pair{word(0, 0, 0), word(1, 0, 0)}));
+    }
+
+    // Un cuadro puede empezar a mitad de un ciclo y llegar al siguiente.
+    void TestAFrameStartedMidCycleNeedsTheNextPacketToo() {
+        LinkPipe master(0, 2), slave(1, 2);
+        connectPipes(master, slave);
+        for (int cycle = 0; cycle < 2; ++cycle) {
+            runCycle(slave, 1, cycle);
+            runCycle(master, 0, cycle);
+        }
+        const auto packets = slave.takeOutgoing();
+        QCOMPARE(packets.size(), size_t(2));
+        master.receive(packets[0]); // solo el ciclo 0
+        QVERIFY(master.ready());
+        master.transfer(0xEEEE);
+        master.transfer(word(0, 2, 0));
+        QVERIFY(!master.ready()); // terminar este ciclo puede empezar el 3
+        master.receive(packets[1]);
+        QVERIFY(master.ready());
     }
 
     void TestSustainedLatencyOnlySlowsTheLink() {
@@ -192,6 +211,42 @@ private slots:
         deliver(slave, master);
         QVERIFY(master.ready());
         QVERIFY(slave.ready());
+    }
+
+    void TestTheDelayCoversOneWayLatencyPlusTwoFrames() {
+        QCOMPARE(linkDelayFrames(0), 2);
+        QCOMPARE(linkDelayFrames(100), 5);
+        QCOMPARE(linkDelayFrames(200), 8);
+        QCOMPARE(linkDelayFrames(10000), 60);
+    }
+
+    void TestFiveSecondsWithoutDataExpire() {
+        LinkWatchdog watchdog;
+        QVERIFY(!watchdog.expired(false, 1000));
+        QVERIFY(!watchdog.expired(false, 6000));
+        QVERIFY(watchdog.expired(false, 6001));
+        QVERIFY(!watchdog.expired(true, 7000)); // avanzar reinicia la cuenta
+        QVERIFY(!watchdog.expired(false, 20000));
+    }
+
+    void TestPacketsSurviveJsonAndGarbageIsRejected() {
+        const LinkPacket sent{LinkPacket::Kind::Words, 3, 70000, {1, 2, 3, 4, 5, 6, 7, 0xFFFF}};
+        const auto got = linkPacketFromJson(linkPacketToJson(sent));
+        QVERIFY(got.has_value());
+        QVERIFY(got->kind == sent.kind && got->epoch == 3 && got->cycle == 70000 && got->words == sent.words);
+
+        const QJsonObject good = linkPacketToJson(sent);
+        const auto with = [&](const char* key, const QJsonValue& value) {
+            QJsonObject bad = good;
+            bad.insert(key, value);
+            return linkPacketFromJson(bad).has_value();
+        };
+        QVERIFY(!with("kind", 7));
+        QVERIFY(!with("epoch", -1));
+        QVERIFY(!with("cycle", "x"));
+        QVERIFY(!with("words", QJsonArray{1, 2}));
+        QVERIFY(!with("words", QJsonArray{1, 2, 3, 4, 5, 6, 7, 70000}));
+        QVERIFY(!linkPacketFromJson(QJsonObject{{"delay", 5}}).has_value());
     }
 
     void TestAGreetingIsForgottenAfter30Frames() {

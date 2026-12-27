@@ -2,6 +2,7 @@
 #define PPW_EMULATOR_CORE_H
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -11,6 +12,8 @@
 #include "client/rendering/sprite_overlay.h"
 
 struct mCore;
+class LinkCable;
+class LinkPipe;
 
 // Envoltorio del core GBA de libmgba. La emulación siempre es local.
 class EmulatorCore : public IMemoryReader {
@@ -26,7 +29,13 @@ public:
                  const PlayerSprites* sprites = nullptr);
     uint32_t read8(uint32_t addr) override;
     void setKeys(uint32_t keys);
-    void stepFrame();
+    // false si no avanzó: con el cable puesto se espera al otro jugador.
+    bool stepFrame();
+    // Cable virtual. pipe debe vivir hasta disconnectCable() o closeROM().
+    bool connectCable(LinkPipe* pipe);
+    void disconnectCable();
+    bool cableConnected() const;
+    bool skipsIdleLoops() const;
     // Sonido pendiente, estéreo intercalado y remuestreado a outputRate.
     std::vector<int16_t> readAudio(unsigned outputRate);
     // Avanza un frame y compone los jugadores remotos.
@@ -50,6 +59,8 @@ private:
     void ensureFramebuffer();
 
     mCore* core_ = nullptr;
+    LinkPipe* pipe_ = nullptr;
+    std::unique_ptr<LinkCable> cable_;
     bool loaded_ = false;
     std::vector<uint32_t> framebuffer_; // lo escribe mGBA
     std::vector<uint32_t> composed_;    // copia donde se dibujan los remotos
