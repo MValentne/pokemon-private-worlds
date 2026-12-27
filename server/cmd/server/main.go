@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -23,6 +24,11 @@ func main() {
 	addr := flag.String("addr", ":8080", "dirección de escucha HTTP/WebSocket")
 	dbPath := flag.String("db", "data/catalog.sqlite", "ruta de la base de datos SQLite del catálogo")
 	flag.Parse()
+	// En el servidor público las cuentas viven en Postgres, fuera del contenedor.
+	target := *dbPath
+	if url := os.Getenv("DATABASE_URL"); url != "" {
+		target = url
+	}
 	proxy := proxyFromEnv()
 
 	listener, err := net.Listen("tcp", *addr)
@@ -33,7 +39,7 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log.Printf("servidor escuchando en %s (WebSocket en /ws)", *addr)
-	if err := run(ctx, listener, *dbPath, proxy); err != nil {
+	if err := run(ctx, listener, target, proxy); err != nil {
 		log.Fatal(err)
 	}
 	log.Print("servidor detenido")
@@ -55,8 +61,10 @@ func proxyFromEnv() proxyConfig {
 // run sirve sobre listener hasta que se cancele ctx y cierra todo en orden.
 func run(ctx context.Context, listener net.Listener, dbPath string, proxy proxyConfig) error {
 	defer listener.Close()
-	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
-		return fmt.Errorf("crear directorio de datos: %w", err)
+	if !strings.Contains(dbPath, "://") {
+		if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+			return fmt.Errorf("crear directorio de datos: %w", err)
+		}
 	}
 	store, err := persistence.Open(dbPath)
 	if err != nil {

@@ -1,6 +1,6 @@
 # Despliegue del servicio central
 
-El servicio es un binario Go estático (`server/cmd/server`) con WebSocket en `/ws` y healthcheck en `/healthz`. No distribuye ROMs ni parches: solo coordina salas, catálogo SQLite y chat.
+El servicio es un binario Go estático (`server/cmd/server`) con WebSocket en `/ws` y healthcheck en `/healthz`. No distribuye ROMs ni parches: solo coordina salas, catálogo y chat. Las cuentas y salas se guardan en SQLite o, si existe la variable `DATABASE_URL` (`postgres://…`), en Postgres: en el plan gratuito de Render es lo que evita perderlas al dormirse el servicio. La base pública es un proyecto gratuito de Neon en la misma región (Oregon); la URL se escribe en el panel de Render y nunca en el repositorio.
 
 ## Imagen Docker reproducible
 

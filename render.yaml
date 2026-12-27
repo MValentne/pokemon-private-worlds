@@ -9,6 +9,9 @@ services:
     healthCheckPath: /healthz
     autoDeployTrigger: "off"
     envVars:
+      # Se escribe a mano en el panel: lleva la contraseña de la base.
+      - key: DATABASE_URL
+        sync: false
       - key: PORT
         value: "8080"
       # Render termina TLS en su proxy; el puerto del contenedor no es público.
