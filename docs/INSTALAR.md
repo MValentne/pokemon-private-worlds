@@ -58,7 +58,7 @@ Guarda **desde el menú del juego** antes de cerrar.
 
 ## Intercambiar Pokémon
 
-Por ahora solo en **Emerald**. Desde la próxima versión no hace falta ir al Centro Pokémon:
+Por ahora solo en **Emerald**. Desde la versión 0.5.0 no hace falta ir al Centro Pokémon:
 
 1. En la lista de la sala, pulsa a tu amigo y elige **Intercambiar**. Tu amigo pulsa **Aceptar**.
 2. En cuanto los dos puedan caminar libremente (sin menús, diálogos ni combates), se abre solo el menú de intercambio.

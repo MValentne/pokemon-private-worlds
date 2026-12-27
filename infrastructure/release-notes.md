@@ -1,7 +1,7 @@
 ## Novedades
 
-- **Combates en Emerald**: pulsa a un jugador de la sala → **Combate**, y entren los dos al Coliseo desde el Centro Pokémon. Es nuevo y no se ha probado entre dos redes. Los dos necesitan la 0.4.0.
-- El selector del chat y el menú de jugador ahora se leen bien.
+- **Intercambios y combates desde cualquier lugar** (Emerald): pulsa a un jugador de la sala → **Intercambiar** o **Combate**. Cuando los dos puedan caminar libremente, se abre solo; al terminar vuelven al mapa. Los dos necesitan la 0.5.0.
+- Es nuevo y no se ha probado entre dos redes. La aplicación copia tu partida antes, pero prueben primero con Pokémon que no les duela perder.
 - Las cuentas no cambian con esta versión.
 
 ## Descargar
