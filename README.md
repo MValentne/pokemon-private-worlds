@@ -23,6 +23,8 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. Funcionan en Emerald y, desde la 0.5.1, en Unbound, mediante un [cable virtual](docs/superpowers/specs/2026-12-26-cable-virtual-design.md) (intercambio desde la 0.3.0 y combate desde la 0.4.0; falta probarlos entre dos redes). Desde la 0.5.0 [empiezan desde cualquier lugar del mapa](docs/superpowers/specs/2026-12-27-combate-directo-design.md), sin ir al Centro Pokémon.
 
 > **No combatas con la 0.5.0:** al terminar un combate en Emerald vacía la mochila. Está corregido en la 0.5.1. Los intercambios no tienen ese fallo.
+>
+> **Hasta la 0.5.1, guarda desde el menú después de intercambiar o combatir y antes de cerrar.** Si no, al reabrir apareces en otro lugar del juego. Corregido para la próxima versión.
 
 Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 

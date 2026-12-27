@@ -66,6 +66,8 @@ En **Emerald** y en **Unbound** (este desde la versión 0.5.1). No hace falta ir
 
 Con las versiones 0.3.0 y 0.4.0 hay que subir los dos al Centro Pokémon e intercambiar como en la consola.
 
+**Con las versiones 0.5.0 y 0.5.1, guarda desde el menú del juego al terminar un intercambio o un combate, antes de cerrar.** Si no, al reabrir apareces en otro lugar. Se corrige en la versión siguiente.
+
 No cierres el programa ni pulses **Desconectar** mientras el juego está intercambiando o guardando.
 
 Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias). Para restaurar una, cierra el programa, entra en la carpeta `saves` (en Windows, `%APPDATA%\Pokemon Private Worlds\saves`), aparta el archivo `.sav` y quítale a la copia el final `.cable.` y el número. **Habla antes con tu amigo:** si solo uno restaura su copia, el Pokémon intercambiado queda duplicado o perdido.

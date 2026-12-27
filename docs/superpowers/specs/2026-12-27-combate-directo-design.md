@@ -29,3 +29,4 @@ Si el otro no llega a enlazar en 30 s, se cierra el enlace y el jugador recupera
 
 - **La mochila** (`LoadPlayerBag`): al volver del combate el juego la repone desde esa copia. Sin ella queda vacía; la 0.5.0 tenía este fallo en Emerald.
 - **Las fichas de entrenador** (`gTrainerCards`): el resultado se anota con el nombre del rival. Sin nombre terminado en `0xFF`, Unbound desborda la pila y se reinicia.
+- **El punto de regreso** (`dynamicWarp`, `gSaveBlock1Ptr + 0x14`): el juego guarda la partida durante el intercambio y tras el combate, y al reabrirla coloca al jugador ahí. Vacío es el mapa 0.0 (la sala de combate en Unbound, Petalburg en Emerald); la 0.5.0 y la 0.5.1 tenían este fallo. Se anota la posición actual y al terminar se devuelve el valor anterior, porque ascensores y otros sitios lo usan para saber adónde salir.

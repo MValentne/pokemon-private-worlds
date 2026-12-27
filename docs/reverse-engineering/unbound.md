@@ -102,10 +102,12 @@ Las rutinas del cable son las de FireRed y Unbound no las modifica, salvo la ele
 | `SavePlayerParty`, `LoadPlayerBag`, `HealPlayerParty` | `0x0804C1F0`, `0x0804C320`, `0x080A0058` |
 | `OpenLink`, `CloseLink`, `SetCloseLinkCallback` | `0x08009804`, `0x080098B8`, `0x0800AAC0` |
 | RAM sin usar para el guion | `0x0203FFA0` |
+| `gSaveBlock1Ptr` (posición `+0x00`, mapa `+0x04`, `continueGameWarp` `+0x0C`, `dynamicWarp` `+0x14`) | `0x03005008` |
 
 - Unbound arranca con el puerto serie ya en modo multijugador. mGBA conserva entonces el papel de «secundario»; `LinkCable` lo corrige al escribir `SIOCNT`.
 - Tras el combate el juego guarda la partida solo.
-- Al presentar al rival aparece texto sin sentido delante de su nombre. No afecta al combate; parece propio de Unbound, pero no se comparó con su mostrador.
+- Al presentar al rival aparece texto sin sentido delante de su nombre. No afecta al combate: Unbound imprime la ficha de `gLinkPlayers` desde el principio en vez de desde el nombre (`+0x08`), y esa ficha la llena el propio juego.
+- Comprobado entre dos emuladores: equipos de seis hasta el final, objetos equipados, cambios de forma, megaevolución y movimientos Z, con la misma vida en los dos lados. Con la Dynamax Band el juego no ofreció Dynamax en este combate.
 
 ## Metodología (§8 del informe)
 

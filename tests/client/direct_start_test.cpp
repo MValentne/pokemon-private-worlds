@@ -127,6 +127,43 @@ private slots:
         QCOMPARE(bus.load8(E.tasks + 5), uint8_t(1));
     }
 
+    // El juego guarda la partida con el «punto de regreso» que anota el mostrador:
+    // sin él, al reabrirla el jugador aparece en el primer mapa del juego.
+    void TestTheGameSavesWhereThePlayerIsStanding() {
+        for (const bool battle : {false, true}) {
+            FakeBus bus = walking();
+            const uint32_t save = 0x02025A00;
+            bus.store32(E.saveBlock1, save);
+            bus.store16(save, 17); // posición
+            bus.store16(save + 2, 300);
+            bus.store8(save + 4, 3); // mapa
+            bus.store8(save + 5, 25);
+            bus.store32(save + 0x14, 0x00020A04); // salida de un ascensor, por ejemplo
+            bus.store32(save + 0x18, 0x00060005);
+            DirectStart direct(E);
+            direct.start(bus, battle, 0, 2);
+            link(direct, bus);
+            QCOMPARE(direct.phase(), DirectStart::Phase::Playing);
+            QCOMPARE(bus.load16(save + 0x14), uint16_t(25 << 8 | 3));
+            QCOMPARE(bus.load8(save + 0x16), uint8_t(0xFF)); // por coordenadas, no por puerta
+            QCOMPARE(bus.load16(save + 0x18), uint16_t(17));
+            QCOMPARE(bus.load16(save + 0x1A), uint16_t(300));
+
+            // Al terminar recupera el que tenía.
+            bus.store32(E.callback2, 0x08038421);
+            steps(direct, bus, 5);
+            bus.store32(E.callback2, E.overworld);
+            bus.store8(E.controlsLocked, 0);
+            bus.store8(E.scriptStatus, DirectStart::kScriptStopped);
+            steps(direct, bus, 100);
+            bus.store8(E.receivedPlayers, 0);
+            steps(direct, bus, 100);
+            QCOMPARE(direct.phase(), DirectStart::Phase::Done);
+            QCOMPARE(bus.load32(save + 0x14), uint32_t(0x00020A04));
+            QCOMPARE(bus.load32(save + 0x18), uint32_t(0x00060005));
+        }
+    }
+
     // El juego anota el resultado con el nombre de la ficha: vacía, desborda la pila.
     void TestTheTrainerCardsAreFilledFromTheLink() {
         FakeBus bus = walking();

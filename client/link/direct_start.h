@@ -56,6 +56,7 @@ struct DirectGame {
     uint32_t loadPlayerBag; // copia la mochila que el juego repone tras el combate
     uint32_t trainerCards; // fichas de los dos jugadores
     uint32_t trainerCardSize;
+    uint32_t saveBlock1; // puntero a la partida en memoria
 };
 
 // Pokémon Emerald (USA, Europe)
@@ -92,6 +93,7 @@ inline constexpr DirectGame kEmeraldDirect{
     /*loadPlayerBag*/ 0x08076ECD,
     /*trainerCards*/ 0x02039B58,
     /*trainerCardSize*/ 0x64,
+    /*saveBlock1*/ 0x03005D8C,
 };
 
 // Pokémon Unbound 2.1.1+: las rutinas del cable son las de FireRed
@@ -128,6 +130,7 @@ inline constexpr DirectGame kUnboundDirect{
     /*loadPlayerBag*/ 0x0804C321,
     /*trainerCards*/ 0x02039624,
     /*trainerCardSize*/ 0x60,
+    /*saveBlock1*/ 0x03005008,
 };
 
 // nullptr si ese juego no admite empezar desde cualquier lugar.
@@ -182,6 +185,8 @@ public:
     // El cable se quita: si el jugador estaba detenido esperando, recupera el control.
     void abort(GameBus& bus) {
         if (phase_ == Phase::Linking) giveUp(bus);
+        // En plena actividad no se toca: el juego aún puede guardar.
+        if (phase_ == Phase::Closing) restoreReturnPoint(bus);
         enter(Phase::Idle);
     }
 
@@ -208,9 +213,13 @@ public:
             if (settled_ > 60 + delay_ * 2) {
                 // El juego vuelve con la entrada de la sala del cable: se devuelve la normal.
                 bus.store32(game_.callback1, game_.overworldInput);
+                restoreReturnPoint(bus);
                 enter(Phase::Done);
             }
-            else if (frames_ > 900) enter(Phase::Failed);
+            else if (frames_ > 900) {
+                restoreReturnPoint(bus);
+                enter(Phase::Failed);
+            }
         }
     }
 
@@ -241,6 +250,7 @@ private:
 
     // El otro no llegó: se cierra el enlace y el jugador recupera el control.
     void giveUp(GameBus& bus) {
+        restoreReturnPoint(bus);
         bus.store8(native(bus, game_.freeRam, game_.closeLink), 0x02);
         run(bus);
         enter(Phase::Failed);
@@ -260,6 +270,25 @@ private:
         }
     }
 
+    // El juego guarda la partida durante la actividad y, al reabrirla, coloca al
+    // jugador en este punto. Lo anota el mostrador; sin él sería el primer mapa.
+    void setReturnPoint(GameBus& bus) {
+        const uint32_t save = bus.load32(game_.saveBlock1); // cambia de sitio: se lee cada vez
+        for (uint32_t i = 0; i < 2; ++i) previousReturn_[i] = bus.load32(save + kReturnPoint + 4 * i);
+        returnPointSet_ = true;
+        bus.store16(save + kReturnPoint, bus.load16(save + 4)); // mapa
+        bus.store8(save + kReturnPoint + 2, 0xFF); // por coordenadas, no por puerta
+        bus.store32(save + kReturnPoint + 4, bus.load32(save)); // posición
+    }
+
+    // Ascensores y otros sitios usan ese mismo dato para saber adónde salir.
+    void restoreReturnPoint(GameBus& bus) {
+        if (!returnPointSet_) return;
+        returnPointSet_ = false;
+        const uint32_t save = bus.load32(game_.saveBlock1);
+        for (uint32_t i = 0; i < 2; ++i) bus.store32(save + kReturnPoint + 4 * i, previousReturn_[i]);
+    }
+
     // Guarda quiénes están enlazados y crea la tarea del juego, como CreateTask.
     void launch(GameBus& bus) {
         bus.store8(game_.savedPlayerCount, 2);
@@ -267,6 +296,7 @@ private:
         for (uint32_t i = 0; i < 0x8C; ++i) bus.store8(game_.savedLinkPlayers + i, bus.load8(game_.linkPlayers + i));
 
         fillTrainerCards(bus);
+        setReturnPoint(bus);
 
         constexpr uint32_t kSize = 40, kHead = 0xFE, kTail = 0xFF, kPriority = 80;
         const auto task = [this](uint32_t i) { return game_.tasks + kSize * i; };
@@ -304,7 +334,11 @@ private:
         enter(Phase::Closing);
     }
 
+    static constexpr uint32_t kReturnPoint = 0x14; // dynamicWarp
+
     DirectGame game_;
+    uint32_t previousReturn_[2] = {};
+    bool returnPointSet_ = false;
     Phase phase_ = Phase::Idle;
     bool battle_ = false;
     bool left_ = false;
