@@ -31,3 +31,21 @@ Todo lo específico vive en el cliente, en `client/games/catalog.json`.
 
 Un juego con una estructura de guardado distinta (no descendiente de FireRed o
 Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.
+
+## Matriz de funciones
+
+Estado al 2026-12-27 (v0.5.2). «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
+
+| Función | Unbound 2.1.1+ | Emerald 1.0 |
+|---|---|---|
+| Reconocer la ROM por SHA-256 | Probado | Probado |
+| Preparar la ROM con `.ups` | Probado | No aplica |
+| Posición y mapa | Probado | Probado |
+| Caminar | Probado | Probado |
+| Correr | Probado | Sin probar |
+| Bicicleta, surf, pesca | Falta probar en partida | Sin probar |
+| Personaje femenino | Sin probar en partida | Sin probar |
+| Guardar y reabrir | Probado | Probado |
+| Intercambio y combate | Probado | Probado |
+
+La dirección y el movimiento del avatar se deducen de las teclas, no de la memoria del juego.

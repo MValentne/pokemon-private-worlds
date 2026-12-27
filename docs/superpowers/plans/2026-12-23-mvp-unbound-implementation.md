@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (imagen construida y probada en local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto o la prepara desde la ROM base y el parche `.ups` del usuario (**Preparar ROM…**). El cliente usa por defecto el servidor de prueba en Render; la sala muestra la lista de jugadores. **Pendiente: validar desde redes distintas; confirmar el guardado individual en la app.**
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto o la prepara desde la ROM base y el parche `.ups` del usuario (**Preparar ROM…**). El cliente usa por defecto el servidor de prueba en Render; la sala muestra la lista de jugadores. El guardado individual está comprobado en Emerald y Unbound y el servidor público conserva cuentas y salas. **Pendiente: la prueba entre dos personas desde redes distintas y probar los instaladores en equipos reales.** Siguiente función planificada: instalación automática de parches.
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -106,6 +106,8 @@ Diferencias con el plan original:
 
 **Avance parcial (2026-12-25):** imagen construida (12 MB) con Docker 26.1.5; cuenta y sala sobreviven a reiniciar y recrear el contenedor. Con `-p` el servidor rechaza todo WebSocket (`426`), así que la guía usa `--network host` y escucha en loopback. **Pendiente:** hosting y TLS, apagado limpio ante `SIGTERM`, configuración por variables, límite de autenticación por cliente detrás del proxy y la prueba desde dos redes.
 
+**Estado (2026-12-27):** hechos el hosting con TLS (Render + Neon), el apagado limpio ante `SIGTERM` y el modo proxy con IP por jugador. **Falta:** la prueba de aceptación desde dos redes y comprobar en Render que jugadores con IP distinta tengan límites separados.
+
 **Criterio de cierre:** clientes fuera de la LAN comparten catálogo y sala por WSS y completan el flujo anterior; la imagen se construye y los datos sobreviven reinicio.
 
 ### Iteración E — distribución de escritorio
@@ -115,6 +117,8 @@ Diferencias con el plan original:
 - Añadir builds reproducibles de Windows 10/11 y macOS junto al build Linux, incluyendo Qt, libmgba, recursos y licencias.
 - Probar selección de archivos, controles, audio, guardados, certificados TLS y actualización en cada sistema.
 - Publicar artefactos y una guía de instalación/versionado; ARM64 queda fuera salvo que se priorice aparte.
+
+**Estado (2026-12-27):** paquetes para Windows, Linux y macOS publicados hasta la v0.5.2 desde GitHub Actions, con [guía de instalación](../../INSTALAR.md). **Falta:** probarlos en equipos reales.
 
 **Criterio de cierre:** cada plataforma objetivo instala/arranca el cliente y completa una sesión de prueba con el mismo protocolo y hash.
 
@@ -335,7 +339,7 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 
 ## Self-review
 
-- Cobertura del spec: están los componentes de cliente, mGBA, servicio, catálogo, salas, SHA-256, chat global y presencia. El criterio integral P0 aún no está cerrado: faltan red remota y confirmar la persistencia del save por jugador. Chat por sala, intercambios, combates y multi-hack permanecen fuera del MVP según el diseño aprobado.
+- Cobertura del spec: están los componentes de cliente, mGBA, servicio, catálogo, salas, SHA-256, chat global y presencia. El criterio integral P0 aún no está cerrado: falta la prueba desde dos redes. Chat por sala, intercambios, combates y multi-hack quedaban fuera del MVP y se hicieron después.
 - Tipos consistentes entre tareas: `Manifest`, `Envelope`, `GameState`, `PlayerState`.
 - Review Focus cubierto: hash mismatch, direcciones inválidas, corrupción de guardado, desconexión, abuso de chat y versionado de paquetes.
 
@@ -404,3 +408,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Guardado comprobado en Unbound 2.1.1+ con el mismo arnés que en Emerald (carpeta aislada, partida nueva): guardar desde el menú, cerrar y reabrir ofrece «Continue» y vuelve al mismo sitio; los primeros 128 KiB quedan iguales. Partidas reales sin cambios. |
 | 2026-12-27 | Intercambio y combate desde cualquier lugar en Unbound, comprobados con dos emuladores (partida nueva, Pokémon de prueba): combate completo, intercambio, guardado, reapertura y recuperación si el otro no llega. **Corregido un fallo de la 0.5.0: el combate directo vaciaba la mochila en Emerald.** `ctest` 12/12 PASS. Sale en la 0.5.1; falta probar entre dos jugadores reales. |
 | 2026-12-27 | Combates de Unbound con equipos avanzados, entre dos emuladores: dos de seis contra seis hasta el final, objetos, cambios de forma, megaevolución y movimientos Z, sin desincronizarse. **Corregido un fallo de la 0.5.0 y la 0.5.1: al reabrir la partida tras un intercambio o un combate sin guardar antes, el jugador aparecía en otro mapa.** Comprobado en Emerald y Unbound, con intercambio y combate. `ctest` 12/12 PASS. Sale en la 0.5.2. |
+| 2026-12-27 | Documentación puesta al día y revisión de los issues de GitHub contra el código. `go test ./...` en verde y `ctest` 12/12 PASS. |

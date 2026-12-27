@@ -108,7 +108,7 @@ pokemon-private-worlds/
 - [Plan de implementación del MVP (Unbound)](docs/superpowers/plans/2026-12-23-mvp-unbound-implementation.md)
 - [Ficha de ingeniería inversa: Unbound](docs/reverse-engineering/unbound.md)
 - [Ficha de ingeniería inversa: Emerald](docs/reverse-engineering/emerald.md)
-- [Añadir un juego](docs/architecture/adding-a-game.md)
+- [Añadir un juego y matriz de funciones](docs/architecture/adding-a-game.md)
 - [Guía de despliegue](infrastructure/deployment/README.md)
 - [ADR 001 — Stack y emulador](docs/architecture/001-stack-y-emulador.md)
 - [ADR 002 — Protocolo y paquetes](docs/architecture/002-protocolo-y-paquetes.md)

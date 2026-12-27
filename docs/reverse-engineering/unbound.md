@@ -1,6 +1,6 @@
 # Ficha de ingeniería inversa — Pokémon Unbound (GBA)
 
-**Estado:** Fase 0 verificada empíricamente · **Adaptador:** `adapters/gba/pokemon-unbound/`
+**Estado:** Fase 0 verificada empíricamente · **Adaptador:** `adapters/gba/gen3/`
 
 > No se registran direcciones ni hashes inventados. Cada valor se completó tras
 > verificarlo en memoria con una copia legítima de la ROM y se acompaña de evidencia.

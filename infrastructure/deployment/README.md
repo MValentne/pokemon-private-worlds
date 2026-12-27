@@ -19,7 +19,7 @@ La imagen usa multi-stage (`golang:1.24-alpine` → `distroless/static-debian12:
 ### Limitaciones conocidas
 
 - Sin el modo proxy (abajo), todos los clientes comparten la dirección del proxy y el límite de 10 intentos de autenticación por minuto es **global**, no por jugador.
-- La dirección y la base de datos se configuran solo por flags (`-addr`, `-db`).
+- La dirección (`-addr`) y la ruta de SQLite (`-db`) se configuran solo por flags; Postgres, con la variable `DATABASE_URL`.
 
 ### Modo proxy
 
