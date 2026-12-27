@@ -934,19 +934,22 @@ private:
         }
     }
 
-    // El combate todavía no existe; el intercambio, solo en juegos probados.
+    // Intercambio y combate, solo en juegos probados.
     void showPlayerMenu(QListWidgetItem* item) {
         if (item->data(Qt::UserRole).toString() == playerID_) return;
         auto* menu = new QMenu(this);
         menu->setObjectName(QStringLiteral("playerMenu"));
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        auto* trade = menu->addAction(!cable_->supported() ? tr("Intercambiar (próximamente)")
-                                      : cable_->busy()     ? tr("Intercambiar (ya hay un cable)")
-                                                           : tr("Intercambiar"));
-        trade->setEnabled(cable_->supported() && !cable_->busy());
         const QString peerID = item->data(Qt::UserRole).toString(), peerName = item->text();
-        connect(trade, &QAction::triggered, this, [this, peerID, peerName]() { cable_->invite(peerID, peerName); });
-        menu->addAction(tr("Combate (próximamente)"))->setEnabled(false);
+        for (const bool battle : {false, true}) {
+            QString text = battle ? tr("Combate") : tr("Intercambiar");
+            if (!cable_->supported()) text += tr(" (próximamente)");
+            else if (cable_->busy()) text += tr(" (ya hay un cable)");
+            auto* action = menu->addAction(text);
+            action->setEnabled(cable_->supported() && !cable_->busy());
+            connect(action, &QAction::triggered, this,
+                    [this, peerID, peerName, battle]() { cable_->invite(peerID, peerName, battle); });
+        }
         if (!roomOwner_.isEmpty() && roomOwner_.compare(playerName_->text().trimmed(), Qt::CaseInsensitive) == 0) {
             const QString id = item->data(Qt::UserRole).toString();
             const bool muted = muted_.contains(id);

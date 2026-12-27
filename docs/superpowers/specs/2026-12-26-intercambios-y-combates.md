@@ -43,7 +43,9 @@ Lo que la implementación tiene que respetar:
 - Los dos núcleos deben emularse con la optimización de bucles de espera de mGBA desactivada (`IDLE_LOOP_IGNORE`).
 - La sala de cable guarda cuántos jugadores hay antes de intercambiar; al saltársela, la prueba tuvo que escribir ese dato. Jugando normal lo hace el juego.
 
-**No probado:** combates; llegar al intercambio caminando por el Centro Pokémon; Pokémon que evolucionan al intercambiarse; Unbound (otro código de enlace); red real con variación de latencia o cortes; el saludo a través de la red (la prueba lo pasa al instante, así que cada cliente tendría que simularlo localmente).
+**Combates:** probados después (2026-12-27), ver el [plan del cable](../plans/2026-12-26-cable-virtual.md).
+
+**No probado:** llegar al intercambio caminando por el Centro Pokémon; Pokémon que evolucionan al intercambiarse; Unbound (otro código de enlace); red real con variación de latencia o cortes; el saludo a través de la red (la prueba lo pasa al instante, así que cada cliente tendría que simularlo localmente).
 
 ## Recomendación
 

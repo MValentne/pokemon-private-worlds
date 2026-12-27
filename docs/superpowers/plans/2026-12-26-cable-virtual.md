@@ -124,3 +124,11 @@ Hechas las tareas 4 y 5 el 2026-12-26. Cambios respecto a lo previsto: la copia 
 - [x] Antes de publicar: `broadcastAll`, `broadcastAuthenticated` y `broadcastToRoom` encolan con `s.mu` tomado; un cliente lento (más probable con el tráfico del cable) puede frenar el servidor hasta 5 s. Encolar fuera del candado.
 - [ ] El usuario y un amigo completan un intercambio desde redes distintas; anotar latencia y D.
 - [x] Publicar versión y redesplegar el servidor, con aprobación (borra cuentas y salas). v0.3.0, 2026-12-27.
+
+## Combate (2026-12-27)
+
+Usa el mismo cable: en Emerald se elige en el mostrador del Centro Pokémon. **Combate** conecta igual que **Intercambiar**; quien invita manda `activity` junto al retraso y la barra indica a dónde ir. Sin cambios en el servidor.
+
+Prueba desechable con `LinkCable` y `LinkPipe`, dos procesos, un Pokémon por lado y el combate arrancado directamente (`CB2_InitBattle` con `BATTLE_TYPE_LINK | BATTLE_TYPE_TRAINER`): combate completo con 0, 100, 200 y 500 ms de ida (±0, 30, 60 y 100), un ganador y un perdedor, sin errores de enlace.
+
+- [ ] Un combate real entre dos redes, entrando por el Coliseo.

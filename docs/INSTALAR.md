@@ -68,6 +68,10 @@ No cierres el programa ni pulses **Desconectar** mientras el juego está interca
 
 Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias). Para restaurar una, cierra el programa, entra en la carpeta `saves` (en Windows, `%APPDATA%\Pokemon Private Worlds\saves`), aparta el archivo `.sav` y quítale a la copia el final `.cable.` y el número. **Habla antes con tu amigo:** si solo uno restaura su copia, el Pokémon intercambiado queda duplicado o perdido.
 
+## Combatir
+
+Llega en la próxima versión, y por ahora solo en **Emerald**. Es igual que intercambiar: pulsa a tu amigo, elige **Combate** y, cuando aparezca «Cable conectado», suban los dos al Centro Pokémon y entren al Coliseo por el mostrador, como en la consola. Las reglas son las del juego.
+
 ## Preguntas frecuentes
 
 - **«No se reconoce mi cuenta».** El servidor de prueba borra las cuentas cuando se duerme. Créala otra vez **con el mismo nombre** y recuperarás tu partida, que está guardada en tu equipo.

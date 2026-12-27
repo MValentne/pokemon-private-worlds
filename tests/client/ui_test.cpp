@@ -92,11 +92,13 @@ struct CableSetup {
         delete popup;
         return out;
     }
-    void chooseTrade() {
+    void chooseTrade() { choose(0); }
+    void chooseBattle() { choose(1); }
+    void choose(int index) {
         auto* list = window.findChild<QListWidget*>("players");
         QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, list->visualItemRect(list->item(1)).center());
         auto* popup = window.findChild<QMenu*>("playerMenu");
-        popup->actions().first()->trigger();
+        popup->actions().at(index)->trigger();
         popup->close();
         delete popup;
     }
@@ -443,7 +445,7 @@ private slots:
     void TestTradeIsOfferedOnlyForTestedGames() {
         {
             CableSetup s;
-            QCOMPARE(s.menu(), QStringList({"Intercambiar", "Combate (próximamente) [no]"}));
+            QCOMPARE(s.menu(), QStringList({"Intercambiar", "Combate"}));
         }
         CableSetup s("pokemon_unbound");
         QCOMPARE(s.menu(), QStringList({"Intercambiar (próximamente) [no]", "Combate (próximamente) [no]"}));
@@ -457,7 +459,7 @@ private slots:
         QCOMPARE(s.server.of("LINK_INVITE")[0]["player_id"].toString(), QString("2"));
         QVERIFY(s.barShown());
         QVERIFY(s.status().contains("Esperando a Misty"));
-        QCOMPARE(s.menu().first(), QString("Intercambiar (ya hay un cable) [no]"));
+        QCOMPARE(s.menu(), QStringList({"Intercambiar (ya hay un cable) [no]", "Combate (ya hay un cable) [no]"}));
         s.button("cableButton")->click();
         QTRY_COMPARE(s.server.of("LINK_CLOSE").size(), 1);
         QVERIFY(!s.barShown());
@@ -525,6 +527,30 @@ private slots:
         s.window.handleMessage("LINK_DATA", QJsonObject{{"delay", 4}});
         QVERIFY(s.status().contains("Cable conectado con Misty"));
         QVERIFY(s.status().contains("Centro Pokémon"));
+    }
+
+    // El combate usa el mismo cable; los dos lados saben que van al Coliseo.
+    void TestChoosingBattlePlugsTheSameCableForTheColosseum() {
+        CableSetup host;
+        host.chooseBattle();
+        QTRY_COMPARE(host.server.of("LINK_INVITE").size(), 1);
+        host.open(0);
+        for (int i = 1; i <= 5; ++i) {
+            QTRY_COMPARE(host.server.of("LINK_PING").size(), i);
+            host.window.handleMessage("LINK_PONG", host.server.of("LINK_PING").last());
+        }
+        QTRY_COMPARE(host.server.of("LINK_DATA").size(), 1);
+        QCOMPARE(host.server.of("LINK_DATA")[0]["activity"].toString(), QString("battle"));
+        QVERIFY2(host.status().contains("Coliseo"), qPrintable(host.status()));
+
+        CableSetup guest;
+        guest.open(1);
+        guest.window.handleMessage("LINK_DATA", QJsonObject{{"delay", 4}, {"activity", "battle"}});
+        QVERIFY2(guest.status().contains("Coliseo"), qPrintable(guest.status()));
+
+        CableSetup trader;
+        trader.connectAsGuest();
+        QVERIFY(!trader.status().contains("Coliseo"));
     }
 
     // Se aceptó y, antes de abrirse el cable, se cargó un juego sin él.

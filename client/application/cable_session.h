@@ -63,8 +63,10 @@ public:
     }
     bool supported() const { return supported_; }
 
-    void invite(const QString& playerID, const QString& name) {
+    // El cable es el mismo para intercambiar y combatir; cambia a dónde ir en el juego.
+    void invite(const QString& playerID, const QString& name, bool battle) {
         if (busy() || !supported_) return;
+        battle_ = battle;
         peer_ = name;
         network_.inviteToLink(playerID);
         setState(State::Inviting, tr("Esperando a %1…").arg(peer_));
@@ -228,14 +230,17 @@ private:
         }
         const int delay = linkDelayFrames(static_cast<int>(worstRoundTrip_));
         // El mismo retraso en los dos lados: lo decide quien invitó.
-        network_.sendLinkData({{"delay", delay}});
+        network_.sendLinkData({{"delay", delay}, {"activity", battle_ ? "battle" : "trade"}});
         plug(delay);
     }
 
     void data(const QJsonObject& payload) {
         if (state_ == State::Measuring && localId_ == 1) {
             const int delay = payload.value("delay").toInt();
-            if (delay >= 2 && delay <= 60) plug(delay);
+            if (delay >= 2 && delay <= 60) {
+                battle_ = payload.value("activity").toString() == QStringLiteral("battle");
+                plug(delay);
+            }
         } else if (state_ == State::Connected) {
             if (const auto packet = linkPacketFromJson(payload)) pipe_->receive(*packet);
         }
@@ -251,7 +256,8 @@ private:
         }
         watchdog_ = LinkWatchdog{};
         const QString latency = localId_ == 0 ? tr(" · %1 ms").arg(worstRoundTrip_) : QString();
-        setState(State::Connected, tr("Cable conectado con %1%2 — ve al Centro Pokémon").arg(peer_, latency));
+        const QString place = battle_ ? tr("al Coliseo del Centro Pokémon") : tr("al Centro Pokémon");
+        setState(State::Connected, tr("Cable conectado con %1%2 — ve %3").arg(peer_, latency, place));
     }
 
     void closed(const QString& reason) {
@@ -281,6 +287,7 @@ private:
     QElapsedTimer clock_;
     State state_ = State::Idle;
     bool supported_ = false;
+    bool battle_ = false;
     QString savePath_;
     QString peer_;
     int localId_ = 0;
