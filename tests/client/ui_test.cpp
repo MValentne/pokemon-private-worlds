@@ -15,7 +15,105 @@
 #include <QPushButton>
 #include <QStackedWidget>
 
+#include <QFile>
+#include <QMessageBox>
+#include <QRegularExpression>
+#include <QTemporaryDir>
+
 #include "client/application/main_window.h"
+
+namespace {
+
+// Servidor de mentira: guarda lo que el cliente envía.
+struct FakeServer {
+    QWebSocketServer server{"ui cable", QWebSocketServer::NonSecureMode};
+    QList<QJsonObject> received;
+
+    FakeServer() {
+        server.listen(QHostAddress::LocalHost);
+        QObject::connect(&server, &QWebSocketServer::newConnection, &server, [this]() {
+            QWebSocket* peer = server.nextPendingConnection();
+            QObject::connect(peer, &QWebSocket::textMessageReceived, peer, [this](const QString& text) {
+                received.append(QJsonDocument::fromJson(text.toUtf8()).object());
+            });
+        });
+        qputenv("PPW_SERVER_URL", server.serverUrl().toString().toUtf8());
+    }
+    QList<QJsonObject> of(const QString& type) const {
+        QList<QJsonObject> found;
+        for (const auto& message : received) {
+            if (message["type"].toString() == type) found << message["payload"].toObject();
+        }
+        return found;
+    }
+};
+
+// Jugador con sesión, en una sala con Misty y con una ROM homebrew cargada como
+// si fuera el juego indicado.
+struct CableSetup {
+    QTemporaryDir dir;
+    FakeServer server;
+    MainWindow window;
+    QString rom, save;
+
+    explicit CableSetup(const char* gameID = "pokemon_emerald") {
+        rom = dir.path() + "/homebrew.gba";
+        save = dir.path() + "/partida.sav";
+        QByteArray bytes(4096, 0);
+        bytes[0] = char(0xEA);
+        bytes[3] = char(0xEA);
+        bytes[0xB2] = char(0x96);
+        write(rom, bytes);
+        write(save, QByteArray(131072, char(0xFF)));
+        window.findChild<QLineEdit*>("playerName")->setText("Ash");
+        window.findChild<QLineEdit*>("password")->setText("password123");
+        window.findChild<QPushButton*>("connectButton")->click();
+        QTRY_VERIFY_WITH_TIMEOUT(!server.of("LOGIN").isEmpty(), 3000);
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        window.openGame(rom, save, *findGameById(gameID));
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}, {"players", QJsonArray{
+            QJsonObject{{"player_id", "2"}, {"name", "Misty"}}}}});
+        window.show();
+    }
+    static void write(const QString& path, const QByteArray& data) {
+        QFile file(path);
+        file.open(QIODevice::WriteOnly);
+        file.write(data);
+    }
+    QStringList menu() {
+        auto* list = window.findChild<QListWidget*>("players");
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, list->visualItemRect(list->item(1)).center());
+        auto* popup = window.findChild<QMenu*>("playerMenu");
+        QStringList out;
+        for (const auto* action : popup->actions()) {
+            if (!action->isSeparator()) out << action->text() + (action->isEnabled() ? "" : " [no]");
+        }
+        popup->close();
+        delete popup;
+        return out;
+    }
+    void chooseTrade() {
+        auto* list = window.findChild<QListWidget*>("players");
+        QTest::mouseClick(list->viewport(), Qt::LeftButton, {}, list->visualItemRect(list->item(1)).center());
+        auto* popup = window.findChild<QMenu*>("playerMenu");
+        popup->actions().first()->trigger();
+        popup->close();
+        delete popup;
+    }
+    bool barShown() { return !window.findChild<QWidget*>("cableBar")->isHidden(); }
+    QString status() { return window.findChild<QLabel*>("cableStatus")->text(); }
+    QPushButton* button(const char* name) { return window.findChild<QPushButton*>(name); }
+    void open(int id) {
+        window.handleMessage("LINK_OPENED", QJsonObject{{"peer_id", "2"}, {"peer_name", "Misty"}, {"id", id}});
+    }
+    // Deja el cable conectado como invitado.
+    void connectAsGuest() {
+        open(1);
+        window.handleMessage("LINK_DATA", QJsonObject{{"delay", 4}});
+    }
+};
+
+} // namespace
 
 class UiTest : public QObject {
     Q_OBJECT
@@ -340,6 +438,131 @@ private slots:
         }
         QCOMPARE(labels, QStringList({"Intercambiar (próximamente)", "Combate (próximamente)"}));
         menu->close();
+    }
+
+    void TestTradeIsOfferedOnlyForTestedGames() {
+        {
+            CableSetup s;
+            QCOMPARE(s.menu(), QStringList({"Intercambiar", "Combate (próximamente) [no]"}));
+        }
+        CableSetup s("pokemon_unbound");
+        QCOMPARE(s.menu(), QStringList({"Intercambiar (próximamente) [no]", "Combate (próximamente) [no]"}));
+    }
+
+    void TestInvitingWaitsAndCanBeCancelled() {
+        CableSetup s;
+        QVERIFY(!s.barShown());
+        s.chooseTrade();
+        QTRY_COMPARE(s.server.of("LINK_INVITE").size(), 1);
+        QCOMPARE(s.server.of("LINK_INVITE")[0]["player_id"].toString(), QString("2"));
+        QVERIFY(s.barShown());
+        QVERIFY(s.status().contains("Esperando a Misty"));
+        QCOMPARE(s.menu().first(), QString("Intercambiar (ya hay un cable) [no]"));
+        s.button("cableButton")->click();
+        QTRY_COMPARE(s.server.of("LINK_CLOSE").size(), 1);
+        QVERIFY(!s.barShown());
+
+        // Si el servidor no acepta la invitación, la barra se quita.
+        s.chooseTrade();
+        s.window.handleMessage("ERROR", QJsonObject{{"code", "link_busy"}, {"message", "ocupado"}});
+        QVERIFY(!s.barShown());
+        s.chooseTrade();
+        s.window.handleMessage("LINK_CLOSED", QJsonObject{{"reason", "rejected"}});
+        QVERIFY(s.status().contains("no aceptó"));
+    }
+
+    void TestAnInvitationCanBeAcceptedOrRejected() {
+        CableSetup s;
+        const QJsonObject invitation{{"player_id", "2"}, {"name", "Misty"}};
+        for (const bool accept : {false, true}) {
+            s.window.handleMessage("LINK_INVITATION", invitation);
+            const QPointer<QMessageBox> box = s.window.findChild<QMessageBox*>("linkInvitation");
+            QVERIFY(box && box->isVisible());
+            QVERIFY(box->text().contains("Misty quiere conectar el cable"));
+            for (auto* button : box->buttons()) {
+                if (button->text() == (accept ? "Aceptar" : "Rechazar")) { button->click(); break; }
+            }
+            QTRY_COMPARE(s.server.of("LINK_RESPOND").size(), accept ? 2 : 1);
+            QCOMPARE(s.server.of("LINK_RESPOND").last()["accept"].toBool(), accept);
+            QTRY_VERIFY(box.isNull());
+        }
+
+        CableSetup other("pokemon_unbound");
+        other.window.handleMessage("LINK_INVITATION", invitation);
+        QVERIFY(!other.window.findChild<QMessageBox*>("linkInvitation"));
+        QTRY_COMPARE(other.server.of("LINK_RESPOND").size(), 1);
+        QVERIFY(!other.server.of("LINK_RESPOND")[0]["accept"].toBool());
+    }
+
+    void TestTheInviterMeasuresAgreesTheDelayAndBacksUp() {
+        CableSetup s;
+        s.chooseTrade();
+        s.open(0);
+        QVERIFY(s.status().contains("Midiendo"));
+        QCOMPARE(QDir(s.dir.path()).entryList({"partida.sav.cable.*"}).size(), 1);
+        for (int i = 1; i <= 5; ++i) {
+            QTRY_COMPARE(s.server.of("LINK_PING").size(), i);
+            s.window.handleMessage("LINK_PONG", s.server.of("LINK_PING").last());
+        }
+        QTRY_COMPARE(s.server.of("LINK_DATA").size(), 1);
+        QVERIFY(s.status().contains("Cable conectado con Misty"));
+        // El retraso sale de la latencia que se muestra.
+        const auto shown = QRegularExpression("(\\d+) ms").match(s.status());
+        QVERIFY2(shown.hasMatch(), qPrintable(s.status()));
+        QCOMPARE(s.server.of("LINK_DATA")[0]["delay"].toInt(), linkDelayFrames(shown.captured(1).toInt()));
+        QCOMPARE(s.button("cableButton")->text(), QString("Desconectar"));
+    }
+
+    void TestTheGuestAnswersPingsAndWaitsForTheDelay() {
+        CableSetup s;
+        s.open(1);
+        QVERIFY(s.status().contains("Midiendo"));
+        s.window.handleMessage("LINK_PING", QJsonObject{{"sent_ms", 7}});
+        QTRY_COMPARE(s.server.of("LINK_PONG").size(), 1);
+        QCOMPARE(s.server.of("LINK_PONG")[0]["sent_ms"].toInt(), 7);
+        s.window.handleMessage("LINK_DATA", QJsonObject{{"delay", 500}}); // fuera de rango
+        QVERIFY(s.status().contains("Midiendo"));
+        s.window.handleMessage("LINK_DATA", QJsonObject{{"delay", 4}});
+        QVERIFY(s.status().contains("Cable conectado con Misty"));
+        QVERIFY(s.status().contains("Centro Pokémon"));
+    }
+
+    // Se aceptó y, antes de abrirse el cable, se cargó un juego sin él.
+    void TestTheCableNeverPlugsIntoAnUntestedGame() {
+        CableSetup s("pokemon_unbound");
+        s.open(1);
+        QTRY_COMPARE(s.server.of("LINK_CLOSE").size(), 1);
+        QVERIFY(!s.barShown());
+    }
+
+    void TestLosingTheCableIsAnnounced() {
+        CableSetup s;
+        s.connectAsGuest();
+        s.window.handleMessage("LINK_CLOSED", QJsonObject{{"reason", "left"}});
+        QVERIFY(s.status().contains("Misty"));
+        QCOMPARE(s.button("cableButton")->text(), QString("Cerrar"));
+        QVERIFY(s.button("cableRestart")->isHidden()); // el juego no llegó a usar el cable
+        s.button("cableButton")->click();
+        QVERIFY(!s.barShown());
+
+        s.connectAsGuest();
+        s.window.handleMessage("ROOM_KICKED", QJsonObject{{"room_id", "r1"}});
+        QCOMPARE(s.button("cableButton")->text(), QString("Cerrar"));
+    }
+
+    void TestChangingTheGameOrClosingAsksFirst() {
+        CableSetup s;
+        s.connectAsGuest();
+        QStringList asked;
+        bool answer = false;
+        s.window.confirm = [&](const QString& question) { asked << question; return answer; };
+        QVERIFY(!s.window.openGame(s.rom, s.save, *findGameById("pokemon_emerald")));
+        QVERIFY(!s.window.close());
+        QCOMPARE(asked.size(), 2);
+        QVERIFY(s.status().contains("Cable conectado"));
+        answer = true;
+        QVERIFY(s.window.close());
+        QTRY_COMPARE(s.server.of("LINK_CLOSE").size(), 1);
     }
 
     void TestChatMessagesCarryTheTimeAndTheRoomMark() {

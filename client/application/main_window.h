@@ -56,6 +56,7 @@
 #include "ui_MainWindow.h"
 #include "client/emulator/core.h"
 #include "client/application/audio_output.h"
+#include "client/application/cable_session.h"
 #include "client/application/frame_pacer.h"
 #include "client/games/catalog.h"
 #include "client/networking/session.h"
@@ -73,6 +74,12 @@ public:
         : QMainWindow(parent), ui_(new Ui::MainWindow), network_() {
         ui_->setupUi(this);
         applyTheme();
+        confirm = [this](const QString& question) {
+            return QMessageBox::question(this, tr("Cable virtual"), question,
+                                         QMessageBox::Yes | QMessageBox::No, QMessageBox::No) == QMessageBox::Yes;
+        };
+        cable_ = new CableSession(this, network_, emulator_, confirm);
+        cable_->restartGame = [this]() { restartGame(); };
         buildPages();
 
         connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
@@ -130,6 +137,36 @@ public:
         elapsed_.start();
     }
 
+    // Pregunta de sí o no; las pruebas la sustituyen.
+    std::function<bool(const QString&)> confirm;
+
+    // Carga un juego ya verificado. false si no se cargó o el jugador no quiso
+    // soltar el cable.
+    bool openGame(const QString& path, const QString& savePath, const GameProfile& game) {
+        if (!releaseCable(tr("Cargar otra ROM desconecta el cable. ¿Continuar?"))) return false;
+        // Cambiar de juego saca de la sala: era de la ROM anterior.
+        if (joinedRoom_ && game_ != &game) leaveCurrentRoom();
+        if (!emulator_.loadROM(path.toStdString(), savePath.toStdString(), &game.sprites)) {
+            QMessageBox::warning(this, tr("No se pudo cargar"),
+                                 tr("mGBA no pudo cargar la ROM o el guardado local no coincide con el formato esperado. El archivo de guardado se conservó."));
+            return false;
+        }
+        game_ = &game;
+        savePath_ = savePath;
+        cable_->setGame(game_, savePath_);
+        romPath_->setText(path);
+        romLoaded_ = true;
+        keys_ = 0;
+        camera_ = CameraTracker{};
+        adapter_ = std::make_unique<Gen3Adapter>(emulator_, game.memory, game.sha256.toStdString());
+        createWorldButton_->setEnabled(authenticated_);
+        gameHeading_->setText(tr("Juego · %1").arg(game.name));
+        refreshRoomItems();
+        updateMenu();
+        showRomLoaded(game.name);
+        return true;
+    }
+
     ~MainWindow() override {
         // El socket avisa su cierre al destruirse, cuando la interfaz ya no está.
         frameTimer_.stop();
@@ -139,6 +176,10 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* event) override {
+        if (!releaseCable(tr("Cerrar la aplicación desconecta el cable. ¿Cerrar?"))) {
+            event->ignore();
+            return;
+        }
         if (!emulator_.closeROM()) {
             QMessageBox::critical(this, tr("No se pudo guardar la partida"),
                                   tr("La partida no se guardó. Revisa permisos y espacio disponible antes de cerrar."));
@@ -412,6 +453,7 @@ private:
             sound->setText(on ? tr("Sonido: sí") : tr("Sonido: no"));
             if (!on) audio_.stop();
         });
+        layout->addWidget(cable_->bar());
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
         gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
@@ -757,24 +799,18 @@ private:
         const QString savePath = QDir(saveDirectory).filePath(
             QStringLiteral("%1-%2-%3.sav")
                 .arg(game->savePrefix, QString::fromLatin1(profileHash), game->sha256.left(12)));
-        // Cambiar de juego saca de la sala: era de la ROM anterior.
-        if (joinedRoom_ && game_ != game) leaveCurrentRoom();
-        if (!emulator_.loadROM(path.toStdString(), savePath.toStdString(), &game->sprites)) {
-            QMessageBox::warning(this, tr("No se pudo cargar"),
-                                 tr("mGBA no pudo cargar la ROM o el guardado local no coincide con el formato esperado. El archivo de guardado se conservó."));
-            return;
-        }
-        game_ = game;
-        romPath_->setText(path);
-        romLoaded_ = true;
-        keys_ = 0;
-        camera_ = CameraTracker{};
-        adapter_ = std::make_unique<Gen3Adapter>(emulator_, game->memory, game->sha256.toStdString());
-        createWorldButton_->setEnabled(authenticated_);
-        gameHeading_->setText(tr("Juego · %1").arg(game->name));
-        refreshRoomItems();
-        updateMenu();
-        showRomLoaded(game->name);
+        openGame(path, savePath, *game);
+    }
+
+    bool releaseCable(const QString& question) {
+        if (cable_->plugged() && !confirm(question)) return false;
+        cable_->leave();
+        return true;
+    }
+
+    void restartGame() {
+        cable_->leave();
+        if (game_ && openGame(romPath_->text(), savePath_, *game_)) showPage(ui_->pageGame);
     }
 
     void leaveCurrentRoom() {
@@ -881,6 +917,7 @@ private:
         session_.reset();
         remotePlayers_ = RemotePlayerLayer{};
         setRoomChatAvailable(false);
+        cable_->roomLost();
     }
 
     void addPlayer(const QJsonObject& player, bool self = false) {
@@ -897,15 +934,19 @@ private:
         }
     }
 
-    // Intercambio y combate todavía no existen: se anuncian deshabilitados.
+    // El combate todavía no existe; el intercambio, solo en juegos probados.
     void showPlayerMenu(QListWidgetItem* item) {
         if (item->data(Qt::UserRole).toString() == playerID_) return;
         auto* menu = new QMenu(this);
         menu->setObjectName(QStringLiteral("playerMenu"));
         menu->setAttribute(Qt::WA_DeleteOnClose);
-        for (const QString& label : {tr("Intercambiar (próximamente)"), tr("Combate (próximamente)")}) {
-            menu->addAction(label)->setEnabled(false);
-        }
+        auto* trade = menu->addAction(!cable_->supported() ? tr("Intercambiar (próximamente)")
+                                      : cable_->busy()     ? tr("Intercambiar (ya hay un cable)")
+                                                           : tr("Intercambiar"));
+        trade->setEnabled(cable_->supported() && !cable_->busy());
+        const QString peerID = item->data(Qt::UserRole).toString(), peerName = item->text();
+        connect(trade, &QAction::triggered, this, [this, peerID, peerName]() { cable_->invite(peerID, peerName); });
+        menu->addAction(tr("Combate (próximamente)"))->setEnabled(false);
         if (!roomOwner_.isEmpty() && roomOwner_.compare(playerName_->text().trimmed(), Qt::CaseInsensitive) == 0) {
             const QString id = item->data(Qt::UserRole).toString();
             const bool muted = muted_.contains(id);
@@ -1127,12 +1168,15 @@ public:
         } else if (type == QStringLiteral("CHAT_HISTORY")) {
             chatLog_->clear();
             for (const auto& message : payload.value(QStringLiteral("messages")).toArray()) appendChat(message.toObject());
+        } else if (type.startsWith(QStringLiteral("LINK_"))) {
+            cable_->handle(type, payload);
         } else if (type == QStringLiteral("ERROR")) {
             const QString code = payload.value(QStringLiteral("code")).toString();
             const QString message = code == QStringLiteral("room_name_taken")
                 ? tr("Ya existe una sala con ese nombre en este servidor.")
                 : payload.value(QStringLiteral("message")).toString();
             ui_->statusbar->showMessage(message, 7000);
+            cable_->serverError(code);
             if (!authenticated_ && network_.isConnected()) {
                 authRejectedDisconnect_ = true;
                 connectButton_->setText(tr("Cerrando sesión…"));
@@ -1153,11 +1197,14 @@ private:
         // del mismo frame.
         const int frames = pacer_.due(elapsed_.elapsed());
         if (frames == 0) return;
-        for (int i = 0; i < frames; ++i) {
-            emulator_.stepFrame();
+        bool advanced = false;
+        for (int i = 0; i < frames && emulator_.stepFrame(); ++i) {
+            advanced = true;
             const auto samples = emulator_.readAudio(AudioOutput::kRate);
             if (soundOn_) audio_.push(samples);
         }
+        cable_->afterFrame(advanced);
+        if (!advanced) return; // esperando al otro jugador
         auto state = adapter_->readGameState();
         const auto pose = emulator_.localPose(state.gender);
         if (pose) {
@@ -1235,6 +1282,8 @@ private:
     QLabel* updateNotice_ = nullptr;
     QComboBox* chatScope_ = nullptr;
     AudioOutput audio_;
+    CableSession* cable_ = nullptr;
+    QString savePath_;
     FramePacer pacer_;
     bool soundOn_ = true;
     QString roomOwner_;

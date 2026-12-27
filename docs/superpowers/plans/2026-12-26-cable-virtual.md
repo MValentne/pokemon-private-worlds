@@ -98,10 +98,10 @@ Motivos de `LINK_CLOSED`: `rejected`, `closed` (quien lo pidió), `peer_closed`,
 
 **Interfaces — Consumes:** `LinkPipe`. **Produces:** `bool EmulatorCore::connectCable(LinkPipe* pipe)`, `void EmulatorCore::disconnectCable()`, `bool EmulatorCore::waitingForPeer() const`; con cable, `stepFrame()` no avanza mientras espera y el núcleo usa `IDLE_LOOP_IGNORE`.
 
-- [ ] Pruebas que fallen con la ROM sintética de `emulator_test.cpp`: conectar sin ROM devuelve false; desconectar restaura la optimización previa; un núcleo que espera no avanza cuadros.
-- [ ] Implementar con la técnica verificada en la Tarea 1; `ctest` completo en verde.
-- [ ] Prueba local con la ROM del usuario (no entra en CI): el intercambio de la Tarea 1 usando estas clases.
-- [ ] Commit `feat: cable virtual en el emulador`.
+- [x] Pruebas que fallen con la ROM sintética de `emulator_test.cpp`: conectar sin ROM devuelve false; desconectar restaura la optimización previa; un núcleo que espera no avanza cuadros.
+- [x] Implementar con la técnica verificada en la Tarea 1; `ctest` completo en verde.
+- [x] Prueba local con la ROM del usuario (no entra en CI): el intercambio de la Tarea 1 usando estas clases.
+- [x] Commit `feat: cable virtual en el emulador`.
 
 ### Task 5: Interfaz y copias de seguridad
 
@@ -112,10 +112,12 @@ Motivos de `LINK_CLOSED`: `rejected`, `closed` (quien lo pidió), `peer_closed`,
 
 **Interfaces — Consumes:** mensajes de la Tarea 3 y métodos de la Tarea 4. **Produces:** `QString backupSave(const QString& savePath, int keep = 5)`.
 
-- [ ] Pruebas que fallen: **Intercambiar** habilitado solo con ROM abierta y juego `link: true`; aviso de invitación con Aceptar/Rechazar; barra «Cable conectado con %1» con **Desconectar**; `LINK_CLOSED` la quita y ofrece reiniciar el juego; cargar otra ROM o cerrar pide confirmación y cierra el cable; `backupSave` conserva 5 copias; D se calcula como ida/16,7 + 2 entre 2 y 60.
-- [ ] Implementar; `ctest` en verde.
-- [ ] Actualizar `docs/architecture/002`, `README.md`, `docs/INSTALAR.md` (cómo intercambiar y cómo restaurar una copia) y la guía de prueba manual.
-- [ ] Commit `feat: intercambios por cable virtual en la aplicación`.
+- [x] Pruebas que fallen: **Intercambiar** habilitado solo con ROM abierta y juego `link: true`; aviso de invitación con Aceptar/Rechazar; barra «Cable conectado con %1» con **Desconectar**; `LINK_CLOSED` la quita y ofrece reiniciar el juego; cargar otra ROM o cerrar pide confirmación y cierra el cable; `backupSave` conserva 5 copias; D se calcula como ida/16,7 + 2 entre 2 y 60.
+- [x] Implementar; `ctest` en verde.
+- [x] Actualizar `docs/architecture/002`, `README.md`, `docs/INSTALAR.md` (cómo intercambiar y cómo restaurar una copia) y la guía de prueba manual.
+- [x] Commit `feat: intercambios por cable virtual en la aplicación`.
+
+Hechas las tareas 4 y 5 el 2026-12-26. Cambios respecto a lo previsto: la copia es `backupBeforeCable` en `saves.h` (no hay `save_backup.h`); la interfaz del cable está en `client/application/cable_session.h`; el driver, en `client/emulator/link_cable.{h,cpp}`; `LinkPipe::ready()` exige también el paquete del ciclo que el cuadro pueda empezar, y `stepFrame()` devuelve `false` si no avanzó. Sin prueba automática: el botón **Reiniciar juego** tras un corte con el juego usando el cable.
 
 ### Task 6: Entre dos redes reales
 

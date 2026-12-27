@@ -84,6 +84,8 @@ El juego transmite en ciclos de 9 transferencias por cuadro: 8 palabras de orden
 - Si el cable se corta, el juego muestra su propio error de comunicación; la aplicación ofrece reiniciar el juego.
 - **Riesgo que no se elimina:** un corte justo mientras el juego guarda puede dejar un Pokémon duplicado o perdido, como al arrancar el cable de una GBA. La copia permite restaurar, y restaurar solo un lado duplica un Pokémon; la aplicación lo advierte antes.
 
+Ajustes al implementarlo: el retraso lo calcula quien invita y se lo envía al otro (los dos deben usar el mismo), y las copias se llaman `<partida>.sav.cable.<marca de tiempo>`, aparte de las que ya se hacían al cargar la ROM.
+
 ## Qué juegos
 
 El manifiesto de cada juego declara `link: true` solo cuando su intercambio se ha probado. En los demás, **Intercambiar** sigue deshabilitado. **Combate** sigue deshabilitado en todos.

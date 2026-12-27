@@ -56,6 +56,18 @@ Guarda **desde el menú del juego** antes de cerrar.
 - Quien creó la sala puede pulsar a un jugador de la lista para **silenciarlo** en el chat de sala o **expulsarlo**.
 - **Sonido: sí / no** está arriba de la pantalla de juego.
 
+## Intercambiar Pokémon
+
+Llega en la próxima versión. Por ahora solo funciona en **Emerald**.
+
+1. En la lista de la sala, pulsa a tu amigo y elige **Intercambiar**. Tu amigo pulsa **Aceptar**.
+2. Cuando aparezca «Cable conectado», cada uno sube al Centro Pokémon de su juego e intercambia como en la consola.
+3. Al terminar, pulsa **Desconectar**.
+
+No cierres el programa ni pulses **Desconectar** mientras el juego está intercambiando o guardando.
+
+Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias). Para restaurar una, cierra el programa, entra en la carpeta `saves` (en Windows, `%APPDATA%\Pokemon Private Worlds\saves`), aparta el archivo `.sav` y quítale a la copia el final `.cable.` y el número. **Habla antes con tu amigo:** si solo uno restaura su copia, el Pokémon intercambiado queda duplicado o perdido.
+
 ## Preguntas frecuentes
 
 - **«No se reconoce mi cuenta».** El servidor de prueba borra las cuentas cuando se duerme. Créala otra vez **con el mismo nombre** y recuperarás tu partida, que está guardada en tu equipo.

@@ -36,6 +36,11 @@ private slots:
         QVERIFY(findGameBySha256(QString()) == nullptr);
     }
 
+    void TestOnlyTestedGamesOfferTheCable() {
+        QVERIFY(findGameById("pokemon_emerald")->link);
+        QVERIFY(!findGameById("pokemon_unbound")->link);
+    }
+
     void TestAnIncompleteEntryIsIgnored() {
         const auto games = parseGameCatalog(R"({"families":{},"games":[{"id":"x","name":"X","sha256":"12"}]})");
         QVERIFY(games.empty());

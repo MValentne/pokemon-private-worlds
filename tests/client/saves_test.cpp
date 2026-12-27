@@ -78,6 +78,25 @@ private slots:
         QCOMPARE(QDir(folder).entryList({QStringLiteral("partida.sav.bak.*")}).size(), 1);
     }
 
+    void TestCableBackupsKeepTheLastFive() {
+        QTemporaryDir dir;
+        const std::string save = dir.path().toStdString() + "/partida.sav";
+        QVERIFY(backupBeforeCable(save)); // sin partida no hay nada que perder
+        std::ofstream(save, std::ios::binary) << "v0";
+        QVERIFY(backupSave(save)); // la copia de cada carga es aparte
+        for (int i = 1; i <= 7; ++i) {
+            std::ofstream(save, std::ios::binary | std::ios::trunc) << "v" << i;
+            QVERIFY(backupBeforeCable(save));
+            QTest::qWait(3);
+        }
+        const auto files = QDir(dir.path()).entryList({"partida.sav.cable.*"}, QDir::Files, QDir::Name);
+        QCOMPARE(files.size(), 5);
+        QFile oldest(dir.path() + "/" + files.first());
+        QVERIFY(oldest.open(QIODevice::ReadOnly));
+        QCOMPARE(oldest.readAll(), QByteArray("v3"));
+        QCOMPARE(backupsIn(dir.path().toStdString(), "partida.sav").size(), 1u);
+    }
+
     void TestValidateSaveFileStates() {
         QTemporaryDir dir;
         QVERIFY(dir.isValid());
