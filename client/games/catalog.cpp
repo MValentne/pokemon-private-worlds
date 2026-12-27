@@ -53,7 +53,6 @@ std::vector<GameProfile> parseGameCatalog(const QByteArray& json) {
         game.savePrefix = text("savePrefix");
         game.color = QColor(text("color"));
         game.link = object.value(QLatin1String("link")).toBool(false);
-        game.direct = object.value(QLatin1String("direct")).toBool(false);
         const auto memory = object.value(QLatin1String("memory")).toObject();
         game.memory = {number(memory, "saveBlock1Ptr"), number(memory, "saveBlock2Ptr"),
                        number(memory, "heldKeys"), object.value(QLatin1String("runsByDefault")).toBool(false)};

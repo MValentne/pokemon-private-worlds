@@ -65,6 +65,26 @@ private slots:
         QVERIFY(core.stepFrame());
     }
 
+    // Unbound ya tiene el puerto en modo multijugador antes de enchufar el cable.
+    void TestEachSideKeepsItsRoleWhenThePortWasAlreadyInUse() {
+        QTemporaryDir dir;
+        EmulatorCore core;
+        QVERIFY(core.loadROM(writeHomebrewROM(dir.path().toStdString())));
+        const auto listen = [&core]() {
+            core.store16(0x04000134, 0);
+            core.store8(0x04000129, 0x20);
+            core.store8(0x04000129, 0x60);
+            return core.load8(0x04000128) & 0x3C; // secundario, conectado e identificador
+        };
+        listen();
+        for (const int id : {0, 1, 0}) {
+            LinkPipe pipe(id, 2);
+            QVERIFY(core.connectCable(&pipe));
+            QCOMPARE(listen(), id == 0 ? 0x08 : 0x1C);
+            core.disconnectCable();
+        }
+    }
+
     void TestClosingTheGameUnplugsTheCable() {
         QTemporaryDir dir;
         const std::string rom = writeHomebrewROM(dir.path().toStdString());

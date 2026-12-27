@@ -13,21 +13,21 @@ struct FakeBus : GameBus {
     void store8(uint32_t a, uint8_t v) override { bytes[a] = v; }
 };
 
-namespace E = emerald;
+DirectGame E = kEmeraldDirect; // el juego de la prueba en curso
 
 // Jugador caminando libre, con un Pokémon.
 FakeBus walking() {
     FakeBus bus;
-    bus.store32(E::kCallback1, E::kOverworldInput);
-    bus.store32(E::kCallback2, E::kOverworld);
-    bus.store8(E::kScriptStatus, E::kScriptStopped);
-    bus.store8(E::kPartyCount, 1);
+    bus.store32(E.callback1, E.overworldInput);
+    bus.store32(E.callback2, E.overworld);
+    bus.store8(E.scriptStatus, DirectStart::kScriptStopped);
+    bus.store8(E.partyCount, 1);
     return bus;
 }
 
 // Deja el enlace establecido y la actividad en marcha.
 void link(DirectStart& direct, FakeBus& bus) {
-    bus.store8(E::kReceivedPlayers, 1);
+    bus.store8(E.receivedPlayers, 1);
     for (int i = 0; i < 400; ++i) direct.step(bus, false);
 }
 
@@ -36,7 +36,7 @@ void steps(DirectStart& direct, FakeBus& bus, int n) {
 }
 
 uint32_t scriptNative(FakeBus& bus, int index) {
-    uint32_t at = bus.load32(E::kScriptContext + 8);
+    uint32_t at = bus.load32(E.scriptContext + 8);
     for (;;) {
         const uint8_t op = bus.load8(at++);
         if (op == 0x23) {
@@ -53,121 +53,157 @@ uint32_t scriptNative(FakeBus& bus, int index) {
 class DirectStartTest : public QObject {
     Q_OBJECT
 
+public:
+    explicit DirectStartTest(const DirectGame& game) { E = game; }
+
 private slots:
     void TestOnlyAPlayerWalkingFreelyWithAPartyIsFree() {
         FakeBus bus = walking();
-        QVERIFY(DirectStart::isFree(bus));
+        QVERIFY(DirectStart(E).isFree(bus));
         const std::pair<uint32_t, uint8_t> busy[] = {
-            {E::kControlsLocked, 1}, {E::kScriptStatus, 0}, {E::kPartyCount, 0}, {E::kReceivedPlayers, 1}};
+            {E.controlsLocked, 1}, {E.scriptStatus, 0}, {E.partyCount, 0}, {E.receivedPlayers, 1}};
         for (const auto& [address, value] : busy) {
             FakeBus other = walking();
             other.store8(address, value);
-            QVERIFY2(!DirectStart::isFree(other), qPrintable(QString::number(address, 16)));
+            QVERIFY2(!DirectStart(E).isFree(other), qPrintable(QString::number(address, 16)));
         }
         FakeBus room = walking();
-        room.store32(E::kCallback1, 0x08086BD9); // sala del cable: las teclas llegan por el enlace
-        QVERIFY(!DirectStart::isFree(room));
-        bus.store32(E::kCallback2, 0x08038421); // en un combate
-        QVERIFY(!DirectStart::isFree(bus));
+        room.store32(E.callback1, 0x08086BD9); // sala del cable: las teclas llegan por el enlace
+        QVERIFY(!DirectStart(E).isFree(room));
+        bus.store32(E.callback2, 0x08038421); // en un combate
+        QVERIFY(!DirectStart(E).isFree(bus));
     }
 
     void TestStartingFreezesThePlayerAndOpensTheLink() {
         for (const bool battle : {false, true}) {
             FakeBus bus = walking();
-            DirectStart direct;
+            DirectStart direct(E);
             direct.start(bus, battle, 0, 2);
             QCOMPARE(direct.phase(), DirectStart::Phase::Linking);
-            QCOMPARE(bus.load16(E::kLinkType), uint16_t(battle ? 0x2233 : 0x1133));
-            QCOMPARE(bus.load8(E::kControlsLocked), uint8_t(1));
-            QCOMPARE(scriptNative(bus, 0), E::kSavePlayerParty);
-            QCOMPARE(scriptNative(bus, 1), battle ? E::kHealPlayerParty : E::kOpenLink);
-            QCOMPARE(scriptNative(bus, battle ? 2 : 1), E::kOpenLink);
+            QCOMPARE(bus.load16(E.linkType), uint16_t(battle ? 0x2233 : 0x1133));
+            QCOMPARE(bus.load8(E.controlsLocked), uint8_t(1));
+            QCOMPARE(scriptNative(bus, 0), E.savePlayerParty);
+            // Tras un combate el juego repone la mochila desde esta copia: sin ella se borra.
+            if (battle) {
+                QCOMPARE(scriptNative(bus, 1), E.loadPlayerBag);
+                QCOMPARE(scriptNative(bus, 2), E.healPlayerParty);
+            }
+            QCOMPARE(scriptNative(bus, battle ? 3 : 1), E.openLink);
         }
     }
 
     void TestTheMasterAdvancesTheHandshake() {
         FakeBus bus = walking();
-        DirectStart direct;
+        DirectStart direct(E);
         direct.start(bus, false, 0, 2);
-        bus.store32(E::kLinkStatus, 2 << 2); // dos jugadores a la vista
+        bus.store32(E.linkStatus, 2 << 2); // dos jugadores a la vista
         direct.step(bus, false);
-        QCOMPARE(bus.load8(E::kAdvanceLink), uint8_t(0));
+        QCOMPARE(bus.load8(E.advanceLink), uint8_t(0));
         direct.step(bus, true);
-        QCOMPARE(bus.load8(E::kAdvanceLink), uint8_t(1));
+        QCOMPARE(bus.load8(E.advanceLink), uint8_t(1));
     }
 
     void TestOnceLinkedItStartsTheGameTask() {
         FakeBus bus = walking();
-        bus.store8(E::kLinkPlayers + 3, 0x77);
+        bus.store8(E.linkPlayers + 3, 0x77);
         // Una tarea ya activa, de prioridad baja.
-        bus.store8(E::kTasks + 4, 1);
-        bus.store8(E::kTasks + 5, 0xFE);
-        bus.store8(E::kTasks + 6, 0xFF);
-        bus.store8(E::kTasks + 7, 200);
-        DirectStart direct;
+        bus.store8(E.tasks + 4, 1);
+        bus.store8(E.tasks + 5, 0xFE);
+        bus.store8(E.tasks + 6, 0xFF);
+        bus.store8(E.tasks + 7, 200);
+        DirectStart direct(E);
         direct.start(bus, true, 1, 2);
         link(direct, bus);
         QCOMPARE(direct.phase(), DirectStart::Phase::Playing);
-        QCOMPARE(bus.load8(E::kSavedPlayerCount), uint8_t(2));
-        QCOMPARE(bus.load8(E::kSavedMultiplayerId), uint8_t(1));
-        QCOMPARE(bus.load8(E::kSavedLinkPlayers + 3), uint8_t(0x77));
-        const uint32_t task = E::kTasks + 40;
-        QCOMPARE(bus.load32(task), E::kBattleTask);
+        QCOMPARE(bus.load8(E.savedPlayerCount), uint8_t(2));
+        QCOMPARE(bus.load8(E.savedMultiplayerId), uint8_t(1));
+        QCOMPARE(bus.load8(E.savedLinkPlayers + 3), uint8_t(0x77));
+        const uint32_t task = E.tasks + 40;
+        QCOMPARE(bus.load32(task), E.battleTask);
         QCOMPARE(bus.load8(task + 4), uint8_t(1));
         // Va antes que la de prioridad 200.
         QCOMPARE(bus.load8(task + 5), uint8_t(0xFE));
         QCOMPARE(bus.load8(task + 6), uint8_t(0));
-        QCOMPARE(bus.load8(E::kTasks + 5), uint8_t(1));
+        QCOMPARE(bus.load8(E.tasks + 5), uint8_t(1));
+    }
+
+    // El juego anota el resultado con el nombre de la ficha: vacía, desborda la pila.
+    void TestTheTrainerCardsAreFilledFromTheLink() {
+        FakeBus bus = walking();
+        for (uint32_t i = 0; i < 2; ++i) {
+            const uint32_t player = E.linkPlayers + 0x1C * i;
+            bus.store32(player + 4, 0xAAAA1000 + i);
+            for (uint32_t j = 0; j < 7; ++j) bus.store8(player + 8 + j, static_cast<uint8_t>(0xBB + i));
+            bus.store8(player + 15, static_cast<uint8_t>(i)); // sin final: se pone siempre
+        }
+        DirectStart direct(E);
+        direct.start(bus, true, 0, 2);
+        link(direct, bus);
+        for (uint32_t i = 0; i < 2; ++i) {
+            const uint32_t card = E.trainerCards + E.trainerCardSize * i;
+            QCOMPARE(bus.load16(card + 0x0E), uint16_t(0x1000 + i));
+            QCOMPARE(bus.load8(card + 0x30), uint8_t(0xBB + i));
+            QCOMPARE(bus.load8(card + 0x36), uint8_t(0xBB + i));
+            QCOMPARE(bus.load8(card + 0x37), uint8_t(0xFF));
+        }
     }
 
     void TestBackOnTheMapItClosesTheLinkThenFinishes() {
         FakeBus bus = walking();
-        DirectStart direct;
+        DirectStart direct(E);
         direct.start(bus, false, 0, 2);
         link(direct, bus);
         steps(direct, bus, 100); // aún no ha salido del mapa
         QCOMPARE(direct.phase(), DirectStart::Phase::Playing);
-        bus.store32(E::kCallback2, 0x0807825D);
+        bus.store32(E.callback2, 0x0807825D);
         steps(direct, bus, 100);
-        bus.store32(E::kCallback2, E::kOverworld);
-        bus.store8(E::kControlsLocked, 0);
-        bus.store8(E::kScriptStatus, E::kScriptStopped);
-        bus.store32(E::kLinkCallback, 0x08009F71);
-        bus.store32(E::kCallback1, 0x08086BD9); // así deja el juego la entrada al volver
+        bus.store32(E.callback2, E.overworld);
+        bus.store8(E.controlsLocked, 0);
+        bus.store8(E.scriptStatus, DirectStart::kScriptStopped);
+        bus.store32(E.linkCallback, 0x08009F71);
+        bus.store32(E.callback1, 0x08086BD9); // así deja el juego la entrada al volver
         steps(direct, bus, 100);
         QCOMPARE(direct.phase(), DirectStart::Phase::Closing);
-        QCOMPARE(bus.load32(E::kLinkCallback), uint32_t(0));
-        QCOMPARE(scriptNative(bus, 0), E::kSetCloseLinkCallback);
+        QCOMPARE(bus.load32(E.linkCallback), uint32_t(0));
+        QCOMPARE(scriptNative(bus, 0), E.setCloseLinkCallback);
         steps(direct, bus, 100);
         QCOMPARE(direct.phase(), DirectStart::Phase::Closing); // el enlace sigue abierto
-        bus.store8(E::kReceivedPlayers, 0);
+        bus.store8(E.receivedPlayers, 0);
         steps(direct, bus, 100);
         QCOMPARE(direct.phase(), DirectStart::Phase::Done);
         // El jugador vuelve a manejar a su personaje.
-        QCOMPARE(bus.load32(E::kCallback1), E::kOverworldInput);
+        QCOMPARE(bus.load32(E.callback1), E.overworldInput);
     }
 
     void TestCancellingWhileWaitingGivesTheControlsBack() {
         FakeBus bus = walking();
-        DirectStart direct;
+        DirectStart direct(E);
         direct.abort(bus); // sin nada empezado no toca el juego
-        QVERIFY(bus.load32(E::kScriptContext + 8) == 0);
+        QVERIFY(bus.load32(E.scriptContext + 8) == 0);
         direct.start(bus, false, 0, 2);
         direct.abort(bus);
-        QCOMPARE(scriptNative(bus, 0), E::kCloseLink);
+        QCOMPARE(scriptNative(bus, 0), E.closeLink);
         QCOMPARE(direct.phase(), DirectStart::Phase::Idle);
     }
 
     void TestIfTheOtherNeverLinksItGivesTheControlsBack() {
         FakeBus bus = walking();
-        DirectStart direct;
+        DirectStart direct(E);
         direct.start(bus, false, 0, 2);
         steps(direct, bus, 2000);
         QCOMPARE(direct.phase(), DirectStart::Phase::Failed);
-        QCOMPARE(scriptNative(bus, 0), E::kCloseLink);
-        QCOMPARE(bus.load8(E::kScriptContext + 1), uint8_t(1)); // en ejecución: al terminar libera
+        QCOMPARE(scriptNative(bus, 0), E.closeLink);
+        QCOMPARE(bus.load8(E.scriptContext + 1), uint8_t(1)); // en ejecución: al terminar libera
     }
 };
 
-QTEST_APPLESS_MAIN(DirectStartTest)
+int main(int argc, char** argv) {
+    int failures = 0;
+    for (const DirectGame* game : {directGame("pokemon_emerald"), directGame("pokemon_unbound")}) {
+        DirectStartTest test(*game);
+        failures += QTest::qExec(&test, argc, argv);
+    }
+    return failures;
+}
+
 #include "direct_start_test.moc"

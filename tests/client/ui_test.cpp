@@ -51,12 +51,14 @@ struct FakeServer {
 // Jugador con sesión, en una sala con Misty y con una ROM homebrew cargada como
 // si fuera el juego indicado.
 struct CableSetup {
+    GameProfile game; // la ventana guarda un puntero: se destruye después de ella
     QTemporaryDir dir;
     FakeServer server;
     MainWindow window;
     QString rom, save;
 
-    explicit CableSetup(const char* gameID = "pokemon_emerald") {
+    explicit CableSetup(const char* gameID = "pokemon_emerald", bool link = true) : game(*findGameById(gameID)) {
+        game.link = link;
         rom = dir.path() + "/homebrew.gba";
         save = dir.path() + "/partida.sav";
         QByteArray bytes(4096, 0);
@@ -70,7 +72,7 @@ struct CableSetup {
         window.findChild<QPushButton*>("connectButton")->click();
         QTRY_VERIFY_WITH_TIMEOUT(!server.of("LOGIN").isEmpty(), 3000);
         window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
-        window.openGame(rom, save, *findGameById(gameID));
+        window.openGame(rom, save, game);
         window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}, {"players", QJsonArray{
             QJsonObject{{"player_id", "2"}, {"name", "Misty"}}}}});
         window.show();
@@ -443,11 +445,11 @@ private slots:
     }
 
     void TestTradeIsOfferedOnlyForTestedGames() {
-        {
-            CableSetup s;
+        for (const char* id : {"pokemon_emerald", "pokemon_unbound"}) {
+            CableSetup s(id);
             QCOMPARE(s.menu(), QStringList({"Intercambiar", "Combate"}));
         }
-        CableSetup s("pokemon_unbound");
+        CableSetup s("pokemon_emerald", false);
         QCOMPARE(s.menu(), QStringList({"Intercambiar (próximamente) [no]", "Combate (próximamente) [no]"}));
     }
 
@@ -489,7 +491,7 @@ private slots:
             QTRY_VERIFY(box.isNull());
         }
 
-        CableSetup other("pokemon_unbound");
+        CableSetup other("pokemon_emerald", false);
         other.window.handleMessage("LINK_INVITATION", invitation);
         QVERIFY(!other.window.findChild<QMessageBox*>("linkInvitation"));
         QTRY_COMPARE(other.server.of("LINK_RESPOND").size(), 1);
@@ -552,33 +554,39 @@ private slots:
     }
 
     // Con los dos caminando libres la actividad empieza sola en el juego.
+    void TestTheActivityStartsWhenBothPlayersAreFree_data() {
+        QTest::addColumn<QString>("id");
+        for (const char* id : {"pokemon_emerald", "pokemon_unbound"}) QTest::newRow(id) << id;
+    }
     void TestTheActivityStartsWhenBothPlayersAreFree() {
-        CableSetup s;
+        QFETCH(QString, id);
+        const DirectGame& direct = *directGame(id.toStdString());
+        CableSetup s(qPrintable(id));
         s.connectAsGuest();
         QVERIFY(s.server.of("LINK_DATA").isEmpty());
         GameBus& game = s.window.gameMemory();
-        game.store32(emerald::kCallback1, emerald::kOverworldInput);
-        game.store32(emerald::kCallback2, emerald::kOverworld);
-        game.store8(emerald::kScriptStatus, emerald::kScriptStopped);
-        game.store8(emerald::kPartyCount, 1);
+        game.store32(direct.callback1, direct.overworldInput);
+        game.store32(direct.callback2, direct.overworld);
+        game.store8(direct.scriptStatus, DirectStart::kScriptStopped);
+        game.store8(direct.partyCount, 1);
         QTRY_VERIFY_WITH_TIMEOUT(!s.server.of("LINK_DATA").isEmpty(), 5000);
         QCOMPARE(s.server.of("LINK_DATA")[0]["ready"].toBool(), true);
         QVERIFY(s.status().contains("esperando a que Misty esté libre"));
-        QCOMPARE(game.load8(emerald::kControlsLocked), uint8_t(0));
+        QCOMPARE(game.load8(direct.controlsLocked), uint8_t(0));
 
         s.window.handleMessage("LINK_DATA", QJsonObject{{"ready", true}});
         QTRY_VERIFY_WITH_TIMEOUT(s.status().contains("intercambio en curso"), 5000);
-        QCOMPARE(game.load8(emerald::kControlsLocked), uint8_t(1));
+        QCOMPARE(game.load8(direct.controlsLocked), uint8_t(1));
 
         // Si se desconecta antes de enlazar, el jugador recupera el control.
         s.window.findChild<QPushButton*>("cableButton")->click();
-        QCOMPARE(game.load32(emerald::kScriptContext + 8), emerald::kFreeRam);
-        QCOMPARE(game.load8(emerald::kFreeRam), uint8_t(0x23));
+        QCOMPARE(game.load32(direct.scriptContext + 8), direct.freeRam);
+        QCOMPARE(game.load8(direct.freeRam), uint8_t(0x23));
     }
 
     // Se aceptó y, antes de abrirse el cable, se cargó un juego sin él.
     void TestTheCableNeverPlugsIntoAnUntestedGame() {
-        CableSetup s("pokemon_unbound");
+        CableSetup s("pokemon_emerald", false);
         s.open(1);
         QTRY_COMPARE(s.server.of("LINK_CLOSE").size(), 1);
         QVERIFY(!s.barShown());

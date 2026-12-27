@@ -2,6 +2,7 @@
 #define PPW_LINK_DIRECT_START_H
 
 #include <cstdint>
+#include <string>
 
 // Acceso a la memoria del juego en marcha.
 struct GameBus {
@@ -20,26 +21,121 @@ struct GameBus {
     }
 };
 
-// Pokémon Emerald (USA, Europe): ver docs/reverse-engineering/emerald.md.
-// Las funciones llevan el bit Thumb.
-namespace emerald {
-constexpr uint32_t kCallback1 = 0x030022C0, kOverworldInput = 0x08085E05; // gMain.callback1
-constexpr uint32_t kCallback2 = 0x030022C4, kOverworld = 0x08085E5D;
-constexpr uint32_t kControlsLocked = 0x03000F2C, kScriptStatus = 0x03000E38, kScriptContext = 0x03000E40;
-constexpr uint8_t kScriptStopped = 2;
-constexpr uint32_t kScriptCommands = 0x081DB67C, kScriptCommandsEnd = 0x081DBA08;
-constexpr uint32_t kFreeRam = 0x0203FF00; // sin usar por el juego: aquí va el guion
-constexpr uint32_t kPartyCount = 0x020244E9;
-constexpr uint32_t kLinkType = 0x020229C6, kSpecialVar8004 = 0x020375E0;
-constexpr uint32_t kReceivedPlayers = 0x03003124, kLinkStatus = 0x030030E0, kAdvanceLink = 0x03003144;
-constexpr uint32_t kLinkCallback = 0x03003140;
-constexpr uint32_t kLinkPlayers = 0x020229E8, kSavedLinkPlayers = 0x02022A74;
-constexpr uint32_t kSavedPlayerCount = 0x03003100, kSavedMultiplayerId = 0x03003120;
-constexpr uint32_t kTasks = 0x03005E00;
-constexpr uint32_t kSavePlayerParty = 0x08076D8D, kHealPlayerParty = 0x080F9181, kOpenLink = 0x08009735;
-constexpr uint32_t kCloseLink = 0x080097E9, kSetCloseLinkCallback = 0x0800AC35;
-constexpr uint32_t kTradeTask = 0x080B37FD, kBattleTask = 0x080B32B5;
-} // namespace emerald
+// Direcciones de cada juego: ver docs/reverse-engineering/. Las funciones llevan
+// el bit Thumb.
+struct DirectGame {
+    uint32_t callback1; // gMain.callback1
+    uint32_t overworldInput; // valor de callback1 al caminar
+    uint32_t callback2;
+    uint32_t overworld; // valor de callback2 en el mapa
+    uint32_t controlsLocked;
+    uint32_t scriptStatus;
+    uint32_t scriptContext;
+    uint32_t scriptCommands;
+    uint32_t scriptCommandsEnd;
+    uint32_t freeRam; // sin usar por el juego: aquí va el guion
+    uint32_t partyCount;
+    uint32_t linkType;
+    uint32_t specialVar8004;
+    uint32_t receivedPlayers;
+    uint32_t linkStatus;
+    uint32_t advanceLink;
+    uint32_t linkCallback;
+    uint32_t linkPlayers;
+    uint32_t savedLinkPlayers;
+    uint32_t savedPlayerCount;
+    uint32_t savedMultiplayerId;
+    uint32_t tasks;
+    uint32_t savePlayerParty;
+    uint32_t healPlayerParty;
+    uint32_t openLink;
+    uint32_t closeLink;
+    uint32_t setCloseLinkCallback;
+    uint32_t tradeTask;
+    uint32_t battleTask;
+    uint32_t loadPlayerBag; // copia la mochila que el juego repone tras el combate
+    uint32_t trainerCards; // fichas de los dos jugadores
+    uint32_t trainerCardSize;
+};
+
+// Pokémon Emerald (USA, Europe)
+inline constexpr DirectGame kEmeraldDirect{
+    /*callback1*/ 0x030022C0,
+    /*overworldInput*/ 0x08085E05,
+    /*callback2*/ 0x030022C4,
+    /*overworld*/ 0x08085E5D,
+    /*controlsLocked*/ 0x03000F2C,
+    /*scriptStatus*/ 0x03000E38,
+    /*scriptContext*/ 0x03000E40,
+    /*scriptCommands*/ 0x081DB67C,
+    /*scriptCommandsEnd*/ 0x081DBA08,
+    /*freeRam*/ 0x0203FF00,
+    /*partyCount*/ 0x020244E9,
+    /*linkType*/ 0x020229C6,
+    /*specialVar8004*/ 0x020375E0,
+    /*receivedPlayers*/ 0x03003124,
+    /*linkStatus*/ 0x030030E0,
+    /*advanceLink*/ 0x03003144,
+    /*linkCallback*/ 0x03003140,
+    /*linkPlayers*/ 0x020229E8,
+    /*savedLinkPlayers*/ 0x02022A74,
+    /*savedPlayerCount*/ 0x03003100,
+    /*savedMultiplayerId*/ 0x03003120,
+    /*tasks*/ 0x03005E00,
+    /*savePlayerParty*/ 0x08076D8D,
+    /*healPlayerParty*/ 0x080F9181,
+    /*openLink*/ 0x08009735,
+    /*closeLink*/ 0x080097E9,
+    /*setCloseLinkCallback*/ 0x0800AC35,
+    /*tradeTask*/ 0x080B37FD,
+    /*battleTask*/ 0x080B32B5,
+    /*loadPlayerBag*/ 0x08076ECD,
+    /*trainerCards*/ 0x02039B58,
+    /*trainerCardSize*/ 0x64,
+};
+
+// Pokémon Unbound 2.1.1+: las rutinas del cable son las de FireRed
+inline constexpr DirectGame kUnboundDirect{
+    /*callback1*/ 0x030030F0,
+    /*overworldInput*/ 0x08056535,
+    /*callback2*/ 0x030030F4,
+    /*overworld*/ 0x080565B5,
+    /*controlsLocked*/ 0x03000F9C,
+    /*scriptStatus*/ 0x03000EA8,
+    /*scriptContext*/ 0x03000EB0,
+    /*scriptCommands*/ 0x0815F9B4,
+    /*scriptCommandsEnd*/ 0x0815FD08,
+    /*freeRam*/ 0x0203FFA0,
+    /*partyCount*/ 0x02024029,
+    /*linkType*/ 0x0202271A,
+    /*specialVar8004*/ 0x020370C0,
+    /*receivedPlayers*/ 0x03003F64,
+    /*linkStatus*/ 0x03003F20,
+    /*advanceLink*/ 0x03003F84,
+    /*linkCallback*/ 0x03003F80,
+    /*linkPlayers*/ 0x0202273C,
+    /*savedLinkPlayers*/ 0x020227C8,
+    /*savedPlayerCount*/ 0x03003F40,
+    /*savedMultiplayerId*/ 0x03003F60,
+    /*tasks*/ 0x03005090,
+    /*savePlayerParty*/ 0x0804C1F1,
+    /*healPlayerParty*/ 0x080A0059,
+    /*openLink*/ 0x08009805,
+    /*closeLink*/ 0x080098B9,
+    /*setCloseLinkCallback*/ 0x0800AAC1,
+    /*tradeTask*/ 0x08081851,
+    /*battleTask*/ 0x08081319,
+    /*loadPlayerBag*/ 0x0804C321,
+    /*trainerCards*/ 0x02039624,
+    /*trainerCardSize*/ 0x60,
+};
+
+// nullptr si ese juego no admite empezar desde cualquier lugar.
+inline const DirectGame* directGame(const std::string& id) {
+    if (id == "pokemon_emerald") return &kEmeraldDirect;
+    if (id == "pokemon_unbound") return &kUnboundDirect;
+    return nullptr;
+}
 
 // Empieza un intercambio o un combate desde el mapa haciendo lo mismo que el
 // mostrador del cable, y devuelve al jugador donde estaba.
@@ -47,29 +143,35 @@ class DirectStart {
 public:
     enum class Phase { Idle, Linking, Playing, Closing, Done, Failed };
 
+    static constexpr uint8_t kScriptStopped = 2;
+
+    explicit DirectStart(const DirectGame& game = kEmeraldDirect) : game_(game) {}
+
     // Caminando libre: ni menú, ni escena, ni combate, ni otro enlace.
-    static bool isFree(GameBus& bus) {
-        using namespace emerald;
-        return bus.load32(kCallback1) == kOverworldInput && bus.load32(kCallback2) == kOverworld && !bus.load8(kControlsLocked) &&
-               bus.load8(kScriptStatus) == kScriptStopped && bus.load8(kPartyCount) > 0 &&
-               !bus.load8(kReceivedPlayers);
+    bool isFree(GameBus& bus) const {
+        return bus.load32(game_.callback1) == game_.overworldInput && bus.load32(game_.callback2) == game_.overworld && !bus.load8(game_.controlsLocked) &&
+               bus.load8(game_.scriptStatus) == kScriptStopped && bus.load8(game_.partyCount) > 0 &&
+               !bus.load8(game_.receivedPlayers);
     }
 
     Phase phase() const { return phase_; }
 
     void start(GameBus& bus, bool battle, int localId, int delayFrames) {
-        using namespace emerald;
         battle_ = battle;
         localId_ = localId;
         delay_ = delayFrames;
-        bus.store16(kLinkType, battle ? 0x2233 : 0x1133);
-        bus.store16(kSpecialVar8004, 1); // combate individual
-        // lockall, guardar el equipo, (curarlo), abrir el enlace y esperar.
-        uint32_t at = kFreeRam;
+        bus.store16(game_.linkType, battle ? 0x2233 : 0x1133);
+        bus.store16(game_.specialVar8004, 1); // combate individual
+        // lockall, guardar el equipo, (copiar la mochila y curarlo), abrir el enlace y esperar.
+        uint32_t at = game_.freeRam;
         bus.store8(at++, 0x69);
-        at = native(bus, at, kSavePlayerParty);
-        if (battle) at = native(bus, at, kHealPlayerParty);
-        at = native(bus, at, kOpenLink);
+        at = native(bus, at, game_.savePlayerParty);
+        if (battle) {
+            // Al volver del combate el juego repone la mochila desde esta copia.
+            at = native(bus, at, game_.loadPlayerBag);
+            at = native(bus, at, game_.healPlayerParty);
+        }
+        at = native(bus, at, game_.openLink);
         bus.store8(at++, 0x27); // waitstate: el juego lo reanuda al volver al mapa
         bus.store8(at++, 0x6B); // releaseall
         bus.store8(at, 0x02);
@@ -85,28 +187,27 @@ public:
 
     // Una vez por cuadro emulado. handshaking: el cable aún se está saludando.
     void step(GameBus& bus, bool handshaking) {
-        using namespace emerald;
         ++frames_;
         if (phase_ == Phase::Linking) {
-            if (bus.load8(kReceivedPlayers)) {
+            if (bus.load8(game_.receivedPlayers)) {
                 if (++settled_ > 120 + delay_ * 4) launch(bus);
-            } else if (localId_ == 0 && handshaking && ((bus.load32(kLinkStatus) >> 2) & 7) > 1) {
-                bus.store8(kAdvanceLink, 1);
+            } else if (localId_ == 0 && handshaking && ((bus.load32(game_.linkStatus) >> 2) & 7) > 1) {
+                bus.store8(game_.advanceLink, 1);
             }
             if (phase_ == Phase::Linking && frames_ > 1800) giveUp(bus);
         } else if (phase_ == Phase::Playing) {
-            const bool onMap = bus.load32(kCallback2) == kOverworld;
+            const bool onMap = bus.load32(game_.callback2) == game_.overworld;
             left_ = left_ || !onMap;
-            const bool back = left_ && onMap && !bus.load8(kControlsLocked) &&
-                              bus.load8(kScriptStatus) == kScriptStopped;
+            const bool back = left_ && onMap && !bus.load8(game_.controlsLocked) &&
+                              bus.load8(game_.scriptStatus) == kScriptStopped;
             settled_ = back ? settled_ + 1 : 0;
             if (settled_ > 60) close(bus);
             else if (!left_ && frames_ > 900) giveUp(bus);
         } else if (phase_ == Phase::Closing) {
-            settled_ = bus.load8(kReceivedPlayers) ? 0 : settled_ + 1;
+            settled_ = bus.load8(game_.receivedPlayers) ? 0 : settled_ + 1;
             if (settled_ > 60 + delay_ * 2) {
                 // El juego vuelve con la entrada de la sala del cable: se devuelve la normal.
-                bus.store32(kCallback1, kOverworldInput);
+                bus.store32(game_.callback1, game_.overworldInput);
                 enter(Phase::Done);
             }
             else if (frames_ > 900) enter(Phase::Failed);
@@ -127,35 +228,48 @@ private:
         return at + 5;
     }
 
-    // Igual que ScriptContext_SetupScript con el guion de kFreeRam.
-    static void run(GameBus& bus) {
-        using namespace emerald;
-        for (uint32_t i = 0; i < 0x74; ++i) bus.store8(kScriptContext + i, 0);
-        bus.store8(kScriptContext + 1, 1); // modo bytecode
-        bus.store32(kScriptContext + 8, kFreeRam);
-        bus.store32(kScriptContext + 0x5C, kScriptCommands);
-        bus.store32(kScriptContext + 0x60, kScriptCommandsEnd);
-        bus.store8(kScriptStatus, 0);
-        bus.store8(kControlsLocked, 1);
+    // Igual que ScriptContext_SetupScript con el guion de game_.freeRam.
+    void run(GameBus& bus) const {
+        for (uint32_t i = 0; i < 0x74; ++i) bus.store8(game_.scriptContext + i, 0);
+        bus.store8(game_.scriptContext + 1, 1); // modo bytecode
+        bus.store32(game_.scriptContext + 8, game_.freeRam);
+        bus.store32(game_.scriptContext + 0x5C, game_.scriptCommands);
+        bus.store32(game_.scriptContext + 0x60, game_.scriptCommandsEnd);
+        bus.store8(game_.scriptStatus, 0);
+        bus.store8(game_.controlsLocked, 1);
     }
 
     // El otro no llegó: se cierra el enlace y el jugador recupera el control.
     void giveUp(GameBus& bus) {
-        using namespace emerald;
-        bus.store8(native(bus, kFreeRam, kCloseLink), 0x02);
+        bus.store8(native(bus, game_.freeRam, game_.closeLink), 0x02);
         run(bus);
         enter(Phase::Failed);
     }
 
+    // En el mostrador los jugadores se pasan sus fichas; aquí se rellenan con lo
+    // que ya trajo el enlace. El juego usa el nombre al anotar el resultado y, si
+    // no tiene final (0xFF), desborda la pila.
+    void fillTrainerCards(GameBus& bus) const {
+        constexpr uint32_t kPlayerSize = 0x1C, kNameLength = 7;
+        for (uint32_t i = 0; i < 2; ++i) {
+            const uint32_t player = game_.linkPlayers + kPlayerSize * i;
+            const uint32_t card = game_.trainerCards + game_.trainerCardSize * i;
+            bus.store16(card + 0x0E, bus.load16(player + 4));
+            for (uint32_t j = 0; j < kNameLength; ++j) bus.store8(card + 0x30 + j, bus.load8(player + 8 + j));
+            bus.store8(card + 0x30 + kNameLength, 0xFF);
+        }
+    }
+
     // Guarda quiénes están enlazados y crea la tarea del juego, como CreateTask.
     void launch(GameBus& bus) {
-        using namespace emerald;
-        bus.store8(kSavedPlayerCount, 2);
-        bus.store8(kSavedMultiplayerId, static_cast<uint8_t>(localId_));
-        for (uint32_t i = 0; i < 0x8C; ++i) bus.store8(kSavedLinkPlayers + i, bus.load8(kLinkPlayers + i));
+        bus.store8(game_.savedPlayerCount, 2);
+        bus.store8(game_.savedMultiplayerId, static_cast<uint8_t>(localId_));
+        for (uint32_t i = 0; i < 0x8C; ++i) bus.store8(game_.savedLinkPlayers + i, bus.load8(game_.linkPlayers + i));
+
+        fillTrainerCards(bus);
 
         constexpr uint32_t kSize = 40, kHead = 0xFE, kTail = 0xFF, kPriority = 80;
-        const auto task = [](uint32_t i) { return kTasks + kSize * i; };
+        const auto task = [this](uint32_t i) { return game_.tasks + kSize * i; };
         uint32_t slot = 16, next = kTail;
         for (uint32_t i = 0; i < 16; ++i) {
             if (!bus.load8(task(i) + 4)) {
@@ -171,7 +285,7 @@ private:
             next = bus.load8(task(next) + 6);
         }
         for (uint32_t i = 0; i < kSize; ++i) bus.store8(task(slot) + i, 0);
-        bus.store32(task(slot), battle_ ? kBattleTask : kTradeTask);
+        bus.store32(task(slot), battle_ ? game_.battleTask : game_.tradeTask);
         bus.store8(task(slot) + 4, 1);
         bus.store8(task(slot) + 5, static_cast<uint8_t>(previous));
         bus.store8(task(slot) + 6, static_cast<uint8_t>(next));
@@ -184,13 +298,13 @@ private:
     // Al volver, el juego sigue enviando teclas como en la sala del cable:
     // se detiene eso y se cierra el enlace en los dos lados a la vez.
     void close(GameBus& bus) {
-        using namespace emerald;
-        bus.store32(kLinkCallback, 0);
-        bus.store8(native(bus, kFreeRam, kSetCloseLinkCallback), 0x02);
+        bus.store32(game_.linkCallback, 0);
+        bus.store8(native(bus, game_.freeRam, game_.setCloseLinkCallback), 0x02);
         run(bus);
         enter(Phase::Closing);
     }
 
+    DirectGame game_;
     Phase phase_ = Phase::Idle;
     bool battle_ = false;
     bool left_ = false;

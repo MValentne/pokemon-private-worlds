@@ -20,7 +20,9 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 3. **Salas:** crea un mundo o entra a uno del mismo juego.
 4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, global o solo de la sala, que avisa quién entra y sale. El dueño de la sala puede silenciar o expulsar.
 
-Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. Funcionan en Emerald mediante un [cable virtual](docs/superpowers/specs/2026-12-26-cable-virtual-design.md) (intercambio desde la 0.3.0 y combate desde la 0.4.0; falta probarlos entre dos redes). Desde la 0.5.0 [empiezan desde cualquier lugar del mapa](docs/superpowers/specs/2026-12-27-combate-directo-design.md), sin ir al Centro Pokémon.
+Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. Funcionan en Emerald y, desde la próxima versión, en Unbound, mediante un [cable virtual](docs/superpowers/specs/2026-12-26-cable-virtual-design.md) (intercambio desde la 0.3.0 y combate desde la 0.4.0; falta probarlos entre dos redes). Desde la 0.5.0 [empiezan desde cualquier lugar del mapa](docs/superpowers/specs/2026-12-27-combate-directo-design.md), sin ir al Centro Pokémon.
+
+> **No combatas con la 0.5.0:** al terminar un combate en Emerald vacía la mochila. Está corregido para la próxima versión. Los intercambios no tienen ese fallo.
 
 Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 
@@ -125,7 +127,7 @@ pokemon-private-worlds/
 | 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
 | — | Sonido | Hecho; falta escucharlo en los tres sistemas |
-| — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar en la 0.5.0 |
+| — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar en la 0.5.0; Unbound hecho, sin publicar |
 | — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
 Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes**. El ciclo de guardado está comprobado en los dos juegos.

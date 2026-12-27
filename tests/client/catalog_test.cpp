@@ -38,7 +38,7 @@ private slots:
 
     void TestOnlyTestedGamesOfferTheCable() {
         QVERIFY(findGameById("pokemon_emerald")->link);
-        QVERIFY(!findGameById("pokemon_unbound")->link);
+        QVERIFY(findGameById("pokemon_unbound")->link);
     }
 
     void TestAnIncompleteEntryIsIgnored() {

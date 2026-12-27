@@ -44,8 +44,7 @@ struct GameProfile {
     QColor color;    // distintivo en la lista de salas
     GameMemory memory;
     PlayerSprites sprites;
-    bool link = false; // intercambio por cable probado
-    bool direct = false; // intercambio y combate desde cualquier lugar
+    bool link = false; // intercambio y combate por cable probados
 };
 
 #endif

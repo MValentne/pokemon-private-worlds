@@ -86,6 +86,27 @@ vertical `16n+8`.
 **Sin verificar en el juego:** la velocidad de bicicleta (4 frames/casilla) y surf (8) son las
 de FireRed. No se alcanzó bicicleta, surf ni pesca en una partida nueva.
 
+## Cable: intercambio y combate (verificado 2026-12-27)
+
+Las rutinas del cable son las de FireRed y Unbound no las modifica, salvo la elección de música del combate (`0x080813B8`). Se localizaron comparando con las de Emerald y se comprobaron con dos emuladores unidos por el cable virtual, desde el mapa y de vuelta. Las constantes están en `client/link/direct_start.h`.
+
+| Qué | Dirección |
+|---|---|
+| `gMain.callback1` / `callback2` | `0x030030F0` / `0x030030F4` |
+| `CB1_Overworld` / `CB2_Overworld` (con bit Thumb) | `0x08056535` / `0x080565B5` |
+| Controles bloqueados, estado y contexto del guion | `0x03000F9C`, `0x03000EA8`, `0x03000EB0` |
+| `gScriptCmdTable` / fin | `0x0815F9B4` / `0x0815FD08` |
+| `gPlayerPartyCount`, `gTasks`, `gLinkCallback`, `gReceivedRemoteLinkPlayers` | `0x02024029`, `0x03005090`, `0x03003F80`, `0x03003F64` |
+| `gLinkPlayers`, `gTrainerCards` (`0x60` cada una) | `0x0202273C`, `0x02039624` |
+| Tareas de intercambio / combate | `0x08081850` / `0x08081318` |
+| `SavePlayerParty`, `LoadPlayerBag`, `HealPlayerParty` | `0x0804C1F0`, `0x0804C320`, `0x080A0058` |
+| `OpenLink`, `CloseLink`, `SetCloseLinkCallback` | `0x08009804`, `0x080098B8`, `0x0800AAC0` |
+| RAM sin usar para el guion | `0x0203FFA0` |
+
+- Unbound arranca con el puerto serie ya en modo multijugador. mGBA conserva entonces el papel de «secundario»; `LinkCable` lo corrige al escribir `SIOCNT`.
+- Tras el combate el juego guarda la partida solo.
+- Al presentar al rival aparece texto sin sentido delante de su nombre. No afecta al combate; parece propio de Unbound, pero no se comparó con su mostrador.
+
 ## Metodología (§8 del informe)
 
 1. Análisis estático: formato de la ROM, versión base, comparación con documentación de decompilación y cambios del hack.

@@ -35,5 +35,6 @@ Direcciones de `pokeemerald.sym` (pret/pokeemerald, rama `symbols`) comprobadas 
 | `gScriptCmdTable` / fin | `0x081DB67C` / `0x081DBA08` |
 | `gPlayerPartyCount`, `gTasks`, `gLinkCallback`, `gReceivedRemoteLinkPlayers` | `0x020244E9`, `0x03005E00`, `0x03003140`, `0x03003124` |
 | `Task_StartWiredTrade` / `Task_StartWiredCableClubBattle` | `0x080B37FC` / `0x080B32B4` |
+| `LoadPlayerBag`, `gTrainerCards` (`0x64` cada una) | `0x08076ECC`, `0x02039B58` |
 | `SavePlayerParty`, `HealPlayerParty`, `OpenLink`, `CloseLink`, `SetCloseLinkCallback` | `0x08076D8C`, `0x080F9180`, `0x08009734`, `0x080097E8`, `0x0800AC34` |
 

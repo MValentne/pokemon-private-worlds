@@ -17,6 +17,7 @@ constexpr int32_t kTransferCycles = 19200;
 // Cuadros que el secundario deja pasar tras el arranque, como en la consola.
 constexpr int kStartDelayFrames = 3;
 constexpr uint16_t kMultiIrq = 0x4000;
+constexpr uint16_t kSecondary = 0x4, kRoleMask = 0x34; // secundario e identificador
 constexpr uint16_t kSlaveSelect = 0x8; // SD en alto: hay alguien al otro lado
 } // namespace
 
@@ -48,7 +49,9 @@ struct LinkCable::Impl {
         driver.deviceId = [](GBASIODriver* d) { return of(d).id; };
         driver.writeSIOCNT = [](GBASIODriver* d, uint16_t value) -> uint16_t {
             if (!(value & kMultiIrq)) of(d).close();
-            return value | kSlaveSelect;
+            // mGBA arrastra el papel de antes de enchufar el cable: se fija aquí.
+            const uint16_t role = of(d).id != 0 ? kSecondary | of(d).id << 4 : 0;
+            return static_cast<uint16_t>((value & ~kRoleMask) | role | kSlaveSelect);
         };
         driver.setMode = [](GBASIODriver* d, GBASIOMode mode) {
             if (mode != GBA_SIO_MULTI) of(d).close();

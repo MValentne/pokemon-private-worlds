@@ -60,7 +60,9 @@ public:
     // Con juego compatible; si no, se rechaza toda invitación.
     void setGame(const GameProfile* game, const QString& savePath) {
         supported_ = game && game->link;
-        automatic_ = game && game->direct;
+        const DirectGame* direct = game ? directGame(game->id.toStdString()) : nullptr;
+        automatic_ = direct != nullptr;
+        direct_ = DirectStart(direct ? *direct : kEmeraldDirect);
         savePath_ = savePath;
     }
     bool supported() const { return supported_; }
@@ -112,7 +114,7 @@ public:
         if (state_ != State::Connected || !automatic_ || mineDone_) return;
         using Phase = DirectStart::Phase;
         if (direct_.phase() == Phase::Idle) {
-            freeFrames_ = DirectStart::isFree(emulator_) ? freeFrames_ + 1 : 0;
+            freeFrames_ = direct_.isFree(emulator_) ? freeFrames_ + 1 : 0;
             const bool ready = freeFrames_ > 30;
             if (ready != mineReady_) {
                 mineReady_ = ready;

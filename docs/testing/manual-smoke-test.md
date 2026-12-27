@@ -72,7 +72,7 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 2. En una cuenta ya registrada, prueba una contraseña incorrecta: debe aparecer el error, la ventana debe quedar sin sesión y el botón volver a **Iniciar sesión**. Luego inicia sesión con la contraseña correcta; solo después debe aparecer **Desconectar** y habilitarse las salas.
 3. En **Menú → ROM**, pulsa **Preparar ROM…** y elige tu ROM base y luego el parche `.ups`. La UI debe confirmar el hash y arrancar el juego sin modificar los originales; una base distinta debe rechazarse. Si ya tienes la ROM parcheada, **Abrir ROM…** hace la misma verificación.
 4. Si ya existe una cuenta, inicia sesión con nombre y contraseña. Al cargar la ROM se vuelve al menú con un aviso.
-   Dentro de una sala, la lista junto al juego muestra a todos; el chat avisa quién entra y sale, y al pulsar un jugador aparecen **Intercambiar** y **Combate**, todavía deshabilitados.
+   Dentro de una sala, la lista junto al juego muestra a todos; el chat avisa quién entra y sale, y al pulsar un jugador aparecen **Intercambiar** y **Combate**.
 5. En la primera, abre **Menú → Salas** y pulsa **Crear mundo**. La ventana entra a la sala y pasa a **Juego**.
 6. En la segunda, abre **Menú → Salas**. Si la lista no la muestra, pulsa **Actualizar**; después haz doble clic en ella.
 7. En **Mis salas**, confirma que la primera cuenta ve su sala propia y la segunda no. **Editar sala** y **Eliminar sala** deben estar disponibles solo para el propietario.
@@ -119,6 +119,7 @@ Cada equipo ejecuta `./build/ppw_client` sin `PPW_SERVER_URL`, así usa el servi
 
 ## Desde cualquier lugar (Emerald)
 
+0. Hacerlo en Emerald y en Unbound. Anotar el contenido de la mochila: tras el combate debe ser el mismo.
 1. Con los dos caminando por el mapa, **Intercambiar** y **Aceptar**: debe abrirse el menú de intercambio en ambos. Cancelar y comprobar que vuelven al mismo sitio y pueden caminar y abrir el menú.
 2. Repetir completando un intercambio, guardar, cerrar y reabrir.
 3. **Combate:** debe empezar solo y, al terminar, el equipo queda como antes.

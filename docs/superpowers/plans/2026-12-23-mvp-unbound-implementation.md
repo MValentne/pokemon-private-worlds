@@ -44,7 +44,7 @@ Comparación del 2026-12-27 con los criterios de éxito del informe (§17). «Pr
 |---|---|
 | Reconexión automática (P1) | Hecha: reintenta, vuelve a autenticar y regresa a la sala |
 | Chat por sala (P1) | Hecho, con silenciar y expulsar |
-| Intercambios y combates (P2) | Hechos en Emerald; sin probar entre dos jugadores reales; no en Unbound |
+| Intercambios y combates (P2) | Hechos en Emerald y Unbound; sin probar entre dos jugadores reales |
 | Varios juegos (P2) | Unbound y Emerald |
 | Amigos, invitaciones, salas privadas, eventos (P3) | Sin hacer |
 
@@ -402,3 +402,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | El cliente deja de imprimir los mensajes de depuración de mGBA (solo errores y avisos). `ctest` 12/12 PASS. Documentación al día con Render + Neon y revisión contra el informe. |
 | 2026-12-27 | Guardado comprobado en Emerald con la ventana de la aplicación sin pantalla (arnés temporal, carpeta aislada, partida nueva): guardar desde el menú, cerrar la ventana y reabrir continúa la partida; los primeros 128 KiB quedan iguales y se crea la copia `.bak`. No cubre el diálogo «Abrir ROM» ni Unbound. |
 | 2026-12-27 | Guardado comprobado en Unbound 2.1.1+ con el mismo arnés que en Emerald (carpeta aislada, partida nueva): guardar desde el menú, cerrar y reabrir ofrece «Continue» y vuelve al mismo sitio; los primeros 128 KiB quedan iguales. Partidas reales sin cambios. |
+| 2026-12-27 | Intercambio y combate desde cualquier lugar en Unbound, comprobados con dos emuladores (partida nueva, Pokémon de prueba): combate completo, intercambio, guardado, reapertura y recuperación si el otro no llega. **Corregido un fallo de la 0.5.0: el combate directo vaciaba la mochila en Emerald.** `ctest` 12/12 PASS. Falta publicar y probar entre dos jugadores reales. |
