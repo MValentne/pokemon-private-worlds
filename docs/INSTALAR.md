@@ -66,7 +66,7 @@ En **Emerald** y en **Unbound** (este desde la versión 0.5.1). No hace falta ir
 
 Con las versiones 0.3.0 y 0.4.0 hay que subir los dos al Centro Pokémon e intercambiar como en la consola.
 
-**Con las versiones 0.5.0 y 0.5.1, guarda desde el menú del juego al terminar un intercambio o un combate, antes de cerrar.** Si no, al reabrir apareces en otro lugar. Se corrige en la versión siguiente.
+**Con las versiones 0.5.0 y 0.5.1, guarda desde el menú del juego al terminar un intercambio o un combate, antes de cerrar.** Si no, al reabrir apareces en otro lugar. Está corregido en la 0.5.2.
 
 No cierres el programa ni pulses **Desconectar** mientras el juego está intercambiando o guardando.
 
@@ -74,7 +74,7 @@ Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias
 
 ## Combatir
 
-**No combatas con la versión 0.5.0: al terminar vacía la mochila.** Actualiza antes a la 0.5.1. Si ya te pasó y no quieres perder los objetos, restaura la copia de la partida como se explica arriba.
+**No combatas con la versión 0.5.0: al terminar vacía la mochila.** Actualiza antes a la última versión. Si ya te pasó y no quieres perder los objetos, restaura la copia de la partida como se explica arriba.
 
 En **Emerald** y **Unbound**. Igual que intercambiar: pulsa a tu amigo y elige **Combate**. Cuando los dos puedan caminar libremente empieza el combate individual, con los equipos curados; al terminar, el equipo queda como estaba antes y vuelven al mapa. En la 0.4.0 hay que entrar al Coliseo desde el Centro Pokémon. **Unbound guarda la partida solo al terminar el combate**, como hacía el juego original.
 

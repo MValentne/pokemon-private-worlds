@@ -1,7 +1,8 @@
 ## Novedades
 
-- **Corregido: el combate ya no vacía la mochila** (Emerald). La 0.5.0 tenía ese fallo: actualicen los dos antes de combatir. Si ya te pasó, puedes [restaurar la copia de tu partida](https://github.com/MValentne/pokemon-private-worlds/blob/main/docs/INSTALAR.md#intercambiar-pokémon).
-- **Intercambios y combates también en Unbound**, desde cualquier lugar del mapa. Los dos necesitan la 0.5.1. Unbound guarda la partida solo al terminar un combate.
+- **Corregido: al reabrir la partida apareces donde estabas** (Emerald y Unbound). Con la 0.5.0 y la 0.5.1, si cerrabas sin guardar después de un intercambio o un combate, aparecías en otro lugar del juego. Actualicen los dos.
+- Si todavía usas la 0.5.0, no combatas en Emerald hasta actualizar: al terminar vacía la mochila.
+- Unbound: probados combates de seis contra seis, objetos equipados, megaevoluciones y movimientos Z.
 - No se ha probado entre dos redes. La aplicación copia tu partida antes, pero prueben primero con Pokémon que no les duela perder.
 - Las cuentas no cambian con esta versión.
 

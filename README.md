@@ -24,7 +24,7 @@ Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. Funcio
 
 > **No combatas con la 0.5.0:** al terminar un combate en Emerald vacía la mochila. Está corregido en la 0.5.1. Los intercambios no tienen ese fallo.
 >
-> **Hasta la 0.5.1, guarda desde el menú después de intercambiar o combatir y antes de cerrar.** Si no, al reabrir apareces en otro lugar del juego. Corregido para la próxima versión.
+> **Con la 0.5.0 y la 0.5.1, guarda desde el menú después de intercambiar o combatir y antes de cerrar.** Si no, al reabrir apareces en otro lugar del juego. Corregido en la 0.5.2.
 
 Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 
