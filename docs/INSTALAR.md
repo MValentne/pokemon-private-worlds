@@ -58,7 +58,7 @@ Guarda **desde el menú del juego** antes de cerrar.
 
 ## Intercambiar Pokémon
 
-En **Emerald** y en **Unbound** (este desde la versión posterior a la 0.5.0). No hace falta ir al Centro Pokémon:
+En **Emerald** y en **Unbound** (este desde la versión 0.5.1). No hace falta ir al Centro Pokémon:
 
 1. En la lista de la sala, pulsa a tu amigo y elige **Intercambiar**. Tu amigo pulsa **Aceptar**.
 2. En cuanto los dos puedan caminar libremente (sin menús, diálogos ni combates), se abre solo el menú de intercambio.
@@ -72,7 +72,7 @@ Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias
 
 ## Combatir
 
-**No combatas con la versión 0.5.0: al terminar vacía la mochila.** Actualiza antes. Si ya te pasó y no quieres perder los objetos, restaura la copia de la partida como se explica arriba.
+**No combatas con la versión 0.5.0: al terminar vacía la mochila.** Actualiza antes a la 0.5.1. Si ya te pasó y no quieres perder los objetos, restaura la copia de la partida como se explica arriba.
 
 En **Emerald** y **Unbound**. Igual que intercambiar: pulsa a tu amigo y elige **Combate**. Cuando los dos puedan caminar libremente empieza el combate individual, con los equipos curados; al terminar, el equipo queda como estaba antes y vuelven al mapa. En la 0.4.0 hay que entrar al Coliseo desde el Centro Pokémon. **Unbound guarda la partida solo al terminar el combate**, como hacía el juego original.
 
