@@ -63,7 +63,7 @@ add_executable(ppw_client
 target_include_directories(ppw_client PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 target_link_libraries(ppw_client PRIVATE ppw_client_core Qt6::Widgets Qt6::Multimedia)
 # El workflow de release pasa la versión de la etiqueta.
-set(PPW_VERSION "0.2.0" CACHE STRING "Versión del cliente")
+set(PPW_VERSION "0.3.0" CACHE STRING "Versión del cliente")
 target_compile_definitions(ppw_client PRIVATE PPW_VERSION="${PPW_VERSION}")
 
 enable_testing()

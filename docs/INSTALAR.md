@@ -58,7 +58,7 @@ Guarda **desde el menú del juego** antes de cerrar.
 
 ## Intercambiar Pokémon
 
-Llega en la próxima versión. Por ahora solo funciona en **Emerald**.
+Desde la versión 0.3.0, y por ahora solo en **Emerald**. Los dos necesitan la 0.3.0 o posterior.
 
 1. En la lista de la sala, pulsa a tu amigo y elige **Intercambiar**. Tu amigo pulsa **Aceptar**.
 2. Cuando aparezca «Cable conectado», cada uno sube al Centro Pokémon de su juego e intercambia como en la consola.
