@@ -139,5 +139,5 @@ Prueba desechable con `LinkCable` y `LinkPipe`, dos procesos, un Pokémon por la
 
 - [x] Ida y vuelta sobre la ROM con la clase de la aplicación: intercambiar, cancelar y combatir.
 - [ ] Prueba real entre dos redes con partidas de los usuarios.
-- [ ] Publicar, con aprobación (no requiere redesplegar el servidor).
+- [x] Publicar, con aprobación (no requiere redesplegar el servidor). v0.5.0, 2026-12-27.
 
