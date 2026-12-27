@@ -16,6 +16,7 @@ if(NOT MGBA_INCLUDE_DIR OR NOT MGBA_LIBRARY)
 endif()
 
 add_library(ppw_client_core STATIC
+  link/link_pipe.cpp
   emulator/core.cpp
   emulator/core.h
   package-manager/verify.cpp
@@ -96,6 +97,10 @@ add_test(NAME catalog_test COMMAND catalog_test)
 add_executable(patch_test ../tests/client/patch_test.cpp)
 target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME patch_test COMMAND patch_test)
+
+add_executable(link_pipe_test ../tests/client/link_pipe_test.cpp)
+target_link_libraries(link_pipe_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME link_pipe_test COMMAND link_pipe_test)
 
 add_executable(ui_test ../tests/client/ui_test.cpp rendering/name_labels.cpp ${THEME_RESOURCES} ${MAIN_WINDOW_UI_H})
 target_include_directories(ui_test PRIVATE ${CMAKE_CURRENT_BINARY_DIR})

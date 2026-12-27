@@ -29,11 +29,25 @@ Prueba desechable, fuera del repositorio: dos núcleos libmgba con Pokémon Emer
 | 200 ms | 46 cuadros | 200/200 y 200/200 | ninguno |
 | 500 ms | 82 cuadros | 200/200 y 200/200 | ninguno |
 
-**No probado:** las pantallas de intercambio y de combate; Unbound (otro código de enlace); red real con variación de latencia o cortes; el saludo inicial con retraso (la prueba lo pasa al instante, así que cada cliente tendría que simularlo localmente).
+### Intercambio completo (mismo día, mismo montaje)
+
+Dos Pokémon por lado creados con `CreateMon` y la pantalla de intercambio abierta directamente. Se recorrió elegir, confirmar, animación, guardado, reconexión y vuelta al menú, y se comprobó en memoria que los dos Pokémon elegidos cambiaron de partida y los otros no.
+
+| Retraso de ida | Intercambio | Errores de enlace |
+|---|---|---|
+| 0, 100, 200 y 500 ms | completo en los cuatro | ninguno |
+
+Lo que la implementación tiene que respetar:
+
+- El juego **cierra y reabre el enlace** durante el intercambio (antes de la animación y después de guardar). Cada saludo nuevo (`0xB9A0`/`0x8FFF`) va sin retraso y vacía la cola de paquetes.
+- Los dos núcleos deben emularse con la optimización de bucles de espera de mGBA desactivada (`IDLE_LOOP_IGNORE`).
+- La sala de cable guarda cuántos jugadores hay antes de intercambiar; al saltársela, la prueba tuvo que escribir ese dato. Jugando normal lo hace el juego.
+
+**No probado:** combates; llegar al intercambio caminando por el Centro Pokémon; Pokémon que evolucionan al intercambiarse; Unbound (otro código de enlace); red real con variación de latencia o cortes; el saludo a través de la red (la prueba lo pasa al instante, así que cada cliente tendría que simularlo localmente).
 
 ## Recomendación
 
-Una variante de **B**: cable link por red **agrupado por cuadro**, con el servidor reenviando un paquete pequeño por jugador y por cuadro. Sirve para intercambios y combates sin tocar la memoria de la partida. Antes de darlo por decidido, completar un intercambio real en Emerald (con dos partidas que tengan Centro Pokémon y dos Pokémon) y repetir el saludo en Unbound.
+Una variante de **B**: cable link por red **agrupado por cuadro**, con el servidor reenviando un paquete pequeño por jugador y por cuadro. Sirve sin tocar la memoria de la partida. Pendiente antes de anunciarlo: un combate en Emerald y un intercambio en Unbound.
 
 ## Antes de cualquiera
 
