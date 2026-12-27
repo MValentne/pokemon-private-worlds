@@ -58,11 +58,13 @@ Guarda **desde el menú del juego** antes de cerrar.
 
 ## Intercambiar Pokémon
 
-Desde la versión 0.3.0, y por ahora solo en **Emerald**. Los dos necesitan la 0.3.0 o posterior.
+Por ahora solo en **Emerald**. Desde la próxima versión no hace falta ir al Centro Pokémon:
 
 1. En la lista de la sala, pulsa a tu amigo y elige **Intercambiar**. Tu amigo pulsa **Aceptar**.
-2. Cuando aparezca «Cable conectado», cada uno sube al Centro Pokémon de su juego e intercambia como en la consola.
-3. Al terminar, pulsa **Desconectar**.
+2. En cuanto los dos puedan caminar libremente (sin menús, diálogos ni combates), se abre solo el menú de intercambio.
+3. Al salir de él vuelven al mapa y el cable se desconecta solo.
+
+Con las versiones 0.3.0 y 0.4.0 hay que subir los dos al Centro Pokémon e intercambiar como en la consola.
 
 No cierres el programa ni pulses **Desconectar** mientras el juego está intercambiando o guardando.
 
@@ -70,7 +72,7 @@ Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias
 
 ## Combatir
 
-Desde la versión 0.4.0, y por ahora solo en **Emerald**. Es igual que intercambiar: pulsa a tu amigo, elige **Combate** y, cuando aparezca «Cable conectado», suban los dos al Centro Pokémon y entren al Coliseo por el mostrador, como en la consola. Las reglas son las del juego.
+Por ahora solo en **Emerald**. Igual que intercambiar: pulsa a tu amigo y elige **Combate**. Cuando los dos puedan caminar libremente empieza el combate individual, con los equipos curados; al terminar, el equipo queda como estaba antes y vuelven al mapa. En la 0.4.0 hay que entrar al Coliseo desde el Centro Pokémon.
 
 ## Preguntas frecuentes
 

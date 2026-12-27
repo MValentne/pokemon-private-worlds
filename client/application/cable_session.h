@@ -17,6 +17,7 @@
 #include "client/emulator/core.h"
 #include "client/games/profile.h"
 #include "client/networking/websocket_client.h"
+#include "link/direct_start.h"
 #include "link/link_json.h"
 #include "link/link_pipe.h"
 
@@ -59,6 +60,7 @@ public:
     // Con juego compatible; si no, se rechaza toda invitación.
     void setGame(const GameProfile* game, const QString& savePath) {
         supported_ = game && game->link;
+        automatic_ = game && game->direct;
         savePath_ = savePath;
     }
     bool supported() const { return supported_; }
@@ -104,6 +106,36 @@ public:
         reset();
     }
 
+    // Por cada cuadro emulado con el cable puesto: en los juegos que lo admiten,
+    // empieza la actividad cuando los dos caminan libres.
+    void gameFrame() {
+        if (state_ != State::Connected || !automatic_ || mineDone_) return;
+        using Phase = DirectStart::Phase;
+        if (direct_.phase() == Phase::Idle) {
+            freeFrames_ = DirectStart::isFree(emulator_) ? freeFrames_ + 1 : 0;
+            const bool ready = freeFrames_ > 30;
+            if (ready != mineReady_) {
+                mineReady_ = ready;
+                network_.sendLinkData({{"ready", ready}});
+                showProgress();
+            }
+            if (mineReady_ && theirReady_) {
+                direct_.start(emulator_, battle_, localId_, delay_);
+                showProgress();
+            }
+            return;
+        }
+        direct_.step(emulator_, pipe_->handshaking());
+        if (direct_.phase() == Phase::Done) {
+            mineDone_ = true;
+            network_.sendLinkData({{"done", true}});
+            finishIfBoth();
+        } else if (direct_.phase() == Phase::Failed) {
+            network_.closeLink();
+            lost(tr("No se pudo empezar el %1 con %2.").arg(activity(), peer_));
+        }
+    }
+
     // Tras intentar avanzar el juego: envía lo pendiente y corta si no hay datos.
     void afterFrame(bool advanced) {
         if (state_ != State::Connected) return;
@@ -135,8 +167,36 @@ private:
         bar_->setVisible(state != State::Idle);
     }
 
+    QString activity() const { return battle_ ? tr("combate") : tr("intercambio"); }
+
+    QString connectedText() const {
+        const QString latency = localId_ == 0 ? tr(" · %1 ms").arg(worstRoundTrip_) : QString();
+        return tr("Cable conectado con %1%2").arg(peer_, latency);
+    }
+
+    void showProgress() {
+        QString next;
+        if (direct_.phase() != DirectStart::Phase::Idle) {
+            next = tr("%1 en curso").arg(activity());
+        } else if (mineReady_) {
+            next = tr("esperando a que %1 esté libre").arg(peer_);
+        } else {
+            next = tr("el %1 empieza cuando puedas caminar libremente").arg(activity());
+        }
+        status_->setText(connectedText() + QStringLiteral(" — ") + next);
+    }
+
+    // Cortar antes de que el otro cierre su enlace le daría un error de comunicación.
+    void finishIfBoth() {
+        if (!mineDone_ || !theirDone_) return;
+        network_.closeLink();
+        unplug();
+        setState(State::Ended, tr("%1 con %2 terminado.").arg(battle_ ? tr("Combate") : tr("Intercambio"), peer_));
+    }
+
     void unplug() {
         timeout_.stop();
+        direct_.abort(emulator_);
         emulator_.disconnectCable();
         pipe_.reset();
     }
@@ -210,6 +270,8 @@ private:
         localId_ = payload.value("id").toInt();
         pings_ = 0;
         worstRoundTrip_ = 0;
+        freeFrames_ = 0;
+        mineReady_ = theirReady_ = mineDone_ = theirDone_ = false;
         setState(State::Measuring, tr("Midiendo la conexión con %1…").arg(peer_));
         if (!backupBeforeCable(savePath_.toStdString())) {
             network_.closeLink();
@@ -241,6 +303,11 @@ private:
                 battle_ = payload.value("activity").toString() == QStringLiteral("battle");
                 plug(delay);
             }
+        } else if (state_ == State::Connected && payload.contains("ready")) {
+            theirReady_ = payload.value("ready").toBool();
+        } else if (state_ == State::Connected && payload.contains("done")) {
+            theirDone_ = true;
+            finishIfBoth();
         } else if (state_ == State::Connected) {
             if (const auto packet = linkPacketFromJson(payload)) pipe_->receive(*packet);
         }
@@ -255,9 +322,14 @@ private:
             return;
         }
         watchdog_ = LinkWatchdog{};
-        const QString latency = localId_ == 0 ? tr(" · %1 ms").arg(worstRoundTrip_) : QString();
-        const QString place = battle_ ? tr("al Coliseo del Centro Pokémon") : tr("al Centro Pokémon");
-        setState(State::Connected, tr("Cable conectado con %1%2 — ve %3").arg(peer_, latency, place));
+        delay_ = delay;
+        setState(State::Connected, connectedText());
+        if (automatic_) {
+            showProgress();
+        } else {
+            const QString place = battle_ ? tr("al Coliseo del Centro Pokémon") : tr("al Centro Pokémon");
+            status_->setText(connectedText() + tr(" — ve %1").arg(place));
+        }
     }
 
     void closed(const QString& reason) {
@@ -288,6 +360,11 @@ private:
     State state_ = State::Idle;
     bool supported_ = false;
     bool battle_ = false;
+    bool automatic_ = false;
+    DirectStart direct_;
+    bool mineReady_ = false, theirReady_ = false, mineDone_ = false, theirDone_ = false;
+    int freeFrames_ = 0;
+    int delay_ = 2;
     QString savePath_;
     QString peer_;
     int localId_ = 0;

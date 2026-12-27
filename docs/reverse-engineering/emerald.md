@@ -22,3 +22,18 @@ SHA-256 `a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af`.
 - Montura de surf: plantilla `0x0850CBC4`, sin paleta propia (usa `0x1100`).
 
 Pendiente en juego: correr, bicis, surf, pesca y el personaje femenino.
+
+## Intercambio y combate directos (2026-12-27)
+
+Direcciones de `pokeemerald.sym` (pret/pokeemerald, rama `symbols`) comprobadas sobre la ROM con dos procesos unidos por el cable virtual, desde el mapa y de vuelta. Las constantes están en `client/link/direct_start.h`.
+
+| Qué | Dirección |
+|---|---|
+| `gMain.callback1` / `callback2` | `0x030022C0` / `0x030022C4` |
+| `CB1_Overworld` / `CB2_Overworld` (con bit Thumb) | `0x08085E05` / `0x08085E5D` |
+| `sLockFieldControls`, `sGlobalScriptContextStatus`, `sGlobalScriptContext` | `0x03000F2C`, `0x03000E38`, `0x03000E40` |
+| `gScriptCmdTable` / fin | `0x081DB67C` / `0x081DBA08` |
+| `gPlayerPartyCount`, `gTasks`, `gLinkCallback`, `gReceivedRemoteLinkPlayers` | `0x020244E9`, `0x03005E00`, `0x03003140`, `0x03003124` |
+| `Task_StartWiredTrade` / `Task_StartWiredCableClubBattle` | `0x080B37FC` / `0x080B32B4` |
+| `SavePlayerParty`, `HealPlayerParty`, `OpenLink`, `CloseLink`, `SetCloseLinkCallback` | `0x08076D8C`, `0x080F9180`, `0x08009734`, `0x080097E8`, `0x0800AC34` |
+

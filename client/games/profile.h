@@ -45,6 +45,7 @@ struct GameProfile {
     GameMemory memory;
     PlayerSprites sprites;
     bool link = false; // intercambio por cable probado
+    bool direct = false; // intercambio y combate desde cualquier lugar
 };
 
 #endif

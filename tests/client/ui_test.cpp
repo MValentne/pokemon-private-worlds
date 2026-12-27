@@ -526,14 +526,12 @@ private slots:
         QVERIFY(s.status().contains("Midiendo"));
         s.window.handleMessage("LINK_DATA", QJsonObject{{"delay", 4}});
         QVERIFY(s.status().contains("Cable conectado con Misty"));
-        QVERIFY(s.status().contains("Centro Pokémon"));
+        QVERIFY2(s.status().contains("caminar libremente"), qPrintable(s.status()));
     }
 
-    // El combate usa el mismo cable; los dos lados saben que van al Coliseo.
-    void TestChoosingBattlePlugsTheSameCableForTheColosseum() {
+    void TestTheInvitedPlayerLearnsWhetherItIsABattle() {
         CableSetup host;
         host.chooseBattle();
-        QTRY_COMPARE(host.server.of("LINK_INVITE").size(), 1);
         host.open(0);
         for (int i = 1; i <= 5; ++i) {
             QTRY_COMPARE(host.server.of("LINK_PING").size(), i);
@@ -541,16 +539,41 @@ private slots:
         }
         QTRY_COMPARE(host.server.of("LINK_DATA").size(), 1);
         QCOMPARE(host.server.of("LINK_DATA")[0]["activity"].toString(), QString("battle"));
-        QVERIFY2(host.status().contains("Coliseo"), qPrintable(host.status()));
+        QVERIFY2(host.status().contains("el combate empieza"), qPrintable(host.status()));
 
         CableSetup guest;
         guest.open(1);
         guest.window.handleMessage("LINK_DATA", QJsonObject{{"delay", 4}, {"activity", "battle"}});
-        QVERIFY2(guest.status().contains("Coliseo"), qPrintable(guest.status()));
+        QVERIFY2(guest.status().contains("el combate empieza"), qPrintable(guest.status()));
 
         CableSetup trader;
         trader.connectAsGuest();
-        QVERIFY(!trader.status().contains("Coliseo"));
+        QVERIFY(trader.status().contains("el intercambio empieza"));
+    }
+
+    // Con los dos caminando libres la actividad empieza sola en el juego.
+    void TestTheActivityStartsWhenBothPlayersAreFree() {
+        CableSetup s;
+        s.connectAsGuest();
+        QVERIFY(s.server.of("LINK_DATA").isEmpty());
+        GameBus& game = s.window.gameMemory();
+        game.store32(emerald::kCallback1, emerald::kOverworldInput);
+        game.store32(emerald::kCallback2, emerald::kOverworld);
+        game.store8(emerald::kScriptStatus, emerald::kScriptStopped);
+        game.store8(emerald::kPartyCount, 1);
+        QTRY_VERIFY_WITH_TIMEOUT(!s.server.of("LINK_DATA").isEmpty(), 5000);
+        QCOMPARE(s.server.of("LINK_DATA")[0]["ready"].toBool(), true);
+        QVERIFY(s.status().contains("esperando a que Misty esté libre"));
+        QCOMPARE(game.load8(emerald::kControlsLocked), uint8_t(0));
+
+        s.window.handleMessage("LINK_DATA", QJsonObject{{"ready", true}});
+        QTRY_VERIFY_WITH_TIMEOUT(s.status().contains("intercambio en curso"), 5000);
+        QCOMPARE(game.load8(emerald::kControlsLocked), uint8_t(1));
+
+        // Si se desconecta antes de enlazar, el jugador recupera el control.
+        s.window.findChild<QPushButton*>("cableButton")->click();
+        QCOMPARE(game.load32(emerald::kScriptContext + 8), emerald::kFreeRam);
+        QCOMPARE(game.load8(emerald::kFreeRam), uint8_t(0x23));
     }
 
     // Se aceptó y, antes de abrirse el cable, se cargó un juego sin él.

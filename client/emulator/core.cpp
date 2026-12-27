@@ -139,6 +139,10 @@ void EmulatorCore::ensureFramebuffer() {
     framebufferReady_ = true;
 }
 
+void EmulatorCore::store8(uint32_t addr, uint8_t value) {
+    if (core_ && loaded_ && core_->busWrite8) core_->busWrite8(core_, addr, value);
+}
+
 uint32_t EmulatorCore::read8(uint32_t addr) {
     if (!core_ || !loaded_ || !core_->busRead8) {
         return 0;

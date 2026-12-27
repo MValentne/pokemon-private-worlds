@@ -20,7 +20,7 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 3. **Salas:** crea un mundo o entra a uno del mismo juego.
 4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, global o solo de la sala, que avisa quién entra y sale. El dueño de la sala puede silenciar o expulsar.
 
-Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. El intercambio funciona en Emerald mediante un [cable virtual](docs/superpowers/specs/2026-12-26-cable-virtual-design.md) (desde la 0.3.0; falta probarlo entre dos redes). El combate usa el mismo cable y está desde la 0.4.0.
+Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. Funcionan en Emerald mediante un [cable virtual](docs/superpowers/specs/2026-12-26-cable-virtual-design.md) (intercambio desde la 0.3.0 y combate desde la 0.4.0; falta probarlos entre dos redes). Desde la próxima versión [empiezan desde cualquier lugar del mapa](docs/superpowers/specs/2026-12-27-combate-directo-design.md), sin ir al Centro Pokémon.
 
 Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 
@@ -125,7 +125,7 @@ pokemon-private-worlds/
 | 6 | Guardados individuales | `.sav` por perfil; falta confirmar el ciclo guardar y reabrir en la app |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
 | — | Sonido | Hecho; falta escucharlo en los tres sistemas |
-| — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0 |
+| — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar implementado, sin publicar |
 | — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
 Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes** y confirmar en la app un ciclo de guardado completo.

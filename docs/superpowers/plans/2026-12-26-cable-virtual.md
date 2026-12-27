@@ -132,3 +132,12 @@ Usa el mismo cable: en Emerald se elige en el mostrador del Centro Pokémon. **C
 Prueba desechable con `LinkCable` y `LinkPipe`, dos procesos, un Pokémon por lado y el combate arrancado directamente (`CB2_InitBattle` con `BATTLE_TYPE_LINK | BATTLE_TYPE_TRAINER`): combate completo con 0, 100, 200 y 500 ms de ida (±0, 30, 60 y 100), un ganador y un perdedor, sin errores de enlace.
 
 - [ ] Un combate real entre dos redes, entrando por el Coliseo.
+
+## Desde cualquier lugar (2026-12-27)
+
+[Diseño](../specs/2026-12-27-combate-directo-design.md). Implementado en `client/link/direct_start.h` e integrado en `cable_session.h`; `direct: true` en el catálogo de Emerald.
+
+- [x] Ida y vuelta sobre la ROM con la clase de la aplicación: intercambiar, cancelar y combatir.
+- [ ] Prueba real entre dos redes con partidas de los usuarios.
+- [ ] Publicar, con aprobación (no requiere redesplegar el servidor).
+

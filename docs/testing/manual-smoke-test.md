@@ -117,3 +117,10 @@ Cada equipo ejecuta `./build/ppw_client` sin `PPW_SERVER_URL`, así usa el servi
 4. Repetir y cerrar una ventana a mitad: la otra debe avisar y ofrecer **Reiniciar juego**.
 5. Comprobar que en la carpeta de partidas hay copias `.sav.cable.*`, como máximo 5.
 
+## Desde cualquier lugar (Emerald)
+
+1. Con los dos caminando por el mapa, **Intercambiar** y **Aceptar**: debe abrirse el menú de intercambio en ambos. Cancelar y comprobar que vuelven al mismo sitio y pueden caminar y abrir el menú.
+2. Repetir completando un intercambio, guardar, cerrar y reabrir.
+3. **Combate:** debe empezar solo y, al terminar, el equipo queda como antes.
+4. Invitar mientras el otro está en un menú o un combate: no empieza hasta que pueda caminar.
+

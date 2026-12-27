@@ -40,6 +40,7 @@
       "sha256": "a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af",
       "savePrefix": "emerald",
       "link": true,
+      "direct": true,
       "color": "#6fcf8f",
       "runsByDefault": false,
       "memory": {"saveBlock1Ptr": "0x03005D8C", "saveBlock2Ptr": "0x03005D90", "heldKeys": "0x030022EC"},

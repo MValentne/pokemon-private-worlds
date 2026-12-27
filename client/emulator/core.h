@@ -10,13 +10,14 @@
 #include "adapters/gba/gen3/gen3_adapter.h"
 #include "client/rendering/remote_players.h"
 #include "client/rendering/sprite_overlay.h"
+#include "link/direct_start.h"
 
 struct mCore;
 class LinkCable;
 class LinkPipe;
 
 // Envoltorio del core GBA de libmgba. La emulación siempre es local.
-class EmulatorCore : public IMemoryReader {
+class EmulatorCore : public IMemoryReader, public GameBus {
 public:
     EmulatorCore();
     ~EmulatorCore();
@@ -28,6 +29,8 @@ public:
     bool loadROM(const std::string& path, const std::string& savePath = {},
                  const PlayerSprites* sprites = nullptr);
     uint32_t read8(uint32_t addr) override;
+    uint8_t load8(uint32_t addr) override { return static_cast<uint8_t>(read8(addr)); }
+    void store8(uint32_t addr, uint8_t value) override;
     void setKeys(uint32_t keys);
     // false si no avanzó: con el cable puesto se espera al otro jugador.
     bool stepFrame();

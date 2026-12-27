@@ -1,0 +1,26 @@
+# Intercambio y combate desde cualquier lugar
+
+**Fecha:** 2026-12-27 · **Estado:** implementado · Solo Pokémon Emerald
+
+Al aceptar la invitación, el combate o el menú de intercambio se abre donde esté cada jugador y, al terminar, ambos siguen en el mismo sitio.
+
+## Enfoques
+
+| Enfoque | A favor | En contra |
+|---|---|---|
+| Llamar al mostrador desde cualquier lugar | Casi todo lo hace el juego | Diálogos y una sala de por medio |
+| **Abrir la pantalla directamente (elegido)** | Es lo pedido | La aplicación reproduce lo que hace el mostrador |
+
+Descartados: copiar Pokémon entre partidas y un sistema de combate propio.
+
+## Cómo funciona
+
+`client/link/direct_start.h` escribe en la memoria del juego (direcciones en [emerald.md](../../reverse-engineering/emerald.md)):
+
+1. **Esperar** a que el jugador camine libre y tenga al menos un Pokémon. Cada lado avisa `{ready}` por el cable; se empieza cuando los dos lo están.
+2. **Enlazar:** un guion bloquea los controles, guarda el equipo (y lo cura en combate) y abre el enlace.
+3. **Jugar:** crea la misma tarea que el mostrador (`Task_StartWiredTrade` o `Task_StartWiredCableClubBattle`).
+4. **Volver:** detiene el envío de teclas de la sala del cable, cierra el enlace en los dos lados y devuelve la entrada normal del mapa. Sin esto el juego muestra un error de comunicación o no responde.
+5. Cada lado avisa `{done}`; el cable se quita cuando los dos terminaron.
+
+Si el otro no llega a enlazar en 30 s, se cierra el enlace y el jugador recupera el control. Un juego sin `direct` en el catálogo sigue usando el Centro Pokémon.

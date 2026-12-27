@@ -104,6 +104,10 @@ add_executable(link_pipe_test ../tests/client/link_pipe_test.cpp)
 target_link_libraries(link_pipe_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME link_pipe_test COMMAND link_pipe_test)
 
+add_executable(direct_start_test ../tests/client/direct_start_test.cpp)
+target_link_libraries(direct_start_test PRIVATE ppw_client_core Qt6::Test)
+add_test(NAME direct_start_test COMMAND direct_start_test)
+
 add_executable(link_cable_test ../tests/client/link_cable_test.cpp)
 target_link_libraries(link_cable_test PRIVATE ppw_client_core Qt6::Test)
 add_test(NAME link_cable_test COMMAND link_cable_test)

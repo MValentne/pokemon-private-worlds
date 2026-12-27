@@ -142,6 +142,9 @@ public:
 
     // Carga un juego ya verificado. false si no se cargó o el jugador no quiso
     // soltar el cable.
+    // La memoria del juego en marcha.
+    GameBus& gameMemory() { return emulator_; }
+
     bool openGame(const QString& path, const QString& savePath, const GameProfile& game) {
         if (!releaseCable(tr("Cargar otra ROM desconecta el cable. ¿Continuar?"))) return false;
         // Cambiar de juego saca de la sala: era de la ROM anterior.
@@ -1203,6 +1206,7 @@ private:
         bool advanced = false;
         for (int i = 0; i < frames && emulator_.stepFrame(); ++i) {
             advanced = true;
+            cable_->gameFrame();
             const auto samples = emulator_.readAudio(AudioOutput::kRate);
             if (soundOn_) audio_.push(samples);
         }
