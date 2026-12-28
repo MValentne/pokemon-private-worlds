@@ -23,6 +23,8 @@ Pulsa a un jugador de la lista para intercambiar o combatir con él. No hace fal
 
 Controles por defecto: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L, `S` = R y `T` para abrir el chat. Se cambian con el botón **Controles**.
 
+Toda la aplicación se maneja con el teclado: flechas para moverte, `Enter` para elegir y `Esc` para volver. Jugando, `Esc` salta a los botones y otra vez `Esc` vuelve al juego.
+
 ## Cómo funciona
 
 Cada equipo ejecuta su propio juego. El servidor solo guarda las cuentas y las salas, y reparte el chat y la posición de cada jugador. Los NPC, los eventos y el progreso no se comparten, y las partidas se guardan en tu equipo.

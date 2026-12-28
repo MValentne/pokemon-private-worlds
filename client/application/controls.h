@@ -132,8 +132,11 @@ protected:
     bool eventFilter(QObject* watched, QEvent* event) override {
         if (capturing_ >= 0 && watched == buttons_[capturing_] && event->type() == QEvent::KeyPress) {
             const int key = static_cast<QKeyEvent*>(event)->key();
-            // Esc queda reservada para salir del chat.
-            if (key != Qt::Key_Escape && key != 0 && key != Qt::Key_unknown) controls_.assign(capturing_, key);
+            // Esc y Tab quedan reservadas para moverse por la aplicación.
+            if (key != Qt::Key_Escape && key != Qt::Key_Tab && key != Qt::Key_Backtab && key != 0 &&
+                key != Qt::Key_unknown) {
+                controls_.assign(capturing_, key);
+            }
             stopCapture();
             refresh();
             return true;

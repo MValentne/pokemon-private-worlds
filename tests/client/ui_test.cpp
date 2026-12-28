@@ -246,8 +246,69 @@ private slots:
         chat->setFocus();
         QTest::keyClick(chat, Qt::Key_Return); // enviar deja seguir escribiendo
         QVERIFY(chat->hasFocus());
-        // Las flechas no deben saltar a ningún botón de la pantalla de juego.
-        QCOMPARE(button(window, "backFromGame")->focusPolicy(), Qt::NoFocus);
+        // Jugando, las flechas son del juego: no saltan a ningún botón.
+        QTest::keyClick(chat, Qt::Key_Escape);
+        QTest::keyClick(game, Qt::Key_Up);
+        QVERIFY(game->hasFocus());
+    }
+
+    // Recorrido completo sin ratón: flechas, Enter y Esc.
+    void TestEverythingWorksWithTheKeyboard() {
+        MainWindow window;
+        window.resize(1000, 700);
+        window.show();
+        window.activateWindow();
+        QVERIFY(QTest::qWaitForWindowActive(&window));
+        const auto focused = [&]() { return window.focusWidget()->objectName(); };
+        const auto press = [&](int key) { QTest::keyClick(window.focusWidget(), Qt::Key(key)); };
+
+        QCOMPARE(focused(), QString("playerName"));
+        press(Qt::Key_Down);
+        QCOMPARE(focused(), QString("password"));
+        press(Qt::Key_Down);
+        QCOMPARE(focused(), QString("connectButton"));
+        press(Qt::Key_Down);
+        QCOMPARE(focused(), QString("registerButton"));
+        press(Qt::Key_Down);
+        QCOMPARE(focused(), QString("offlineButton"));
+        press(Qt::Key_Return); // continuar sin sesión
+        QCOMPARE(focused(), QString("menuRom"));
+        press(Qt::Key_Down); // Salas y Chat están apagados: salta a Cuenta
+        QCOMPARE(focused(), QString("menuAccount"));
+        press(Qt::Key_Up);
+        press(Qt::Key_Return);
+        QCOMPARE(focused(), QString("chooseRom"));
+        press(Qt::Key_Up); // la ruta de la ROM, que se puede copiar
+        press(Qt::Key_Up);
+        QCOMPARE(focused(), QString("backFromRom"));
+        press(Qt::Key_Escape);
+        QCOMPARE(focused(), QString("menuRom"));
+
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
+        window.handleMessage("PLAYER_JOINED", QJsonObject{{"player_id", "2"}, {"name", "Misty"}});
+        QTest::qWait(50);
+        QCOMPARE(focused(), QString("gameFrame"));
+        press(Qt::Key_Escape); // del juego a los botones
+        QCOMPARE(focused(), QString("backFromGame"));
+        press(Qt::Key_Right);
+        QCOMPARE(focused(), QString("soundButton"));
+        press(Qt::Key_Right);
+        QCOMPARE(focused(), QString("controlsButton"));
+        press(Qt::Key_Down);
+        QCOMPARE(focused(), QString("players"));
+        auto* players = window.findChild<QListWidget*>("players");
+        press(Qt::Key_Down); // de «tú» a Misty
+        QCOMPARE(players->currentItem()->text(), QString("Misty"));
+        press(Qt::Key_Return); // menú del jugador
+        auto* menu = window.findChild<QMenu*>("playerMenu");
+        QVERIFY(menu && menu->isVisible());
+        menu->close();
+        press(Qt::Key_Escape);
+        QCOMPARE(focused(), QString("gameFrame"));
+        press(Qt::Key_Escape);
+        press(Qt::Key_Return); // ← Menú
+        QVERIFY(focused().startsWith("menu"));
     }
 
     void TestControlsCanBeRebound() {
@@ -790,7 +851,7 @@ private slots:
         MainWindow window;
         auto* sound = button(window, "soundButton");
         QVERIFY(sound->isChecked());
-        QCOMPARE(sound->focusPolicy(), Qt::NoFocus);
+        QCOMPARE(sound->focusPolicy(), Qt::TabFocus);
         sound->click();
         QCOMPARE(sound->text(), QString("Sonido: no"));
     }

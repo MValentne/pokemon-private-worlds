@@ -51,6 +51,7 @@
 #include <memory>
 
 #include "client/application/controls.h"
+#include "client/application/keyboard_nav.h"
 #include "client/application/updater.h"
 
 #include "client/rendering/camera.h"
@@ -83,6 +84,9 @@ public:
         cable_ = new CableSession(this, network_, emulator_, confirm);
         cable_->restartGame = [this]() { restartGame(); };
         buildPages();
+        auto* keyboard = new KeyboardNav(this, gameFrame_);
+        keyboard->back = [this]() { return escape(); };
+        keyboard->activate = [this](QWidget* widget) { return activate(widget); };
 
         connect(connectButton_, &QPushButton::clicked, this, [this]() { toggleConnection(); });
         connect(registerButton_, &QPushButton::clicked, this, [this]() { showRegisterDialog(); });
@@ -92,6 +96,7 @@ public:
         connect(deleteRoomButton_, &QPushButton::clicked, this, [this]() { deleteSelectedRoom(); });
         connect(myRooms_, &QListWidget::itemSelectionChanged, this, [this]() { updateRoomActions(); });
         connect(rooms_, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* item) { joinRoom(item); });
+        connect(roomName_, &QLineEdit::returnPressed, this, [this]() { createRoom(); });
         connect(chatInput_, &QLineEdit::returnPressed, this, [this]() { sendChat(); });
 
         connect(&network_, &WebSocketClient::connected, this, [this]() {
@@ -429,20 +434,19 @@ private:
         chatLog_->setReadOnly(true);
         chatInput_ = new QLineEdit(chatBox_);
         chatInput_->setObjectName(QStringLiteral("chatInput"));
-        chatInput_->installEventFilter(this);
         chatInput_->setPlaceholderText(tr("Mensaje"));
         chatInput_->setEnabled(false);
         players_ = new QListWidget(chatBox_);
         players_->setObjectName(QStringLiteral("players"));
         // Sin foco: elegir un jugador no le quita el teclado al juego.
-        players_->setFocusPolicy(Qt::NoFocus);
+        players_->setFocusPolicy(Qt::TabFocus);
         players_->setFixedHeight(130);
         connect(players_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { showPlayerMenu(item); });
         chat->addWidget(players_);
         chat->addWidget(chatLog_, 1);
         chatScope_ = new QComboBox(chatBox_);
         chatScope_->setObjectName(QStringLiteral("chatScope"));
-        chatScope_->setFocusPolicy(Qt::NoFocus);
+        chatScope_->setFocusPolicy(Qt::TabFocus);
         chatScope_->addItems({tr("Global"), tr("Sala")});
         chatScope_->setEnabled(false);
         auto* sendRow = new QHBoxLayout;
@@ -460,14 +464,14 @@ private:
         auto* sound = addButton(gameHeader, "soundButton", tr("Sonido: sí"));
         sound->setCheckable(true);
         sound->setChecked(true);
-        sound->setFocusPolicy(Qt::NoFocus);
+        sound->setFocusPolicy(Qt::TabFocus);
         connect(sound, &QPushButton::toggled, this, [this, sound](bool on) {
             soundOn_ = on;
             sound->setText(on ? tr("Sonido: sí") : tr("Sonido: no"));
             if (!on) audio_.stop();
         });
         auto* controls = addButton(gameHeader, "controlsButton", tr("Controles"));
-        controls->setFocusPolicy(Qt::NoFocus);
+        controls->setFocusPolicy(Qt::TabFocus);
         connect(controls, &QPushButton::clicked, this, [this]() { showControls(); });
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
@@ -489,7 +493,7 @@ private:
         gameSide_->setContentsMargins(0, 0, 0, 0);
         gameSide_->addWidget(cable_->bar());
         gameRow_->addWidget(side);
-        ui_->pageGame->findChild<QPushButton*>(QStringLiteral("backFromGame"))->setFocusPolicy(Qt::NoFocus);
+        ui_->pageGame->findChild<QPushButton*>(QStringLiteral("backFromGame"))->setFocusPolicy(Qt::TabFocus);
     }
 
     void showPage(QWidget* page) {
@@ -499,6 +503,10 @@ private:
         if (page == ui_->pageChat) chatPanel_->addWidget(chatBox_, 1);
         ui_->pages->setCurrentWidget(page);
         ui_->notice->setVisible(page != ui_->pageGame);
+        // Cada pantalla empieza con el foco puesto, para seguir sin ratón.
+        if (page == ui_->pageLogin) (authenticated_ ? connectButton_ : static_cast<QWidget*>(playerName_))->setFocus();
+        if (page == ui_->pageMenu) (romLoaded_ ? menuPlay_ : menuRom_)->setFocus();
+        if (page == ui_->pageRom) page->findChild<QPushButton*>(QStringLiteral("chooseRom"))->setFocus();
         if (page == ui_->pageGame) gameFrame_->setFocus();
         if (page == ui_->pageChat) chatInput_->setFocus();
         if (page == ui_->pageRooms) rooms_->setFocus();
@@ -542,14 +550,6 @@ private:
             auto* page = static_cast<QWidget*>(watched);
             const auto* panel = page->findChild<QFrame*>(QStringLiteral("panel"));
             scene_.paint(page, panel ? panel->geometry().right() + 1 : 0);
-        }
-        // Jugando, Enter envía y deja escribir; Esc devuelve el teclado al juego.
-        if (watched == chatInput_ && event->type() == QEvent::KeyPress &&
-            ui_->pages->currentWidget() == ui_->pageGame) {
-            if (static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
-                gameFrame_->setFocus();
-                return true;
-            }
         }
         if (watched == gameFrame_ && event->type() == QEvent::FocusOut && keys_ != 0) {
             keys_ = 0;
@@ -595,6 +595,25 @@ private:
             }
         }
         QMainWindow::keyReleaseEvent(event);
+    }
+
+    // Esc: en el juego sale a los botones y vuelve; en las demás pantallas, al menú.
+    bool escape() {
+        QWidget* page = ui_->pages->currentWidget();
+        if (page == ui_->pageMenu) return false;
+        if (page != ui_->pageGame) showPage(ui_->pageMenu);
+        else if (focusWidget() == gameFrame_) page->findChild<QPushButton*>(QStringLiteral("backFromGame"))->setFocus();
+        else gameFrame_->setFocus();
+        return true;
+    }
+
+    // Enter sobre una lista hace lo que haría el ratón.
+    bool activate(QWidget* widget) {
+        if (widget == rooms_) joinRoom(rooms_->currentItem());
+        else if (widget == myRooms_) editSelectedRoom();
+        else if (widget == players_ && players_->currentItem()) showPlayerMenu(players_->currentItem());
+        else return false;
+        return true;
     }
 
     void showControls() {
@@ -919,6 +938,13 @@ private:
                     [this, id]() { network_.moderatePlayer(id, QStringLiteral("kick")); });
         }
         menu->popup(players_->viewport()->mapToGlobal(players_->visualItemRect(item).bottomLeft()));
+        // La primera opción queda señalada: Enter la elige sin ratón.
+        for (QAction* action : menu->actions()) {
+            if (action->isEnabled() && !action->isSeparator()) {
+                menu->setActiveAction(action);
+                break;
+            }
+        }
     }
 
     static QString selectedRoom(const QListWidget* list) {

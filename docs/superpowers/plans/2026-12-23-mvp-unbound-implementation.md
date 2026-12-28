@@ -421,3 +421,5 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Versión 0.6.3. |
 | 2026-12-28 | Chat: Enter envía sin cerrar, tecla para abrirlo y nombres a color. Controles configurables, sin el texto de teclas. La columna lateral del juego tiene ancho fijo. Quien camina detrás del jugador local queda detrás. Corregido el nombre del rival en combate (asiento del cable), comprobado en Emerald y Unbound. Actualización desde la aplicación (sin probar con un release real). `ctest` 11/11 PASS. |
 | 2026-12-28 | Versión 0.7.0. |
+| 2026-12-28 | Toda la aplicación se maneja con el teclado (flechas, Enter y Esc). Recorrido automático en `ui_test`. |
+| 2026-12-28 | Versión 0.7.1. |

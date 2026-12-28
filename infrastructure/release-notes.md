@@ -1,11 +1,8 @@
 ## Novedades
 
-- **Actualizar desde la aplicación:** a partir de esta versión, el botón **Actualizar ahora** instala las siguientes. Esta se instala a mano.
-- Botón **Controles** para elegir las teclas.
-- En el chat, Enter envía sin salir; `T` lo abre y `Esc` vuelve al juego. Cada jugador tiene su color.
-- La imagen del juego ya no cambia de tamaño.
-- Quien camina detrás de ti se dibuja detrás.
-- Corregido el nombre del rival en los combates. Los dos jugadores necesitan la 0.7.0.
+- Toda la aplicación se maneja con el teclado: flechas para moverte, `Enter` para elegir y `Esc` para volver.
+- Jugando, `Esc` salta a los botones y otra vez `Esc` vuelve al juego.
+- Desde la 0.7.0 puedes actualizar con el botón **Actualizar ahora**. Si tienes una versión anterior, instala esta a mano.
 - Las partidas y las cuentas no cambian.
 
 ## Descargar

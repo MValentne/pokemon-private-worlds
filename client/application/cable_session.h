@@ -158,7 +158,7 @@ private:
     QPushButton* button(QHBoxLayout* row, const char* name, const QString& text) {
         auto* made = new QPushButton(text, bar_);
         made->setObjectName(QString::fromLatin1(name));
-        made->setFocusPolicy(Qt::NoFocus); // el teclado sigue en el juego
+        made->setFocusPolicy(Qt::TabFocus); // un clic no le quita el teclado al juego
         row->addWidget(made);
         return made;
     }

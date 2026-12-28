@@ -46,6 +46,8 @@ El programa no incluye juegos. Necesitas el archivo `.gba` ya listo para jugar (
 
 Se pueden cambiar con el botón **Controles**.
 
+También puedes usar toda la aplicación sin ratón: flechas para moverte, `Enter` para elegir y `Esc` para volver. Jugando, `Esc` salta a los botones y otra vez `Esc` vuelve al juego.
+
 Guarda **desde el menú del juego** antes de cerrar.
 
 ## En la sala
