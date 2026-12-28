@@ -263,7 +263,7 @@ private slots:
         MainWindow window;
         QVERIFY(!window.windowIcon().isNull());
         QVERIFY(!window.styleSheet().isEmpty());
-        QVERIFY(QFontDatabase::families().contains("Pixelify Sans"));
+        QVERIFY(QFontDatabase::families().contains("Lato"));
         QVERIFY(!window.findChild<QLabel*>("emblem")->pixmap().isNull());
     }
 
@@ -362,7 +362,7 @@ private slots:
         window->findChild<QLineEdit*>("password")->setText("password123");
         button(*window, "connectButton")->click();
         auto* status = window->findChild<QLabel*>("connectionStatus");
-        QTRY_VERIFY(status->text().contains("verificando"));
+        QTRY_VERIFY(status->text().contains("Comprobando"));
         window.reset(); // antes: uso de memoria liberada en el aviso de desconexión
         QTest::qWait(50);
     }
@@ -384,7 +384,7 @@ private slots:
         window.showRomLoaded("Pokémon Unbound");
         QCOMPARE(page(window), QString("pageMenu"));
         auto* notice = window.findChild<QLabel*>("menuNotice");
-        QCOMPARE(notice->text(), QString("ROM Pokémon Unbound cargada exitosamente"));
+        QCOMPARE(notice->text(), QString("ROM cargada: Pokémon Unbound"));
         QVERIFY(!notice->isHidden());
         button(window, "menuAccount")->click();
         QVERIFY(notice->isHidden());
@@ -440,7 +440,7 @@ private slots:
             labels << action->text();
             QVERIFY(!action->isEnabled());
         }
-        QCOMPARE(labels, QStringList({"Intercambiar (próximamente)", "Combate (próximamente)"}));
+        QCOMPARE(labels, QStringList({"Intercambiar (no disponible)", "Combate (no disponible)"}));
         menu->close();
     }
 
@@ -450,7 +450,7 @@ private slots:
             QCOMPARE(s.menu(), QStringList({"Intercambiar", "Combate"}));
         }
         CableSetup s("pokemon_emerald", false);
-        QCOMPARE(s.menu(), QStringList({"Intercambiar (próximamente) [no]", "Combate (próximamente) [no]"}));
+        QCOMPARE(s.menu(), QStringList({"Intercambiar (no disponible) [no]", "Combate (no disponible) [no]"}));
     }
 
     void TestInvitingWaitsAndCanBeCancelled() {

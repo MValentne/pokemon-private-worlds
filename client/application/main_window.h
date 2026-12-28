@@ -93,7 +93,7 @@ public:
 
         connect(&network_, &WebSocketClient::connected, this, [this]() {
             authenticated_ = false;
-            ui_->connectionStatus->setText(tr("Conexión abierta; verificando credenciales…"));
+            ui_->connectionStatus->setText(tr("Comprobando tu cuenta…"));
             connectButton_->setText(tr("Cancelar"));
             registerButton_->setEnabled(false);
             createWorldButton_->setEnabled(false);
@@ -105,11 +105,11 @@ public:
         connect(&network_, &WebSocketClient::disconnected, this, [this]() {
             authenticated_ = false;
             if (authRejectedDisconnect_) {
-                ui_->connectionStatus->setText(tr("Sesión no iniciada. Revisa el nombre y la contraseña."));
+                ui_->connectionStatus->setText(tr("No se pudo iniciar sesión. Revisa el nombre y la contraseña."));
             } else if (userRequestedDisconnect_) {
                 ui_->connectionStatus->setText(tr("Desconectado."));
             } else {
-                ui_->connectionStatus->setText(tr("Conexión interrumpida; intentando reconectar…"));
+                ui_->connectionStatus->setText(tr("Se cortó la conexión. Reconectando…"));
             }
             authRejectedDisconnect_ = false;
             userRequestedDisconnect_ = false;
@@ -150,7 +150,7 @@ public:
         if (joinedRoom_ && game_ != &game) leaveCurrentRoom();
         if (!emulator_.loadROM(path.toStdString(), savePath.toStdString(), &game.sprites)) {
             QMessageBox::warning(this, tr("No se pudo cargar"),
-                                 tr("mGBA no pudo cargar la ROM o el guardado local no coincide con el formato esperado. El archivo de guardado se conservó."));
+                                 tr("No se pudo abrir la ROM o su partida guardada está dañada. El archivo de la partida sigue intacto."));
             return false;
         }
         game_ = &game;
@@ -164,7 +164,7 @@ public:
         camera_ = CameraTracker{};
         adapter_ = std::make_unique<Gen3Adapter>(emulator_, game.memory, game.sha256.toStdString());
         createWorldButton_->setEnabled(authenticated_);
-        gameHeading_->setText(tr("Juego · %1").arg(game.name));
+        gameHeading_->setText(game.name);
         refreshRoomItems();
         updateMenu();
         showRomLoaded(game.name);
@@ -186,7 +186,7 @@ protected:
         }
         if (!emulator_.closeROM()) {
             QMessageBox::critical(this, tr("No se pudo guardar la partida"),
-                                  tr("La partida no se guardó. Revisa permisos y espacio disponible antes de cerrar."));
+                                  tr("La partida no se guardó. Comprueba que haya espacio en el disco y permiso para escribir en la carpeta."));
             event->ignore();
             return;
         }
@@ -195,7 +195,9 @@ protected:
 
 private:
     void applyTheme() {
-        QFontDatabase::addApplicationFont(QStringLiteral(":/ui/PixelifySans.ttf"));
+        // La misma letra en los tres sistemas.
+        QFontDatabase::addApplicationFont(QStringLiteral(":/ui/Lato-Regular.ttf"));
+        QFontDatabase::addApplicationFont(QStringLiteral(":/ui/Lato-Bold.ttf"));
         setWindowIcon(QIcon(QStringLiteral(":/ui/emblem-256.png")));
         QFile theme(QStringLiteral(":/ui/theme.qss"));
         if (theme.open(QIODevice::ReadOnly)) setStyleSheet(QString::fromUtf8(theme.readAll()));
@@ -305,9 +307,7 @@ private:
             return edit;
         };
         playerName_ = field("playerName", tr("Nombre"));
-        playerName_->setPlaceholderText(tr("2–24 caracteres"));
         password_ = field("password", tr("Contraseña"));
-        password_->setPlaceholderText(tr("8–128 caracteres"));
         password_->setEchoMode(QLineEdit::Password);
         layout->addSpacing(6);
         connectButton_ = addButton(layout, "connectButton", tr("Iniciar sesión"));
@@ -329,9 +329,13 @@ private:
         updateNotice_->setObjectName(QStringLiteral("updateNotice"));
         updateNotice_->setOpenExternalLinks(true);
         updateNotice_->hide();
+        auto* entries = new QVBoxLayout;
+        entries->setSpacing(2);
+        layout->addLayout(entries);
         const auto entry = [&](const char* name, const QString& text, QWidget* target) {
-            auto* button = addButton(layout, name, text);
+            auto* button = addButton(entries, name, text);
             button->setProperty("menu", true);
+            button->setProperty("primary", false);
             connect(button, &QPushButton::clicked, this, [this, target]() { showPage(target); });
             return button;
         };
@@ -349,7 +353,7 @@ private:
     void buildRomPage() {
         auto* layout = addPanel(ui_->pageRom, 440);
         addHeader(layout, tr("ROM"), QStringLiteral("backFromRom"));
-        addHint(layout, tr("Se reconoce por su SHA-256. Juegos soportados: %1. Los guardados permanecen en este equipo.").arg(supportedGames()));
+        addHint(layout, tr("Juegos compatibles: %1. Tus partidas se guardan en este equipo.").arg(supportedGames()));
         romPath_ = new QLineEdit(this);
         romPath_->setReadOnly(true);
         romPath_->setPlaceholderText(tr("Ninguna ROM cargada"));
@@ -385,13 +389,12 @@ private:
         roomName_ = new QLineEdit(this);
         roomName_->setPlaceholderText(tr("Nombre de tu sala nueva"));
         createRow->addWidget(roomName_, 1);
-        createWorldButton_ = addButton(createRow, "createWorld", tr("Crear mundo"));
+        createWorldButton_ = addButton(createRow, "createWorld", tr("Crear sala"));
         createWorldButton_->setEnabled(false);
         layout->addLayout(createRow);
 
         auto* mine = addPanel(ui_->pageMyRooms, 560);
         addHeader(mine, tr("Mis salas"), QStringLiteral("backFromMyRooms"));
-        addHint(mine, tr("Cambia el nombre y el cupo de tus salas o elimínalas."));
         myRooms_ = new QListWidget(this);
         mine->addWidget(myRooms_, 1);
         myRoomsEmpty_ = new QLabel(tr("Todavía no creaste ninguna sala."), this);
@@ -417,7 +420,7 @@ private:
         chatInput_ = new QLineEdit(chatBox_);
         chatInput_->setObjectName(QStringLiteral("chatInput"));
         chatInput_->installEventFilter(this);
-        chatInput_->setPlaceholderText(tr("Escribe un mensaje…"));
+        chatInput_->setPlaceholderText(tr("Mensaje"));
         chatInput_->setEnabled(false);
         players_ = new QListWidget(chatBox_);
         players_->setObjectName(QStringLiteral("players"));
@@ -456,7 +459,7 @@ private:
         layout->addWidget(cable_->bar());
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
-        gameFrame_ = new QLabel(tr("Carga la ROM verificada para iniciar la emulación local."), this);
+        gameFrame_ = new QLabel(tr("Abre una ROM para jugar."), this);
         gameFrame_->setObjectName(QStringLiteral("gameFrame"));
         gameFrame_->setAlignment(Qt::AlignCenter);
         gameFrame_->setFocusPolicy(Qt::StrongFocus);
@@ -475,7 +478,7 @@ private:
 
     void updateGameHint(bool playing) {
         gameHint_->setText(playing
-            ? tr("Flechas: moverse · Z = A · X = B · Enter = Start · Retroceso = Select · A = L · S = R")
+            ? tr("Flechas para moverte, Z = A, X = B, Enter = Start, Retroceso = Select, A = L, S = R")
             : tr("Haz clic en la imagen para jugar."));
     }
 
@@ -505,24 +508,24 @@ private:
         menuMyRooms_->setEnabled(authenticated_);
         menuChat_->setEnabled(authenticated_);
         QStringList missing;
-        if (!authenticated_) missing << tr("Salas y chat necesitan una sesión iniciada.");
-        if (!romLoaded_) missing << tr("Para jugar, carga primero la ROM.");
+        if (!authenticated_) missing << tr("Inicia sesión en Cuenta para usar las salas y el chat.");
+        if (!romLoaded_) missing << tr("Abre una ROM para jugar.");
         menuHint_->setText(missing.join(QLatin1Char('\n')));
 
         for (QLineEdit* field : {playerName_, password_}) field->setEnabled(!authenticated_);
         registerButton_->setEnabled(!authenticated_);
         offlineButton_->setText(authenticated_ ? tr("← Menú") : tr("Continuar sin sesión"));
 
-        roomsHint_->setText(game_ ? tr("Tienes cargado %1: puedes entrar a sus salas.").arg(game_->name)
-                                  : tr("Carga una ROM verificada para crear una sala o entrar."));
         const auto* selected = rooms_->currentItem();
         const bool mismatched = selected && !canJoin(selected);
+        roomsHint_->setText(game_ ? tr("Esa sala usa otra ROM.") : tr("Abre una ROM para crear una sala o entrar."));
+        roomsHint_->setVisible(!game_ || mismatched);
         goToRom_->setVisible(!romLoaded_ || mismatched);
         joinButton_->setEnabled(authenticated_ && canJoin(selected));
         if (!mismatched) joinButton_->setText(tr("Entrar a la sala"));
         else if (!selected->data(kKnownRole).toBool()) joinButton_->setText(tr("Juego no compatible"));
         else joinButton_->setText(tr("Necesita %1").arg(selected->data(kGameRole).toString()));
-        createWorldButton_->setText(game_ ? tr("Crear sala de %1").arg(game_->name) : tr("Crear mundo"));
+        createWorldButton_->setText(game_ ? tr("Crear sala de %1").arg(game_->name) : tr("Crear sala"));
     }
 
     bool eventFilter(QObject* watched, QEvent* event) override {
@@ -622,7 +625,7 @@ private:
             return;
         }
         network_.connectToServer(url, playerName_->text(), password_->text(), false);
-        ui_->connectionStatus->setText(tr("Conectando para iniciar sesión… (el servidor puede tardar un minuto en despertar)"));
+        ui_->connectionStatus->setText(tr("Conectando… La primera vez puede tardar un minuto."));
     }
 
 public:
@@ -639,8 +642,8 @@ public:
 private:
     void showRegisterDialog() {
         if (network_.isConnected()) {
-            QMessageBox::information(this, tr("Desconecta primero"),
-                                     tr("Desconecta la sesión actual antes de crear otra cuenta."));
+            QMessageBox::information(this, tr("Ya tienes la sesión iniciada"),
+                                     tr("Ciérrala antes de crear otra cuenta."));
             return;
         }
         const QUrl url = serverUrl();
@@ -658,8 +661,8 @@ private:
         password->setEchoMode(QLineEdit::Password);
         confirmation->setEchoMode(QLineEdit::Password);
         name->setMinimumWidth(260);
-        name->setPlaceholderText(tr("2–24 caracteres"));
-        password->setPlaceholderText(tr("8–128 caracteres"));
+        name->setPlaceholderText(tr("De 2 a 24 caracteres"));
+        password->setPlaceholderText(tr("8 caracteres o más"));
         confirmation->setPlaceholderText(tr("Repite la contraseña"));
         form->addRow(tr("Nombre"), name);
         form->addRow(tr("Contraseña"), password);
@@ -691,7 +694,7 @@ private:
         playerName_->setText(name->text().trimmed());
         password_->setText(password->text());
         network_.connectToServer(url, name->text(), password->text(), true, confirmation->text());
-        ui_->connectionStatus->setText(tr("Conectando para crear la cuenta… (el servidor puede tardar un minuto en despertar)"));
+        ui_->connectionStatus->setText(tr("Conectando… La primera vez puede tardar un minuto."));
     }
 
     void chooseROMFile() {
@@ -702,8 +705,8 @@ private:
 
     bool requireProfile() {
         if (!playerName_->text().trimmed().isEmpty()) return true;
-        QMessageBox::warning(this, tr("Falta el perfil"),
-                             tr("Escribe tu nombre de jugador antes de abrir el juego para mantener un guardado independiente."));
+        QMessageBox::warning(this, tr("Falta tu nombre"),
+                             tr("Escríbelo en Cuenta antes de abrir la ROM: cada nombre tiene su propia partida."));
         return false;
     }
 
@@ -724,8 +727,8 @@ private:
     void loadVerifiedROM(const QString& path) {
         const GameProfile* game = findGameBySha256(fileSha256(path));
         if (!game) {
-            QMessageBox::warning(this, tr("ROM no soportada"),
-                                 tr("La ROM no coincide con ningún juego soportado (%1). La emulación y el ingreso a salas quedan bloqueados.").arg(supportedGames()));
+            QMessageBox::warning(this, tr("ROM no compatible"),
+                                 tr("Este archivo no es ninguno de los juegos compatibles: %1.").arg(supportedGames()));
             return;
         }
         if (!requireProfile()) return;
@@ -733,8 +736,8 @@ private:
         const QString saveDirectory = QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
                                           .filePath(QStringLiteral("saves"));
         if (!QDir().mkpath(saveDirectory)) {
-            QMessageBox::warning(this, tr("No se pudo preparar el guardado"),
-                                 tr("No se pudo crear la carpeta local de guardados."));
+            QMessageBox::warning(this, tr("No se puede guardar"),
+                                 tr("No se pudo crear la carpeta de las partidas."));
             return;
         }
         const QByteArray profileHash = QCryptographicHash::hash(
@@ -886,7 +889,7 @@ private:
         const QString peerID = item->data(Qt::UserRole).toString(), peerName = item->text();
         for (const bool battle : {false, true}) {
             QString text = battle ? tr("Combate") : tr("Intercambiar");
-            if (!cable_->supported()) text += tr(" (próximamente)");
+            if (!cable_->supported()) text += tr(" (no disponible)");
             else if (cable_->busy()) text += tr(" (ya hay un cable)");
             auto* action = menu->addAction(text);
             action->setEnabled(cable_->supported() && !cable_->busy());
@@ -963,7 +966,7 @@ private:
                           .arg(item->data(Qt::UserRole + 3).toInt())
                           .arg(item->data(Qt::UserRole + 4).toInt())
                           .arg(item->data(kLabelRole).toString(),
-                               canJoin(item) ? tr("  ·  lista para entrar") : QString()));
+                               item->listWidget() == rooms_ && canJoin(item) ? tr(", puedes entrar") : QString()));
     }
 
     void refreshRoomItems() {
@@ -1001,7 +1004,7 @@ public:
     // Público para los tests, que no tienen una ROM que cargar.
     void showRomLoaded(const QString& name) {
         showPage(ui_->pageMenu);
-        menuNotice_->setText(tr("ROM %1 cargada exitosamente").arg(name));
+        menuNotice_->setText(tr("ROM cargada: %1").arg(name));
         menuNotice_->show();
     }
 
@@ -1067,11 +1070,19 @@ public:
             addPlayer(QJsonObject{{"player_id", playerID_}, {"name", playerName_->text()}}, true);
             for (const auto& player : payload.value(QStringLiteral("players")).toArray()) addPlayer(player.toObject());
             showPage(ui_->pageGame);
-            ui_->statusbar->showMessage(tr("Entraste a la sala %1").arg(payload.value(QStringLiteral("room_id")).toString()), 5000);
+            // Una sala recién creada todavía no está en la lista.
+            QString roomName;
+            for (int i = 0; i < rooms_->count(); ++i) {
+                if (rooms_->item(i)->data(Qt::UserRole).toString() == activeRoomID_) {
+                    roomName = rooms_->item(i)->data(Qt::UserRole + 1).toString();
+                }
+            }
+            ui_->statusbar->showMessage(roomName.isEmpty() ? tr("Entraste a la sala.")
+                                                           : tr("Entraste a %1.").arg(roomName), 5000);
         } else if (type == QStringLiteral("PLAYER_JOINED")) {
             session_.reset();
             addPlayer(payload);
-            chatLog_->appendPlainText(tr("→ %1 entró a la sala").arg(payload.value(QStringLiteral("name")).toString()));
+            chatLog_->appendPlainText(tr("%1 entró a la sala").arg(payload.value(QStringLiteral("name")).toString()));
         } else if (type == QStringLiteral("PLAYER_MODERATED")) {
             const QString id = payload.value(QStringLiteral("player_id")).toString();
             const QString action = payload.value(QStringLiteral("action")).toString();
@@ -1108,7 +1119,7 @@ public:
         } else if (type == QStringLiteral("PLAYER_LEFT")) {
             remotePlayers_.removePlayer(payload.value(QStringLiteral("player_id")).toString().toStdString());
             removePlayerItem(payload.value(QStringLiteral("player_id")).toString());
-            chatLog_->appendPlainText(tr("← %1 salió de la sala").arg(payload.value(QStringLiteral("name")).toString()));
+            chatLog_->appendPlainText(tr("%1 salió de la sala").arg(payload.value(QStringLiteral("name")).toString()));
         } else if (type == QStringLiteral("CHAT_MESSAGE")) {
             appendChat(payload);
         } else if (type == QStringLiteral("CHAT_HISTORY")) {
@@ -1119,15 +1130,15 @@ public:
         } else if (type == QStringLiteral("ERROR")) {
             const QString code = payload.value(QStringLiteral("code")).toString();
             const QString message = code == QStringLiteral("room_name_taken")
-                ? tr("Ya existe una sala con ese nombre en este servidor.")
+                ? tr("Ya hay una sala con ese nombre.")
                 : payload.value(QStringLiteral("message")).toString();
             ui_->statusbar->showMessage(message, 7000);
             cable_->serverError(code);
             if (!authenticated_ && network_.isConnected()) {
                 authRejectedDisconnect_ = true;
-                connectButton_->setText(tr("Cerrando sesión…"));
+                connectButton_->setText(tr("Cerrando…"));
                 connectButton_->setEnabled(false);
-                ui_->connectionStatus->setText(tr("Autenticación rechazada; cerrando la conexión."));
+                ui_->connectionStatus->setText(tr("El servidor no aceptó tus datos."));
                 registerButton_->setEnabled(true);
                 createWorldButton_->setEnabled(false);
                 refreshRoomsButton_->setEnabled(false);

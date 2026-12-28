@@ -172,7 +172,7 @@ private:
     QString activity() const { return battle_ ? tr("combate") : tr("intercambio"); }
 
     QString connectedText() const {
-        const QString latency = localId_ == 0 ? tr(" · %1 ms").arg(worstRoundTrip_) : QString();
+        const QString latency = localId_ == 0 ? tr(" (%1 ms)").arg(worstRoundTrip_) : QString();
         return tr("Cable conectado con %1%2").arg(peer_, latency);
     }
 
@@ -185,7 +185,7 @@ private:
         } else {
             next = tr("el %1 empieza cuando puedas caminar libremente").arg(activity());
         }
-        status_->setText(connectedText() + QStringLiteral(" — ") + next);
+        status_->setText(connectedText() + QStringLiteral(": ") + next);
     }
 
     // Cortar antes de que el otro cierre su enlace le daría un error de comunicación.
@@ -330,7 +330,7 @@ private:
             showProgress();
         } else {
             const QString place = battle_ ? tr("al Coliseo del Centro Pokémon") : tr("al Centro Pokémon");
-            status_->setText(connectedText() + tr(" — ve %1").arg(place));
+            status_->setText(connectedText() + tr(": ve %1").arg(place));
         }
     }
 

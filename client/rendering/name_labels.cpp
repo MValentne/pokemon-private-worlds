@@ -4,7 +4,8 @@
 #include <QFont>
 #include <QFontMetricsF>
 #include <QPainter>
-#include <QRectF>
+#include <QPainterPath>
+#include <QPen>
 #include <QString>
 
 #include <algorithm>
@@ -13,21 +14,19 @@
 void paintNameLabels(QPainter& painter, const std::vector<NameLabel>& labels, double scale) {
     painter.save();
     painter.setRenderHint(QPainter::Antialiasing);
-    QFont font = painter.font();
-    font.setPixelSize(std::max(9, static_cast<int>(std::lround(4.5 * scale))));
-    font.setWeight(QFont::Medium);
-    painter.setFont(font);
+    QFont font(QStringLiteral("Lato"));
+    font.setPixelSize(std::max(11, static_cast<int>(std::lround(5.0 * scale))));
+    font.setBold(true);
     const QFontMetricsF metrics(font);
+    // Blanco con contorno oscuro: se lee sobre cualquier mapa sin taparlo.
+    const QPen outline(QColor(0x1d, 0x10, 0x20), std::max(2.0, scale), Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
     for (const NameLabel& label : labels) {
         const QString text = QString::fromStdString(label.name);
-        const double width = metrics.horizontalAdvance(text) + 2.5 * scale;
-        const QRectF box(label.x * scale - width / 2.0, label.y * scale - metrics.height(),
-                         width, metrics.height());
-        painter.setPen(Qt::NoPen);
-        painter.setBrush(QColor(0, 0, 0, 105));
-        painter.drawRoundedRect(box, box.height() / 2.0, box.height() / 2.0);
-        painter.setPen(QColor(255, 255, 255, 225));
-        painter.drawText(box, Qt::AlignCenter, text);
+        QPainterPath path;
+        path.addText(label.x * scale - metrics.horizontalAdvance(text) / 2.0,
+                     label.y * scale - metrics.descent(), font, text);
+        painter.strokePath(path, outline);
+        painter.fillPath(path, Qt::white);
     }
     painter.restore();
 }

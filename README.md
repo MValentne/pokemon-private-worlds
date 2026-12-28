@@ -2,12 +2,11 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-> **Estado:** prototipo jugable en Linux con servidor público gratuito (Render + Neon); paquetes para Windows, Linux y macOS; faltan probarlos en equipos reales y la prueba desde dos redes
-> **Juegos soportados:** Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe) — [cómo añadir otro](docs/architecture/adding-a-game.md)
+Juega Pokémon Emerald o Unbound con tus amigos y véanse caminar por el mismo mapa. Cada quien tiene su propia partida, su equipo y su progreso. Desde el mapa pueden chatear, intercambiar y combatir.
 
-Plataforma propia, multiplataforma y autogestionada para jugar ROM hacks de Pokémon de tercera generación en **mundos compartidos**: cada participante conserva su partida, equipo, inventario y progreso individual, pero puede encontrarse con otros jugadores dentro de los mapas del juego.
+Funciona en Windows, Mac y Linux. No incluye juegos: cada jugador pone su propia ROM.
 
-No busca replicar PokeMMO ni ser compatible con su cliente. Tampoco distribuye ROMs comerciales ni material protegido.
+Todavía es un prototipo. Falta probarlo entre dos redes distintas y a fondo en Windows y Mac.
 
 ## Descargar
 
@@ -15,27 +14,22 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 
 ## Cómo se juega
 
-1. **Cuenta:** crea una cuenta o inicia sesión. El cliente se conecta solo al servidor; no hay que escribir ninguna dirección.
-2. **ROM:** abre la ROM ya lista con **Abrir ROM…**. El cliente comprueba que sea la correcta y vuelves al menú con un aviso.
-3. **Salas:** crea un mundo o entra a uno del mismo juego.
-4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, global o solo de la sala, que avisa quién entra y sale. El dueño de la sala puede silenciar o expulsar.
+1. **Crea una cuenta** o inicia sesión.
+2. **Abre tu ROM.** Sirven Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe).
+3. **Entra a una sala** del mismo juego o crea la tuya.
+4. **Juega.** Verás a los demás en tu mapa, con su nombre encima. La lista de jugadores y el chat están al costado.
 
-Al pulsar un jugador de la lista aparecen **Intercambiar** y **Combate**. Funcionan en Emerald y, desde la 0.5.1, en Unbound, mediante un [cable virtual](docs/superpowers/specs/2026-12-26-cable-virtual-design.md) (intercambio desde la 0.3.0 y combate desde la 0.4.0; falta probarlos entre dos redes). Desde la 0.5.0 [empiezan desde cualquier lugar del mapa](docs/superpowers/specs/2026-12-27-combate-directo-design.md), sin ir al Centro Pokémon.
-
-> **No combatas con la 0.5.0:** al terminar un combate en Emerald vacía la mochila. Está corregido en la 0.5.1. Los intercambios no tienen ese fallo.
->
-> **Con la 0.5.0 y la 0.5.1, guarda desde el menú después de intercambiar o combatir y antes de cerrar.** Si no, al reabrir apareces en otro lugar del juego. Corregido en la 0.5.2.
+Pulsa a un jugador de la lista para intercambiar o combatir con él. No hace falta ir al Centro Pokémon. El dueño de la sala también puede silenciar o expulsar.
 
 Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
 
 ## Cómo funciona
 
-- **Servicio central:** cuentas, catálogo de salas, presencia y chat global.
-- **Cliente de escritorio:** integra el emulador, verifica los archivos y se conecta al servicio.
-- **Mundo compartido, partidas individuales:** la posición y el movimiento se sincronizan; el progreso, los NPC y los eventos son propios de cada jugador. Las partidas se guardan en tu equipo.
-- **Cuentas:** el servidor conserva un hash de contraseña con salt y exige TLS para conexiones externas.
-- **Salas propias:** en **Mis salas** su creador puede renombrarlas, cambiar el cupo o eliminarlas. Los nombres son únicos por servidor, sin distinguir mayúsculas.
-- **Varios juegos:** cada ROM se reconoce por su SHA-256; solo se entra a una sala con la misma ROM cargada.
+Cada equipo ejecuta su propio juego. El servidor solo guarda las cuentas y las salas, y reparte el chat y la posición de cada jugador. Los NPC, los eventos y el progreso no se comparten, y las partidas se guardan en tu equipo.
+
+El cliente reconoce cada ROM por su SHA-256, y para entrar a una sala hay que tener la misma. El servidor guarda las contraseñas como hash con salt y exige TLS a las conexiones externas.
+
+En **Mis salas** puedes cambiar el nombre o el cupo de las tuyas, o eliminarlas. No puede haber dos salas con el mismo nombre.
 
 ## Compilar y ejecutar
 
@@ -67,9 +61,11 @@ ctest --test-dir build
 
 ## Servidor público
 
-El cliente usa por defecto `wss://ppw-server-kexs.onrender.com/ws`, desplegado desde [`render.yaml`](render.yaml), y no cuesta nada: el servidor corre en el plan gratis de Render y las cuentas y salas se guardan en Postgres en el plan gratis de [Neon](https://neon.com). Render duerme el servicio tras 15 minutos sin tráfico, así que la primera conexión puede tardar un minuto; las cuentas y salas se conservan. El historial del chat vive en memoria y sí se pierde. Las partidas están en cada equipo. Detalles en la [guía de despliegue](infrastructure/deployment/README.md).
+El cliente se conecta a `wss://ppw-server-kexs.onrender.com/ws`. El servidor corre en el plan gratis de Render, según [`render.yaml`](render.yaml), y guarda las cuentas y las salas en Postgres, en el plan gratis de [Neon](https://neon.com).
 
-## Stack elegido (Opción A)
+Render lo duerme tras 15 minutos sin uso, así que la primera conexión puede tardar un minuto. Al dormirse se pierde el historial del chat, pero no las cuentas ni las salas. Más detalles en la [guía de despliegue](infrastructure/deployment/README.md).
+
+## Tecnología
 
 | Componente | Elección |
 |---|---|
@@ -79,7 +75,7 @@ El cliente usa por defecto `wss://ppw-server-kexs.onrender.com/ws`, desplegado d
 | Paquetes | Manifiestos YAML con el SHA-256 de cada ROM |
 | Hosting | Imagen Docker en Render gratis + Postgres gratis en Neon ([ADR 003](docs/architecture/003-hosting.md)) |
 
-El servidor **no ejecuta el juego**: la emulación ocurre localmente en cada cliente. El servidor no conoce direcciones de memoria; eso vive en los adaptadores.
+Las direcciones de memoria de cada juego están en los adaptadores del cliente; el servidor no las conoce.
 
 ## Estructura del repositorio
 
@@ -110,9 +106,9 @@ pokemon-private-worlds/
 - [Ficha de ingeniería inversa: Emerald](docs/reverse-engineering/emerald.md)
 - [Añadir un juego y matriz de funciones](docs/architecture/adding-a-game.md)
 - [Guía de despliegue](infrastructure/deployment/README.md)
-- [ADR 001 — Stack y emulador](docs/architecture/001-stack-y-emulador.md)
-- [ADR 002 — Protocolo y paquetes](docs/architecture/002-protocolo-y-paquetes.md)
-- [ADR 003 — Hosting](docs/architecture/003-hosting.md)
+- [ADR 001: Stack y emulador](docs/architecture/001-stack-y-emulador.md)
+- [ADR 002: Protocolo y paquetes](docs/architecture/002-protocolo-y-paquetes.md)
+- [ADR 003: Hosting](docs/architecture/003-hosting.md)
 - [Avisos legales y licencias](NOTICE.md)
 - [Prueba manual del MVP](docs/testing/manual-smoke-test.md)
 
@@ -125,14 +121,14 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado con cuentas y salas persistentes |
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos y verificación SHA-256 de la ROM | Hecha |
-| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
+| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; en Unbound falta probar bicicleta y surf |
 | 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
 | 7 | Más juegos | Pokémon Emerald añadido, con correr, bicis, surf, pesca y el personaje femenino probados |
-| — | Sonido | Hecho; falta escucharlo en los tres sistemas |
-| — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar en la 0.5.0; Unbound en la 0.5.1 |
-| — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
+| | Sonido | Hecho; falta escucharlo en los tres sistemas |
+| | Intercambios y combates | Hechos en los dos juegos, desde cualquier lugar del mapa ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); falta probarlos entre dos redes |
+| | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. **Falta probarlo desde dos redes**. El ciclo de guardado está comprobado en los dos juegos.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. Falta probarlo desde dos redes. El ciclo de guardado está comprobado en los dos juegos.
 
 ## Legal
 

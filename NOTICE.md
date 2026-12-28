@@ -29,7 +29,7 @@ de redistribuirlo fuera del repositorio.
 | Archivo | Autor | Licencia | Origen |
 |---|---|---|---|
 | `assets/ui/dusk.png` | Luis Zuno (ansimuz), *Mountain at Dusk Background* | CC0 1.0 | <https://opengameart.org/content/mountain-at-dusk-background> |
-| `assets/ui/PixelifySans.ttf` | The Pixelify Sans Project Authors | SIL OFL 1.1 (`assets/ui/PixelifySans-OFL.txt`) | <https://github.com/eifetx/Pixelify-Sans> |
+| `assets/ui/Lato-Regular.ttf`, `assets/ui/Lato-Bold.ttf` | Łukasz Dziedzic | SIL OFL 1.1 (`assets/ui/Lato-OFL.txt`) | <https://www.latofonts.com> |
 | `assets/ui/emblem.png`, `emblem-256.png` | Propio del proyecto | MIT, como el código | Emblema de la aplicación: un mundo con cerradura |
 
 El fondo es un cuadro de la animación original, sin modificar el dibujo. El

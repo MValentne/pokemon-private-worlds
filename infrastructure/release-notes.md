@@ -1,7 +1,8 @@
 ## Novedades
 
-- Los demás jugadores ya no se dibujan encima de textos, menús, la mochila ni los combates.
-- Se quita el texto de controles que aparecía al pasar el ratón sobre el juego. La ayuda sigue debajo de la pantalla.
+- Letra nueva, más fácil de leer e igual en Windows, Mac y Linux.
+- El menú es más sencillo y los nombres de los jugadores tapan menos el mapa.
+- Mensajes más claros y cortos.
 - Las partidas y las cuentas no cambian.
 - No se ha probado entre dos redes.
 
