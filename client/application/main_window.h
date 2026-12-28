@@ -1052,7 +1052,8 @@ private:
         // Cerrar primero guarda la partida; si el jugador se arrepiente, no se reinicia.
         if (close()) {
 #if defined(Q_OS_WIN)
-            QProcess::startDetached(target, {QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS")});
+            QProcess::startDetached(target, {QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS"),
+                                             QStringLiteral("/RELAUNCH")});
 #else
             QProcess::startDetached(target, {});
 #endif

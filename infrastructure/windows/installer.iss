@@ -43,4 +43,12 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\ppw_client.exe"; Tasks: deskt
 [Run]
 Filename: "{app}\ppw_client.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; Actualización desde la aplicación: se vuelve a abrir sola.
-Filename: "{app}\ppw_client.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\ppw_client.exe"; Flags: nowait; Check: Relaunch
+
+[Code]
+// Solo la actualización desde la aplicación pide reabrirla; una instalación
+// silenciosa corriente (como la prueba del instalador) no abre nada.
+function Relaunch: Boolean;
+begin
+  Result := WizardSilent and (Pos('/RELAUNCH', Uppercase(GetCmdTail)) > 0);
+end;
