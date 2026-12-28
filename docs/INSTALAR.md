@@ -25,7 +25,7 @@ Da permiso de ejecución al archivo (clic derecho → Propiedades → Permisos) 
 
 ## Tu juego
 
-El programa no incluye juegos. Necesitas el archivo `.gba` ya listo para jugar (**Unbound** 2.1.1+ o **Emerald** USA, Europe). Todos los jugadores de una sala necesitan exactamente la misma versión.
+El programa no incluye juegos. Necesitas el archivo `.gba` ya listo para jugar (la lista está en **ROM → Ver ROMs soportados**). Todos los jugadores de una sala necesitan exactamente la misma versión.
 
 ## Jugar
 

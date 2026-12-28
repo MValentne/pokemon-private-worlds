@@ -67,7 +67,7 @@ Todo se lee de la ROM y la memoria locales; no se versiona ni se envía ningún 
 | 1 | bicicleta | `8..11` (pedaleo de 4 ticks) |
 | 2 | surf (sentado) | `0..3`, quietas |
 | 3 | movimiento de campo (MO) | `0`, única |
-| 4 | pesca | `0..3` |
+| 4 | pesca | `0..3`; los cuadros 0–3 son de costado, 4–7 arriba y 8–11 abajo, así que el cuadro quieto sale de la animación |
 | 5, 6 | variantes sin uso en el cliente | — |
 
 El mapeo anterior (`acro_bike` en la entrada 2, `surf` en la 3, `watering` en la 6) era
@@ -83,8 +83,19 @@ tarda 8 frames por casilla; caminar (con B), 16. `SaveBlock1.pos` cambia al **em
 mismo frame que la imagen, 1 px por frame caminando y 2 corriendo; en reposo, horizontal `16n` y
 vertical `16n+8`.
 
-**Sin verificar en el juego:** la velocidad de bicicleta (4 frames/casilla) y surf (8) son las
-de FireRed. No se alcanzó bicicleta, surf ni pesca en una partida nueva.
+## Modos verificados jugando (2026-12-28)
+
+Dos ventanas del cliente sin pantalla contra un servidor local, él en una y ella en la otra, en la ruta 3.79. Los objetos, el equipo y el teletransporte se dieron con guiones del propio juego.
+
+- Caminar, correr, moto (objeto 360, `mach_bike`), caña (262), movimiento de campo y surf: cada ventana ve a la otra en el modo y la orientación correctos.
+- Frames por casilla medidos: caminar 16, correr y surf 8–9, moto 6–7 (en Emerald, 4). El catálogo lleva `bikeStepMs: 96`; antes la moto del otro avanzaba a tirones.
+- **Corregido:** quien pescaba mirando abajo o arriba se veía de costado en la otra ventana.
+- El cuadro de texto, el menú, la ficha, la mochila y el combate salvaje tapan a los demás jugadores.
+- Intercambio y combate pedidos desde la lista de jugadores, completos y de vuelta en el mismo sitio.
+- Guardar partiendo de un `.sav` vacío de 131072 bytes funciona.
+- `registeredItem` de FireRed (`SaveBlock1 + 0x296`) no sirve: Unbound registra varios objetos en otro sitio.
+
+`gMapGroups` está en `0x08B70498` y sus punteros van ofuscados: `grupo = tabla[g] ^ 0x00B749DE` (rutina en `0x09ED15D4`).
 
 ## Cable: intercambio y combate (verificado 2026-12-27)
 
@@ -133,7 +144,7 @@ libmgba (sonda C++ local) · Ghidra · ImHex · Python · Git
   - Evidencia adicional: `0x08EF42C8` (`male frame[2]`) y `0x08FCAFA8` (`female frame[2]`) observados cargándose a VRAM `0x06010000` vía SWI `0x0B` durante ejecución en mGBA. Si falla la precarga, se mantiene el fallback OAM/avatar pixelado.
 - El cliente precarga esas entradas al abrir la ROM y reconoce el estado del jugador local comparando byte a byte su OBJ (ver *Sprites del jugador*). Los jugadores remotos se animan con las tablas de la ROM y avanzan de casilla al ritmo del modo.
 - Verificación local reproducible (la variable apunta a un archivo aportado por el usuario y no se versiona): `PPW_UNBOUND_ROM=/ruta/local/unbound.gba ctest --test-dir build --output-on-failure`.
-- Límites actuales: los remotos usan la paleta por defecto (no reflejan el tono de piel o pelo elegido en el juego), se dibujan también encima de menús y combates, y en el menú pulsar direcciones puede verse como caminar en el sitio.
+- Límites actuales: los remotos usan la paleta por defecto (no reflejan el tono de piel o pelo elegido en el juego), ni el tono de la noche o la lluvia, y en el menú pulsar direcciones puede verse como caminar en el sitio.
 - Todo cambio de versión de Unbound exige una nueva ficha y un nuevo `package_version`, con su propio SHA-256.
 - Copias locales de trabajo del usuario (fuera del repo, **nunca versionar**): `~/Games/Pokemon Private Worlds/roms/unbound-2.1.1-patched.gba`, `~/Games/Pokemon Private Worlds/roms/firered-base.gba`, `~/Games/Pokemon Private Worlds/patches/Pokemon Unbound Official.ups`. Ver `README.md` de esa carpeta para hashes e inventario.
 - El parche oficial de Unbound 2.1.1+ está en formato **UPS**; el proyecto no lo aplica: el cliente abre la ROM ya parcheada.

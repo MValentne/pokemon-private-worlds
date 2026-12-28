@@ -21,6 +21,7 @@ struct PlayerMotion {
 class RemotePlayerLayer {
 public:
     void updateLocal(const GameState& local);
+    void setBikeStep(uint64_t ms) { bikeStepMs_ = ms; } // depende del juego
     PlayerMotion motion(const std::string& playerId, uint64_t now_ms) const;
     void onPlayerStateUpdate(const PlayerState& player);
     void removePlayer(const std::string& playerId);
@@ -41,10 +42,12 @@ private:
         bool stepping(uint64_t now_ms) const { return durationMs > 0 && now_ms < startMs + durationMs + 100; }
     };
 
-    static void advance(Track& track, const GameState& previous, const GameState& next, uint64_t now_ms);
+    uint64_t stepMs(const std::string& avatarMode) const;
+    void advance(Track& track, const GameState& previous, const GameState& next, uint64_t now_ms);
 
     GameState local_{};
     bool hasLocal_ = false;
+    uint64_t bikeStepMs_ = 64;
     std::map<std::string, PlayerState> players_;
     std::map<std::string, Track> tracks_;
 };

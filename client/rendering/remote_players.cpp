@@ -3,19 +3,14 @@
 #include <algorithm>
 #include <cmath>
 
-namespace {
-
 // Duración de una casilla a 16 ms por frame (el ritmo del bucle del cliente).
-// Caminar (16 frames) y correr (8) se midieron en el juego; bici y surf son los
-// valores de FireRed y falta confirmarlos en Unbound.
-uint64_t stepMs(const std::string& avatarMode) {
+// Caminar (16 frames), correr y surf (8) se midieron en el juego.
+uint64_t RemotePlayerLayer::stepMs(const std::string& avatarMode) const {
     if (avatarMode == "run" || avatarMode == "surf") return 128;
-    if (avatarMode == "mach_bike") return 64;
+    if (avatarMode == "mach_bike") return bikeStepMs_;
     if (avatarMode == "acro_bike") return 171; // 6 casillas/s en pokeemerald
     return 256;
 }
-
-} // namespace
 
 std::pair<double, double> RemotePlayerLayer::Track::at(uint64_t now_ms) const {
     if (durationMs == 0 || now_ms >= startMs + durationMs) return {toX, toY};

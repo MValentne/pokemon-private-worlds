@@ -1,6 +1,6 @@
 # MVP Unbound — Plan de implementación
 
-> **Estado:** En curso · **Actualizado:** 2026-12-27 · **Punto de entrada para agentes:** `AGENTS.md`
+> **Estado:** En curso · **Actualizado:** 2026-12-28 · **Punto de entrada para agentes:** `AGENTS.md`
 > **Spec:** `docs/superpowers/specs/2026-12-23-pokemon-private-worlds-design.md` · **Informe base:** `docs/spec/Pokemon Private Worlds.md`  
 > **Ejecución:** `executing-plans` (inline) o `subagent-driven-development`. TDD en cada tarea: test rojo → implementación → test verde → commit. Marcar `- [x]` al completar.
 
@@ -19,7 +19,7 @@
 | Task 2 — servicio central, salas y chat | **Completada** | #3, #4 | Task 1 |
 | Task 3 — cliente Qt 6 + libmgba | **Completada** | #2 | Task 1 |
 | Task 4 — adaptador Unbound | **Completada** | #1, #6 | Tasks 1, 3 y Fase 0 |
-| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (sprites por género; orientación y movimiento visual; variantes de transporte pendientes de validación manual) | #6 | Tasks 2, 4 |
+| Task 5 — presencia y marcadores remotos | **Probada manualmente con dos clientes locales** (sprites por género; orientación y movimiento visual; moto, surf, pesca y personaje femenino probados el 2026-12-28) | #6 | Tasks 2, 4 |
 | Task 6 — guardados, backups y despliegue | **Completada** (imagen construida y probada en local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
@@ -37,7 +37,7 @@ Comparación del 2026-12-27 con los criterios de éxito del informe (§17). «Pr
 | 6. Misma versión del juego | Cumplido: se compara el SHA-256 | — |
 | 7. Chat global | Cumplido en local | Repetirlo con dos redes |
 | 8. Partida propia de cada jugador | Comprobado en Emerald y Unbound: guardar desde el menú, cerrar y reabrir | — |
-| 9. Verse en el mismo mapa | Probado con dos clientes locales | Dos redes; bicicleta, surf, pesca y personaje femenino |
+| 9. Verse en el mismo mapa | Probado con dos clientes locales | Dos redes |
 | 10. Servicio disponible sin jugadores | Parcial: Render gratis duerme y despierta en cerca de un minuto; los datos se conservan | Aceptado para no gastar ([ADR 003](../../architecture/003-hosting.md)) |
 
 | Fuera del criterio (§13) | Estado |
@@ -423,3 +423,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-28 | Versión 0.7.0. |
 | 2026-12-28 | Toda la aplicación se maneja con el teclado (flechas, Enter y Esc). Recorrido automático en `ui_test`. |
 | 2026-12-28 | Versión 0.7.1. |
+| 2026-12-28 | Unbound comprobado función por función contra lo que ya andaba en Emerald, con dos ventanas sin pantalla: moto, surf, pesca, movimiento de campo, personaje femenino, ocultación en texto, menú, mochila y combate, intercambio y combate desde la lista de jugadores. **Corregidos dos fallos solo de Unbound:** el que pescaba se veía de costado y la moto avanzaba a tirones. La pantalla ROM ya no enumera los juegos: botón **Ver ROMs soportados**, que sale del catálogo. Documentación al día. `ctest` 11/11 PASS. Sin publicar. |

@@ -6,7 +6,7 @@
       {"mode": "mach_bike", "male": 1, "female": 8, "anim": 8},
       {"mode": "surf", "male": 2, "female": 9, "anim": 0},
       {"mode": "field_move", "male": 3, "female": 10, "anim": 0, "directional": false},
-      {"mode": "fishing", "male": 4, "female": 11, "anim": 0}
+      {"mode": "fishing", "male": 4, "female": 11, "anim": 0, "stand": "anim"}
     ],
     "emerald": [
       {"mode": "walk", "male": 0, "female": 89, "anim": 4},
@@ -29,6 +29,7 @@
       "link": true,
       "color": "#e98a86",
       "runsByDefault": true,
+      "bikeStepMs": 96,
       "memory": {"saveBlock1Ptr": "0x03005008", "saveBlock2Ptr": "0x0300500C", "heldKeys": "0x03003118"},
       "sprites": {"gfxTable": "0x088110E0", "paletteTable": "0x08EB9E9C", "surfMountTemplate": "0x083A556C"}
     },

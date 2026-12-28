@@ -9,6 +9,7 @@
 
 #include "adapters/gba/gen3/gen3_adapter.h"
 #include "client/networking/session.h"
+#include "client/games/catalog.h"
 #include "client/rendering/remote_players.h"
 
 namespace {
@@ -113,6 +114,23 @@ private slots:
         running.x = 30; // warp: no se desliza por el mapa
         layer.onPlayerStateUpdate(PlayerState{"a", running, 3000});
         QCOMPARE(layer.interpolate(layer.visiblePlayers().front(), 3000).first, 30.0);
+    }
+
+    void TestTheBikeAdvancesAtThePaceOfEachGame() {
+        for (const char* id : {"pokemon_emerald", "pokemon_unbound"}) {
+            // Unbound: 6 cuadros por casilla, medidos en el juego. Emerald: 4, el valor original.
+            const uint64_t step = QString(id) == "pokemon_unbound" ? 96 : 64;
+            RemotePlayerLayer layer;
+            layer.setBikeStep(findGameById(id)->bikeStepMs);
+            layer.updateLocal(makeState(3, 10, 20));
+            GameState riding = makeState(3, 12, 20);
+            riding.avatar_mode = "mach_bike";
+            layer.onPlayerStateUpdate(PlayerState{"a", riding, 1000});
+            riding.x = 13;
+            layer.onPlayerStateUpdate(PlayerState{"a", riding, 2000});
+            QCOMPARE(layer.interpolate(layer.visiblePlayers().front(), 2000 + step / 2).first, 12.5);
+            QCOMPARE(layer.interpolate(layer.visiblePlayers().front(), 2000 + step).first, 13.0);
+        }
     }
 
     void TestMotionClockRunsContinuouslyAndStops() {

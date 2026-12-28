@@ -44,6 +44,7 @@ struct GameProfile {
     QColor color;    // distintivo en la lista de salas
     GameMemory memory;
     PlayerSprites sprites;
+    uint32_t bikeStepMs = 64; // lo que tarda la bici en avanzar una casilla
     bool link = false; // intercambio y combate por cable probados
 };
 

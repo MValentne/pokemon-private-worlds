@@ -156,6 +156,31 @@ private slots:
         QCOMPARE(page(window), QString("pageLogin"));
     }
 
+    void TestTheSupportedRomsAreListedOnDemand() {
+        MainWindow window;
+        window.show();
+        button(window, "offlineButton")->click();
+        button(window, "menuRom")->click();
+        const auto named = [](const QString& text) {
+            for (const auto& game : gameCatalog()) {
+                if (text.contains(game.name)) return true;
+            }
+            return false;
+        };
+        // La pantalla no los enumera: la lista crece con cada juego nuevo.
+        for (const auto* label : window.findChild<QWidget*>("pageRom")->findChildren<QLabel*>()) {
+            QVERIFY2(!named(label->text()), qPrintable(label->text()));
+        }
+        button(window, "supportedRoms")->click();
+        auto* box = window.findChild<QMessageBox*>("supportedRomsList");
+        QVERIFY(box && box->isVisible());
+        for (const auto& game : gameCatalog()) {
+            QVERIFY2(box->text().contains(game.name + ' ' + game.version), qPrintable(box->text()));
+        }
+        QTest::keyClick(box, Qt::Key_Escape);
+        QTRY_VERIFY(!window.findChild<QMessageBox*>("supportedRomsList"));
+    }
+
     void TestSessionOpensTheMenuAndRoomsOpenTheGame() {
         MainWindow window;
         window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});

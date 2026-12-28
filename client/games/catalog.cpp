@@ -51,6 +51,7 @@ std::vector<GameProfile> parseGameCatalog(const QByteArray& json) {
         game.sha256 = text("sha256").toLower();
         game.savePrefix = text("savePrefix");
         game.color = QColor(text("color"));
+        if (const uint32_t step = number(object, "bikeStepMs")) game.bikeStepMs = step;
         game.link = object.value(QLatin1String("link")).toBool(false);
         const auto memory = object.value(QLatin1String("memory")).toObject();
         game.memory = {number(memory, "saveBlock1Ptr"), number(memory, "saveBlock2Ptr"),

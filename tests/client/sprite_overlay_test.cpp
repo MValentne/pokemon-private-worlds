@@ -771,6 +771,15 @@ private slots:
                 }
             }
             for (const char* direction : directions) {
+                // Quieto mira hacia donde dice su dirección: el cuadro sale de esa animación.
+                for (const char* mode : {"walk", "mach_bike", "surf", "fishing"}) {
+                    bool facing = false;
+                    for (uint64_t ms = 0; ms < 2000; ms += 10) {
+                        facing = facing || atlas.animationFrame(gender, direction, mode, ms)->pixels ==
+                                               atlas.resolve(gender, direction, mode)->pixels;
+                    }
+                    QVERIFY2(facing, qPrintable(QString("%1 %2 %3").arg(gender, mode, direction)));
+                }
                 for (const char* mode : {"walk", "run", "mach_bike"}) {
                     // Los pasos cambian de cuadro a lo largo del ciclo.
                     QVERIFY2(atlas.animationFrame(gender, direction, mode, 0)->pixels !=

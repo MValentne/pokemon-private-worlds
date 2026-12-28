@@ -15,7 +15,7 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 ## Cómo se juega
 
 1. **Crea una cuenta** o inicia sesión.
-2. **Abre tu ROM.** Sirven Pokémon Unbound 2.1.1+ y Pokémon Emerald 1.0 (USA, Europe).
+2. **Abre tu ROM.** En la pantalla **ROM**, el botón **Ver ROMs soportados** muestra los juegos y sus versiones.
 3. **Entra a una sala** del mismo juego o crea la tuya.
 4. **Juega.** Verás a los demás en tu mapa, con su nombre encima. La lista de jugadores y el chat están al costado.
 
@@ -123,9 +123,9 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado con cuentas y salas persistentes |
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos y verificación SHA-256 de la ROM | Hecha |
-| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; en Unbound falta probar bicicleta y surf |
+| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales en los dos juegos, con todos los modos de movimiento |
 | 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
-| 7 | Más juegos | Pokémon Emerald añadido, con correr, bicis, surf, pesca y el personaje femenino probados |
+| 7 | Más juegos | Pokémon Emerald añadido, con lo mismo probado que en Unbound ([matriz](docs/architecture/adding-a-game.md#matriz-de-funciones)) |
 | | Sonido | Hecho; falta escucharlo en los tres sistemas |
 | | Intercambios y combates | Hechos en los dos juegos, desde cualquier lugar del mapa ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); falta probarlos entre dos redes |
 | | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |

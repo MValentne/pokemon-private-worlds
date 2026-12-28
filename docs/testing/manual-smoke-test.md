@@ -70,7 +70,7 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 
 1. Para cada ventana, pulsa **Crear cuenta**, escribe un nombre distinto y la misma contraseña en ambos campos. La contraseña debe tener entre 8 y 128 caracteres.
 2. En una cuenta ya registrada, prueba una contraseña incorrecta: debe aparecer el error, la ventana debe quedar sin sesión y el botón volver a **Iniciar sesión**. Luego inicia sesión con la contraseña correcta; solo después debe aparecer **Desconectar** y habilitarse las salas.
-3. En **Menú → ROM**, pulsa **Abrir ROM…** y elige la ROM. La UI debe confirmar el hash y arrancar el juego; otro archivo debe rechazarse.
+3. En **Menú → ROM**, pulsa **Abrir ROM…** y elige la ROM. **Ver ROMs soportados** debe listar todos los juegos del catálogo. La UI debe confirmar el hash y arrancar el juego; otro archivo debe rechazarse.
 4. Si ya existe una cuenta, inicia sesión con nombre y contraseña. Al cargar la ROM se vuelve al menú con un aviso.
    Dentro de una sala, la lista junto al juego muestra a todos; el chat avisa quién entra y sale, y al pulsar un jugador aparecen **Intercambiar** y **Combate**.
 5. En la primera, abre **Menú → Salas** y pulsa **Crear mundo**. La ventana entra a la sala y pasa a **Juego**.
@@ -84,7 +84,7 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 13. Continúa ambas partidas hasta el mismo mapa. Cada ventana debe mostrar el avatar del otro jugador; en mapas distintos no debe dibujarlo.
 14. Usa la opción de guardar dentro del juego, cierra el cliente y vuelve a abrir la misma ROM con la misma cuenta. El avance debe reaparecer. Cada cuenta debe conservar su propia partida.
 15. Con ambos en el mismo mapa, camina (manteniendo B) y corre (sin B) en las cuatro direcciones: en la otra ventana el avatar debe mover las piernas, desplazarse de forma continua y quedarse quieto al detenerte.
-16. Si tu partida tiene bicicleta, Surf o caña, repite con cada una: debe verse el vehículo o la montura correspondiente y avanzar al mismo ritmo, sin saltos ni retrasos.
+16. Si tu partida tiene bicicleta, Surf o caña, repite con cada una: debe verse el vehículo o la montura correspondiente, mirando hacia el mismo lado, y avanzar al mismo ritmo, sin saltos ni retrasos.
 17. Cada personaje debe llevar su nombre de usuario sobre la cabeza, también el propio, y el nombre debe seguirlo al moverse. Durante un combate el propio no se muestra.
     Con el otro jugador quieto en pantalla, camina y corre: el otro no debe desplazarse respecto del mapa.
 18. Cierra una ventana. El otro jugador debe desaparecer; si se interrumpe la conexión, la ventana debe reintentar y volver a entrar a la sala.
@@ -109,15 +109,15 @@ Cada equipo ejecuta `./build/ppw_client` sin `PPW_SERVER_URL`, así usa el servi
 2. En **Salas**, cada una debe mostrar su juego. La del otro juego no deja entrar y el botón dice qué ROM necesita.
 3. Carga la ROM que pide: la ventana sale de su sala anterior y ahora puede entrar.
 
-## Cable virtual (Emerald)
+## Cable virtual (Emerald y Unbound)
 
-1. Con dos clientes en la misma sala y la ROM Emerald, pulsar al otro jugador → **Intercambiar** → **Aceptar**. Debe aparecer «Cable conectado» en los dos.
+1. Con dos clientes en la misma sala y la misma ROM, pulsar al otro jugador → **Intercambiar** → **Aceptar**. Debe aparecer «Cable conectado» en los dos.
 2. Subir al Centro Pokémon con ambos personajes, hacer un intercambio completo y comprobar que los Pokémon cambiaron de partida.
 3. Pulsar **Desconectar**: el otro cliente debe avisarlo.
 4. Repetir y cerrar una ventana a mitad: la otra debe avisar y ofrecer **Reiniciar juego**.
 5. Comprobar que en la carpeta de partidas hay copias `.sav.cable.*`, como máximo 5.
 
-## Desde cualquier lugar (Emerald)
+## Desde cualquier lugar (Emerald y Unbound)
 
 0. Hacerlo en Emerald y en Unbound. Anotar el contenido de la mochila: tras el combate debe ser el mismo.
 1. Con los dos caminando por el mapa, **Intercambiar** y **Aceptar**: debe abrirse el menú de intercambio en ambos. Cancelar y comprobar que vuelven al mismo sitio y pueden caminar y abrir el menú.

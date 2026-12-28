@@ -164,6 +164,7 @@ public:
         game_ = &game;
         savePath_ = savePath;
         const DirectGame* addresses = directGame(game.id.toStdString());
+        remotePlayers_.setBikeStep(game.bikeStepMs);
         emulator_.setMapCheck(addresses ? addresses->callback2 : 0, addresses ? addresses->overworld : 0);
         cable_->setGame(game_, savePath_);
         romPath_->setText(path);
@@ -368,7 +369,7 @@ private:
     void buildRomPage() {
         auto* layout = addPanel(ui_->pageRom, 440);
         addHeader(layout, tr("ROM"), QStringLiteral("backFromRom"));
-        addHint(layout, tr("Juegos compatibles: %1. Tus partidas se guardan en este equipo.").arg(supportedGames()));
+        addHint(layout, tr("Tus partidas se guardan en este equipo."));
         romPath_ = new QLineEdit(this);
         romPath_->setReadOnly(true);
         romPath_->setPlaceholderText(tr("Ninguna ROM cargada"));
@@ -376,6 +377,8 @@ private:
         auto* chooseROM = addButton(layout, "chooseRom", tr("Abrir ROM…"));
         setPrimary(chooseROM, true);
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
+        auto* supported = addButton(layout, "supportedRoms", tr("Ver ROMs soportados"));
+        connect(supported, &QPushButton::clicked, this, [this]() { showSupportedGames(); });
         layout->addStretch(1);
     }
 
@@ -735,10 +738,18 @@ private:
         return QString::fromLatin1(hash.result().toHex());
     }
 
-    static QString supportedGames() {
-        QStringList names;
-        for (const auto& game : gameCatalog()) names << QStringLiteral("%1 %2").arg(game.name, game.version);
-        return names.join(QStringLiteral(", "));
+    // Sale del catálogo: un juego nuevo aparece aquí sin tocar la pantalla.
+    void showSupportedGames() {
+        QStringList lines;
+        for (const auto& game : gameCatalog()) lines << QStringLiteral("• Pokémon %1 %2").arg(game.name, game.version);
+        auto* box = new QMessageBox(QMessageBox::NoIcon, tr("ROMs soportados"), lines.join(QLatin1Char('\n')),
+                                    QMessageBox::NoButton, this);
+        box->setObjectName(QStringLiteral("supportedRomsList"));
+        box->setTextFormat(Qt::PlainText);
+        box->setInformativeText(tr("Tiene que ser exactamente esa versión."));
+        box->setEscapeButton(box->addButton(tr("Cerrar"), QMessageBox::RejectRole));
+        box->setAttribute(Qt::WA_DeleteOnClose);
+        box->open();
     }
 
     // Identifica la ROM por su hash exacto y la carga con el perfil del juego.
@@ -746,7 +757,7 @@ private:
         const GameProfile* game = findGameBySha256(fileSha256(path));
         if (!game) {
             QMessageBox::warning(this, tr("ROM no compatible"),
-                                 tr("Este archivo no es ninguno de los juegos compatibles: %1.").arg(supportedGames()));
+                                 tr("Este archivo no es ninguno de los ROMs soportados. Mira la lista en «Ver ROMs soportados»."));
             return;
         }
         if (!requireProfile()) return;

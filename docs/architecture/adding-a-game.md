@@ -22,9 +22,14 @@ Todo lo específico vive en el cliente, en `client/games/catalog.json`.
 4. Direcciones `saveBlock1Ptr`, `saveBlock2Ptr` y `heldKeys`: los hacks suelen
    conservar las de su juego base, pero hay que comprobarlo jugando (la posición
    debe cambiar una casilla por paso y el mapa al cruzar una puerta).
-5. Anota lo verificado en `docs/reverse-engineering/` y añade un manifiesto en
+5. Si la hoja de pesca empieza por los cuadros de costado, como en los dos juegos
+   actuales, el modo `fishing` de la familia lleva `"stand": "anim"`; si falta,
+   quien pesca se ve mirando a otro lado.
+6. Mide cuántos cuadros tarda la bici por casilla. Si no son 4, pon
+   `bikeStepMs` (cuadros × 16) en la entrada del juego.
+7. Anota lo verificado en `docs/reverse-engineering/` y añade un manifiesto en
    `packages/manifests/`.
-6. Prueba con dos ventanas contra un servidor local (`PPW_SERVER_URL`, ver la
+8. Prueba con dos ventanas contra un servidor local (`PPW_SERVER_URL`, ver la
    [guía de prueba](../testing/manual-smoke-test.md)): entrar a una sala,
    moverse y ver al otro con su animación.
 
@@ -33,7 +38,7 @@ Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.
 
 ## Matriz de funciones
 
-Estado al 2026-12-27 (tras la v0.6.0). «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
+Estado al 2026-12-28. «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
 
 | Función | Unbound 2.1.1+ | Emerald 1.0 |
 |---|---|---|
@@ -41,9 +46,17 @@ Estado al 2026-12-27 (tras la v0.6.0). «Probado» significa usado con la ROM, n
 | Posición y mapa | Probado | Probado |
 | Caminar | Probado | Probado |
 | Correr | Probado | Probado |
-| Bicicletas, surf, pesca | Falta probar en partida | Probado |
-| Personaje femenino | Sin probar en partida | Probado |
+| Bicicleta (en Unbound, la moto), surf, pesca y movimientos de campo | Probado | Probado |
+| Bicicleta acrobática | El juego no la tiene | Probado |
+| Personaje femenino | Probado | Probado |
+| Los demás no tapan textos, menús, mochila ni combates | Probado | Probado |
 | Guardar y reabrir | Probado | Probado |
 | Intercambio y combate | Probado | Probado |
 
-La dirección y el movimiento del avatar se deducen de las teclas, no de la memoria del juego.
+La orientación y el modo salen del gráfico que el juego tiene cargado; el movimiento, de las teclas.
+
+Límites comunes a los dos juegos:
+
+- Si alguien pulsa direcciones en un menú o un combate, los demás lo ven caminar en el sitio.
+- Los demás jugadores no toman el tono de la noche, la lluvia o las cuevas: se ven más claros que el resto.
+- El otro jugador, al pescar, se dibuja unos 8 píxeles más arriba que en su propia pantalla.
