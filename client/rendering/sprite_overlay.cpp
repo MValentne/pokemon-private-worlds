@@ -169,7 +169,11 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
             if (mode == "surf") {
                 const int phase = static_cast<int>((now_ms * 60u / 1000u / 4u) % 8u);
                 bob = phase < 4 ? phase : 8 - phase;
-                if (const auto* mount = atlas.animationFrame("mount", player.state.direction, "surf", now_ms)) {
+                const auto* mount = player.state.gender == "female"
+                    ? atlas.animationFrame("mount_female", player.state.direction, "surf", now_ms)
+                    : nullptr;
+                if (!mount) mount = atlas.animationFrame("mount", player.state.direction, "surf", now_ms);
+                if (mount) {
                     drawPixels(frame, origin.first + (kTileSize - mount->width) / 2,
                                origin.second + kTileSize - mount->height + 8 + bob, *mount);
                 }

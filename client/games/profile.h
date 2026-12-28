@@ -30,6 +30,7 @@ struct PlayerSprites {
     uint32_t paletteTable = 0;
     uint32_t surfMountTemplate = 0;
     uint16_t surfMountPaletteTag = 0; // 0: la que diga la plantilla
+    uint16_t surfMountFemalePaletteTag = 0; // 0: la misma que él
     std::vector<PlayerModeSprites> modes;
 };
 

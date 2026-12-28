@@ -43,7 +43,7 @@
       "color": "#6fcf8f",
       "runsByDefault": false,
       "memory": {"saveBlock1Ptr": "0x03005D8C", "saveBlock2Ptr": "0x03005D90", "heldKeys": "0x030022EC"},
-      "sprites": {"gfxTable": "0x08505620", "paletteTable": "0x0850BBC8", "surfMountTemplate": "0x0850CBC4", "surfMountPaletteTag": "0x1100"}
+      "sprites": {"gfxTable": "0x08505620", "paletteTable": "0x0850BBC8", "surfMountTemplate": "0x0850CBC4", "surfMountPaletteTag": "0x1100", "surfMountFemalePaletteTag": "0x1110"}
     }
   ]
 }

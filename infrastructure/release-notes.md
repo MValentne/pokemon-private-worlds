@@ -1,6 +1,9 @@
 ## Novedades
 
-- **Se quitó «Preparar ROM…».** El programa ya no aplica parches: abre tu archivo `.gba` listo con **ROM → Abrir ROM…** y comprueba que sea el correcto.
+- **Mac:** funciona desde macOS 12.
+- **Emerald:** al levantar la rueda con la bici acrobática, los demás ya no te ven a pie.
+- **Emerald:** la jugadora ya se ve con su propia montura de surf.
+- **Desde la 0.6.0 no hay «Preparar ROM…»:** se abre el archivo `.gba` listo con **ROM → Abrir ROM…**.
 - Las partidas y las cuentas no cambian.
 - No se ha probado entre dos redes.
 

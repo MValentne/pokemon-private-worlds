@@ -21,7 +21,13 @@ SHA-256 `a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af`.
   512.
 - Montura de surf: plantilla `0x0850CBC4`, sin paleta propia (usa `0x1100`).
 
-Pendiente en juego: correr, bicis, surf, pesca y el personaje femenino.
+## Modos verificados jugando (2026-12-27)
+
+Dos ventanas del cliente sin pantalla contra un servidor local. La situación se prepara con guiones del propio juego escritos en memoria (teletransporte, entrega de la bici, la caña y un Pokémon con Surf). Probado mirando hacia abajo y a la izquierda: caminar y correr, bici de carreras, acrobática, MO Surf, surf y pesca, con personaje masculino y femenino.
+
+- La montura de surf usa la paleta del jugador: `0x1100` él, `0x1110` ella.
+- La bici acrobática tiene cuadros propios (rueda levantada) fuera de las animaciones normales; se reconocen como `acro_bike` sin orientación. El otro jugador ve la bici, pero no la rueda levantada.
+- Quieta, la acrobática comparte cuadros con la de carreras y se anuncia como `mach_bike`; se ven iguales.
 
 ## Intercambio y combate directos (2026-12-27)
 

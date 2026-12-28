@@ -127,7 +127,7 @@ pokemon-private-worlds/
 | 4 | Manifiestos y verificación SHA-256 de la ROM | Hecha |
 | 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
 | 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
-| 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |
+| 7 | Más juegos | Pokémon Emerald añadido, con correr, bicis, surf, pesca y el personaje femenino probados |
 | — | Sonido | Hecho; falta escucharlo en los tres sistemas |
 | — | Intercambios y combates | Intercambio en Emerald publicado en la 0.3.0, sin probar entre dos redes ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); combate publicado en la 0.4.0; inicio desde cualquier lugar en la 0.5.0; Unbound en la 0.5.1 |
 | — | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |

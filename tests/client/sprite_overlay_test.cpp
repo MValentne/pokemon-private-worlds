@@ -437,8 +437,21 @@ private slots:
         QCOMPARE(pose->mode, std::string("run"));
         QCOMPARE(pose->direction, std::string("up"));
 
-        reader.showPlayer(0, 19, false); // gráfico desconocido
+        reader.showPlayer(6, 0, false); // gráfico que no es del jugador
         QVERIFY(!GbaSpriteExtractor::readLocalPose(reader, atlas, "male").has_value());
+    }
+
+    void TestEveryFrameOfAPlayerSheetKeepsItsMode() {
+        AnimatedRom reader;
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal), atlas));
+        // Un cuadro que ninguna animación usa (p. ej. la rueda levantada de la
+        // bici): se sabe el modo, pero no hacia dónde mira.
+        reader.showPlayer(1, 15, false);
+        const auto pose = GbaSpriteExtractor::readLocalPose(reader, atlas, "male");
+        QVERIFY(pose.has_value());
+        QCOMPARE(pose->mode, std::string("mach_bike"));
+        QVERIFY(pose->direction.empty());
     }
 
     void TestOverlayAnimatesMovingRemotePlayers() {
@@ -499,10 +512,10 @@ private slots:
         QVERIFY(mount != 0u);
         QVERIFY(frameColor(atlas.animationFrame("mount", "down", "surf", 900)) != mount);
 
-        const auto draw = [&](const std::string& mode) {
+        const auto draw = [&](const std::string& mode, const std::string& gender = "male") {
             RemotePlayerLayer layer;
             layer.updateLocal(GameState{5, 8, 4, "down", "idle", true});
-            layer.onPlayerStateUpdate(PlayerState{"a", GameState{5, 9, 4, "down", "idle", true, "male", mode}, 0});
+            layer.onPlayerStateUpdate(PlayerState{"a", GameState{5, 9, 4, "down", "idle", true, gender, mode}, 0});
             std::vector<uint32_t> storage;
             FrameBuffer frame = makeFrame(storage, 240, 160);
             SpriteOverlay::drawWithAtlas(frame, layer, 8, 4, 0, atlas);
@@ -513,6 +526,16 @@ private slots:
         const size_t below = static_cast<size_t>(origin.second + 20) * 240u + static_cast<size_t>(origin.first);
         QCOMPARE(draw("surf")[below], mount);
         QCOMPARE(draw("walk")[below], 0u);
+
+        // Con paleta propia para ella, la jugadora monta la suya.
+        reader.put32(AnimatedRom::kPal + 8u, 0x08000340u);
+        reader.put16(AnimatedRom::kPal + 12u, 0x1110u);
+        for (uint32_t c = 1; c < 16u; ++c) reader.put16(0x08000340u + c * 2u, c * 0x21u);
+        QVERIFY(GbaSpriteExtractor::loadSurfMount(reader, kTemplate, AnimatedRom::kPal, atlas, 0x1110u, "mount_female"));
+        const uint32_t hers = frameColor(atlas.animationFrame("mount_female", "down", "surf", 0));
+        QVERIFY(hers != 0u && hers != mount);
+        QCOMPARE(draw("surf", "female")[below], hers);
+        QCOMPARE(draw("surf")[below], mount);
     }
 
     void TestNameLabelsFollowPlayersOnTheSameMap() {

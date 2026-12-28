@@ -33,16 +33,16 @@ Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.
 
 ## Matriz de funciones
 
-Estado al 2026-12-27 (v0.6.0). «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
+Estado al 2026-12-27 (tras la v0.6.0). «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
 
 | Función | Unbound 2.1.1+ | Emerald 1.0 |
 |---|---|---|
 | Reconocer la ROM por SHA-256 | Probado | Probado |
 | Posición y mapa | Probado | Probado |
 | Caminar | Probado | Probado |
-| Correr | Probado | Sin probar |
-| Bicicleta, surf, pesca | Falta probar en partida | Sin probar |
-| Personaje femenino | Sin probar en partida | Sin probar |
+| Correr | Probado | Probado |
+| Bicicletas, surf, pesca | Falta probar en partida | Probado |
+| Personaje femenino | Sin probar en partida | Probado |
 | Guardar y reabrir | Probado | Probado |
 | Intercambio y combate | Probado | Probado |
 

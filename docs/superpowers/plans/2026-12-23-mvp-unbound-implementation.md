@@ -413,3 +413,5 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Documentación puesta al día y revisión de los issues de GitHub contra el código. `go test ./...` en verde y `ctest` 12/12 PASS. |
 | 2026-12-27 | Retirada la preparación de ROMs (botón, parcheo UPS/IPS en cliente y servidor, `base_sha256`). El cliente solo abre la ROM lista y verifica su SHA-256. |
 | 2026-12-27 | Versión 0.6.0: sin preparación de ROMs. |
+| 2026-12-27 | Emerald: probados correr, bicis, surf, pesca y personaje femenino. Corregidos el remoto a pie con la rueda levantada y la montura de surf de la jugadora. Mac: se fija macOS 12 como mínimo en la compilación (falta comprobarlo en CI). `ctest` 11/11 PASS. |
+| 2026-12-27 | Versión 0.6.1. |

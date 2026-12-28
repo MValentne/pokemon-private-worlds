@@ -160,6 +160,8 @@ jobs:
     timeout-minutes: 60
     env:
       ARCHS: "x86_64;arm64"
+      # Sin esto se exige la versión de macOS de la máquina que compila.
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
     steps:
       - uses: actions/checkout@v4
       - uses: jurplel/install-qt-action@v4
@@ -199,6 +201,10 @@ jobs:
           hdiutil create -volname "Pokemon Private Worlds" -srcfolder dmg -ov -format UDZO PokemonPrivateWorlds.dmg
       - name: Probar la aplicación
         run: |
+          binary="build/Pokemon Private Worlds.app/Contents/MacOS/Pokemon Private Worlds"
+          vtool -show-build "$binary" | grep -E 'architecture|minos'
+          # Las dos arquitecturas deben arrancar desde macOS 12.
+          test "$(vtool -show-build "$binary" | grep -c 'minos 12.0')" = 2
           "build/Pokemon Private Worlds.app/Contents/MacOS/Pokemon Private Worlds" &
           pid=$!
           sleep 10

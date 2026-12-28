@@ -10,7 +10,7 @@ Los tres paquetes están en el [último release](https://github.com/MValentne/po
 2. Windows puede mostrar **«Windows protegió su PC»**, porque el instalador no está firmado. Pulsa **Más información** y después **Ejecutar de todas formas**. Si el navegador avisa al descargar, elige **Conservar**.
 3. Pulsa **Siguiente** hasta terminar. No pide permisos de administrador.
 
-## Mac
+## Mac (macOS 12 o posterior)
 
 **[⬇ Descargar PokemonPrivateWorlds.dmg](https://github.com/MValentne/pokemon-private-worlds/releases/latest/download/PokemonPrivateWorlds.dmg)**
 

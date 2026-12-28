@@ -108,9 +108,11 @@ public:
                                        SpriteAtlas& atlas);
 
     // Montura de surf (gráfico aparte del jugador), desde su SpriteTemplate.
-    // Queda como animación del género ficticio "mount", modo "surf".
+    // Queda como animación del género ficticio `slot` ("mount", o "mount_female"
+    // si ella usa otra paleta), modo "surf".
     static bool loadSurfMount(IMemoryReader& reader, uint32_t templateAddr,
-                              uint32_t paletteTableAddr, SpriteAtlas& atlas, uint16_t paletteTag = 0);
+                              uint32_t paletteTableAddr, SpriteAtlas& atlas, uint16_t paletteTag = 0,
+                              const std::string& slot = "mount");
 
     // Modo y orientación reales del jugador local, leídos del gráfico que el
     // juego tiene cargado en su OBJ. Vacío fuera del mapa (menús, combates).

@@ -1154,7 +1154,7 @@ private:
         auto state = adapter_->readGameState();
         const auto pose = emulator_.localPose(state.gender);
         if (pose) {
-            state.direction = pose->direction;
+            if (!pose->direction.empty()) state.direction = pose->direction;
             state.avatar_mode = pose->mode;
         }
         const auto now = static_cast<uint64_t>(QDateTime::currentMSecsSinceEpoch());

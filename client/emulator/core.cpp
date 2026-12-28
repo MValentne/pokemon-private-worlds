@@ -121,6 +121,10 @@ bool EmulatorCore::loadROM(const std::string& path, const std::string& savePath,
         GbaSpriteExtractor::loadPlayerModesFromROM(*this, *sprites, spriteAtlas_);
         GbaSpriteExtractor::loadSurfMount(*this, sprites->surfMountTemplate, sprites->paletteTable,
                                           spriteAtlas_, sprites->surfMountPaletteTag);
+        if (sprites->surfMountFemalePaletteTag) {
+            GbaSpriteExtractor::loadSurfMount(*this, sprites->surfMountTemplate, sprites->paletteTable,
+                                              spriteAtlas_, sprites->surfMountFemalePaletteTag, "mount_female");
+        }
     }
     return true;
 }

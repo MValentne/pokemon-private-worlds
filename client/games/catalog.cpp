@@ -60,6 +60,8 @@ std::vector<GameProfile> parseGameCatalog(const QByteArray& json) {
         game.sprites.paletteTable = number(sprites, "paletteTable");
         game.sprites.surfMountTemplate = number(sprites, "surfMountTemplate");
         game.sprites.surfMountPaletteTag = static_cast<uint16_t>(number(sprites, "surfMountPaletteTag"));
+        game.sprites.surfMountFemalePaletteTag =
+            static_cast<uint16_t>(number(sprites, "surfMountFemalePaletteTag"));
         game.sprites.modes = readModes(families.value(text("family")).toArray());
         const bool complete = !game.id.isEmpty() && !game.name.isEmpty() && game.sha256.size() == 64 &&
                               !game.savePrefix.isEmpty() && game.memory.saveBlock1Ptr &&

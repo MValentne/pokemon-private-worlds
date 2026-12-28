@@ -490,6 +490,42 @@ void loadModeAnimations(IMemoryReader& reader, uint32_t gfxTableAddr, uint32_t i
     }
 }
 
+// Cuadros que ninguna animación normal usa (rueda levantada, saltos): se
+// reconoce el modo, no la orientación. Cada hoja termina donde empieza otra.
+void registerRemainingFrames(IMemoryReader& reader, uint32_t gfxTableAddr, uint32_t paletteTableAddr,
+                             const std::vector<PlayerModeSprites>& modes, SpriteAtlas& atlas) {
+    constexpr uint32_t kMaxFrames = 64u;
+    struct Sheet {
+        const char* gender;
+        std::string mode;
+        CharacterGraphics gfx;
+    };
+    std::vector<Sheet> sheets;
+    for (const char* gender : {"male", "female"}) {
+        const bool male = std::string(gender) == "male";
+        for (const auto& mode : modes) {
+            Sheet sheet{gender, mode.mode, {}};
+            if (readGraphics(reader, gfxTableAddr, male ? mode.maleEntry : mode.femaleEntry, paletteTableAddr,
+                             sheet.gfx)) {
+                sheets.push_back(std::move(sheet));
+            }
+        }
+    }
+    std::vector<uint8_t> tiles;
+    for (const auto& sheet : sheets) {
+        uint32_t end = sheet.gfx.images + kMaxFrames * 8u;
+        for (const auto& other : sheets) {
+            if (other.gfx.images > sheet.gfx.images) end = std::min(end, other.gfx.images);
+        }
+        SpriteSnapshot sprite;
+        for (uint32_t f = 0; sheet.gfx.images + f * 8u < end && readFrame(reader, sheet.gfx, f, tiles, sprite); ++f) {
+            for (const bool hFlip : {false, true}) {
+                atlas.storePose(sheet.gender, tiles, hFlip, AvatarPose{sheet.mode, {}});
+            }
+        }
+    }
+}
+
 } // namespace
 
 SpriteSnapshot GbaSpriteExtractor::decode4bppFrame(int width, int height,
@@ -546,12 +582,14 @@ bool GbaSpriteExtractor::loadPlayerModesFromROM(IMemoryReader& reader, const Pla
                                mode, loaded);
         }
     }
+    registerRemainingFrames(reader, gfxTable, palTable, sprites.modes, loaded);
     atlas = std::move(loaded);
     return true;
 }
 
 bool GbaSpriteExtractor::loadSurfMount(IMemoryReader& reader, uint32_t templateAddr,
-                                       uint32_t paletteTableAddr, SpriteAtlas& atlas, uint16_t paletteTag) {
+                                       uint32_t paletteTableAddr, SpriteAtlas& atlas, uint16_t paletteTag,
+                                       const std::string& slot) {
     if (!isValidRomPtr(templateAddr)) return false;
     CharacterGraphics gfx;
     gfx.width = 32;
@@ -566,8 +604,8 @@ bool GbaSpriteExtractor::loadSurfMount(IMemoryReader& reader, uint32_t templateA
     }
     for (uint32_t d = 0; d < 4u; ++d) {
         std::vector<AnimStep> steps;
-        if (!loadAnimation(reader, gfx, d, "mount", "surf", kAnimDirections[d], steps, nullptr)) return false;
-        atlas.storeAnimation("mount", kAnimDirections[d], "surf", std::move(steps));
+        if (!loadAnimation(reader, gfx, d, slot, "surf", kAnimDirections[d], steps, nullptr)) return false;
+        atlas.storeAnimation(slot, kAnimDirections[d], "surf", std::move(steps));
     }
     return true;
 }
