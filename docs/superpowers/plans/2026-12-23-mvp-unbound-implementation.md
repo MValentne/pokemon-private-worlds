@@ -23,7 +23,7 @@
 | Task 6 — guardados, backups y despliegue | **Completada** (imagen construida y probada en local) | #2, #3 | Tasks 2, 3 |
 | Task 7 — integración Qt de red, salas, chat y presencia | **Compilada; `ctest` 5/5; flujo local de dos clientes confirmado** | nueva | Tasks 2–5 |
 
-**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM resultante que coincida con el manifiesto o la prepara desde la ROM base y el parche `.ups` del usuario (**Preparar ROM…**). El cliente usa por defecto el servidor de prueba en Render; la sala muestra la lista de jugadores. El guardado individual está comprobado en Emerald y Unbound y el servidor público conserva cuentas y salas. **Pendiente: la prueba entre dos personas desde redes distintas y probar los instaladores en equipos reales.** Siguiente función planificada: instalación automática de parches.
+**Qué existe hoy:** servidor Go con WebSocket, catálogo, salas con propietario persistente, nombres únicos por servidor, edición y eliminación autorizadas, chat; cliente Qt con cuentas protegidas por contraseña, listado/creación/entrada de salas, y gestión de salas propias en Configuración, chat global, verificación del SHA-256 resultante, emulación con teclado y presencia; `UnboundAdapter`, interpolación y avatar pixelado propio provisional. La interfaz acepta una ROM que coincida con el manifiesto; no parchea. El cliente usa por defecto el servidor de prueba en Render; la sala muestra la lista de jugadores. El guardado individual está comprobado en Emerald y Unbound y el servidor público conserva cuentas y salas. **Pendiente: la prueba entre dos personas desde redes distintas y probar los instaladores en equipos reales.**
 
 ## Revisión del plan original y siguientes iteraciones
 
@@ -94,6 +94,8 @@ Diferencias con el plan original:
 **Cerrada (2026-12-25):** `client/package-manager/patch.{h,cpp}` (`applyUPSPatch`) y el botón **Preparar ROM…** verifican el SHA-256 de la base, el CRC32 del parche/entrada/salida y el SHA-256 del resultado; escriben de forma atómica en los datos locales de la app, nunca sobre los originales, y cargan la ROM. `ctest` **7/7 PASS**. Probado manejando la UI real (plataforma `offscreen`) con la ROM base y el parche locales: el resultado coincide con `result_sha256`, el juego arranca y una base equivocada se rechaza. No se publica catálogo ni se automatizan descargas.
 
 **Criterio de cierre:** el usuario puede preparar y verificar el paquete localmente, y un hash incorrecto nunca habilita cargar o entrar.
+
+**Retirada (2026-12-27):** por decisión del dueño, el proyecto ya no prepara ROMs. Se quitaron **Preparar ROM…** y la aplicación de parches; la verificación SHA-256 se mantiene.
 
 ### Iteración D — beta remota y hosting
 
@@ -409,3 +411,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Intercambio y combate desde cualquier lugar en Unbound, comprobados con dos emuladores (partida nueva, Pokémon de prueba): combate completo, intercambio, guardado, reapertura y recuperación si el otro no llega. **Corregido un fallo de la 0.5.0: el combate directo vaciaba la mochila en Emerald.** `ctest` 12/12 PASS. Sale en la 0.5.1; falta probar entre dos jugadores reales. |
 | 2026-12-27 | Combates de Unbound con equipos avanzados, entre dos emuladores: dos de seis contra seis hasta el final, objetos, cambios de forma, megaevolución y movimientos Z, sin desincronizarse. **Corregido un fallo de la 0.5.0 y la 0.5.1: al reabrir la partida tras un intercambio o un combate sin guardar antes, el jugador aparecía en otro mapa.** Comprobado en Emerald y Unbound, con intercambio y combate. `ctest` 12/12 PASS. Sale en la 0.5.2. |
 | 2026-12-27 | Documentación puesta al día y revisión de los issues de GitHub contra el código. `go test ./...` en verde y `ctest` 12/12 PASS. |
+| 2026-12-27 | Retirada la preparación de ROMs (botón, parcheo UPS/IPS en cliente y servidor, `base_sha256`). El cliente solo abre la ROM lista y verifica su SHA-256. |

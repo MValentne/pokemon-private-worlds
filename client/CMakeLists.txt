@@ -23,8 +23,6 @@ add_library(ppw_client_core STATIC
   emulator/link_cable.h
   package-manager/verify.cpp
   package-manager/verify.h
-  package-manager/patch.cpp
-  package-manager/patch.h
   application/saves.cpp
   application/saves.h
   ../adapters/gba/gen3/gen3_adapter.h
@@ -96,9 +94,6 @@ add_executable(catalog_test ../tests/client/catalog_test.cpp)
 target_link_libraries(catalog_test PRIVATE ppw_client_core Qt6::Gui Qt6::Test)
 add_test(NAME catalog_test COMMAND catalog_test)
 
-add_executable(patch_test ../tests/client/patch_test.cpp)
-target_link_libraries(patch_test PRIVATE ppw_client_core Qt6::Test)
-add_test(NAME patch_test COMMAND patch_test)
 
 add_executable(link_pipe_test ../tests/client/link_pipe_test.cpp)
 target_link_libraries(link_pipe_test PRIVATE ppw_client_core Qt6::Test)

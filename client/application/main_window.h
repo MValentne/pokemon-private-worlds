@@ -61,7 +61,6 @@
 #include "client/games/catalog.h"
 #include "client/networking/session.h"
 #include "client/networking/websocket_client.h"
-#include "client/package-manager/patch.h"
 #include "client/package-manager/verify.h"
 
 namespace {
@@ -356,10 +355,6 @@ private:
         auto* chooseROM = addButton(layout, "chooseRom", tr("Abrir ROM…"));
         setPrimary(chooseROM, true);
         connect(chooseROM, &QPushButton::clicked, this, [this]() { chooseROMFile(); });
-        layout->addSpacing(12);
-        addHint(layout, tr("¿Todavía no la tienes? Genera la ROM verificada a partir de tu ROM base y tu parche .ups. No modifica los originales."));
-        auto* prepareROM = addButton(layout, "prepareRom", tr("Preparar ROM…"));
-        connect(prepareROM, &QPushButton::clicked, this, [this]() { prepareROMFile(); });
         layout->addStretch(1);
     }
 
@@ -699,7 +694,7 @@ private:
     }
 
     void chooseROMFile() {
-        const QString path = QFileDialog::getOpenFileName(this, tr("Elegir ROM resultante"), {},
+        const QString path = QFileDialog::getOpenFileName(this, tr("Elegir ROM"), {},
                                                           tr("Archivos GBA (*.gba);;Todos los archivos (*)"));
         if (!path.isEmpty()) loadVerifiedROM(path);
     }
@@ -709,62 +704,6 @@ private:
         QMessageBox::warning(this, tr("Falta el perfil"),
                              tr("Escribe tu nombre de jugador antes de abrir el juego para mantener un guardado independiente."));
         return false;
-    }
-
-    void prepareROMFile() {
-        if (!requireProfile()) return;
-        const QString basePath = QFileDialog::getOpenFileName(this, tr("Elegir tu ROM base (sin parchear)"), {},
-                                                              tr("Archivos GBA (*.gba);;Todos los archivos (*)"));
-        if (basePath.isEmpty()) return;
-        // La ROM base dice qué juego se puede generar a partir de ella.
-        const QString baseHash = fileSha256(basePath);
-        const GameProfile* game = nullptr;
-        for (const auto& candidate : gameCatalog()) {
-            if (candidate.baseSha256 == baseHash) game = &candidate;
-        }
-        if (!game) {
-            QMessageBox::warning(this, tr("No se pudo preparar la ROM"),
-                                 tr("Ningún juego soportado se genera a partir de esta ROM. Si es una ROM original, ábrela con «Abrir ROM…»."));
-            return;
-        }
-        const QString patchPath = QFileDialog::getOpenFileName(this, tr("Elegir tu parche de %1").arg(game->name),
-                                                               QFileInfo(basePath).absolutePath(),
-                                                               tr("Parches UPS (*.ups);;Todos los archivos (*)"));
-        if (patchPath.isEmpty()) return;
-
-        const QDir romDirectory(QDir(QStandardPaths::writableLocation(QStandardPaths::AppDataLocation))
-                                    .filePath(QStringLiteral("roms")));
-        if (!romDirectory.mkpath(QStringLiteral("."))) {
-            QMessageBox::warning(this, tr("No se pudo preparar la ROM"),
-                                 tr("No se pudo crear la carpeta local para la ROM. Revisa los permisos."));
-            return;
-        }
-        const QString outPath = romDirectory.filePath(
-            QStringLiteral("%1-%2.gba").arg(game->savePrefix, game->sha256.left(12)));
-        QApplication::setOverrideCursor(Qt::WaitCursor);
-        const PatchStatus status = applyUPSPatch(basePath, patchPath, outPath,
-                                                 game->baseSha256.toStdString(), game->sha256.toStdString());
-        QApplication::restoreOverrideCursor();
-        if (status != PatchStatus::Ok) {
-            QMessageBox::warning(this, tr("No se pudo preparar la ROM"), patchErrorMessage(status, *game));
-            return;
-        }
-        loadVerifiedROM(outPath);
-    }
-
-    static QString patchErrorMessage(PatchStatus status, const GameProfile& game) {
-        const QString label = QStringLiteral("%1 %2").arg(game.name, game.version);
-        switch (status) {
-        case PatchStatus::BaseUnreadable: return tr("No se pudo leer la ROM base. Revisa que el archivo exista y sea una ROM GBA.");
-        case PatchStatus::BaseMismatch: return tr("La ROM base no es la que requiere %1 (SHA-256 distinto). Elige la copia original sin parchear.").arg(label);
-        case PatchStatus::PatchUnreadable: return tr("No se pudo leer el parche.");
-        case PatchStatus::UnsupportedFormat: return tr("Formato de parche no soportado: se requiere un archivo .ups.");
-        case PatchStatus::CorruptPatch: return tr("El parche está dañado o no corresponde a esta ROM base. Vuelve a obtenerlo.");
-        case PatchStatus::ResultMismatch: return tr("El parche se aplicó, pero el resultado no es %1. Revisa la versión del parche.").arg(label);
-        case PatchStatus::WriteFailed: return tr("No se pudo guardar la ROM preparada. Revisa permisos y espacio disponible.");
-        case PatchStatus::Ok: break;
-        }
-        return {};
     }
 
     static QString fileSha256(const QString& path) {

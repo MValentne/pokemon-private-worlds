@@ -8,7 +8,7 @@ Esta guía levanta el servidor local y abre dos clientes en la misma computadora
 - Go 1.24.
 - Qt 6.8 con `Core`, `Gui`, `Widgets`, `Network`, `WebSockets`, `Multimedia` y `Test`.
 - libmgba construida como biblioteca.
-- Copias propias de la ROM base (SHA-256 `3d0c79f1627022e18765766f6cb5ea067f6b5bf7dca115552189ad65a5c3a8ac`) y del parche `.ups` de Unbound, o la ROM ya parcheada con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
+- La ROM de Unbound ya parcheada, con SHA-256 `7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7`.
 
 En la máquina de desarrollo actual (Debian 13 x86-64) las dependencias están así:
 
@@ -70,7 +70,7 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 
 1. Para cada ventana, pulsa **Crear cuenta**, escribe un nombre distinto y la misma contraseña en ambos campos. La contraseña debe tener entre 8 y 128 caracteres.
 2. En una cuenta ya registrada, prueba una contraseña incorrecta: debe aparecer el error, la ventana debe quedar sin sesión y el botón volver a **Iniciar sesión**. Luego inicia sesión con la contraseña correcta; solo después debe aparecer **Desconectar** y habilitarse las salas.
-3. En **Menú → ROM**, pulsa **Preparar ROM…** y elige tu ROM base y luego el parche `.ups`. La UI debe confirmar el hash y arrancar el juego sin modificar los originales; una base distinta debe rechazarse. Si ya tienes la ROM parcheada, **Abrir ROM…** hace la misma verificación.
+3. En **Menú → ROM**, pulsa **Abrir ROM…** y elige la ROM. La UI debe confirmar el hash y arrancar el juego; otro archivo debe rechazarse.
 4. Si ya existe una cuenta, inicia sesión con nombre y contraseña. Al cargar la ROM se vuelve al menú con un aviso.
    Dentro de una sala, la lista junto al juego muestra a todos; el chat avisa quién entra y sale, y al pulsar un jugador aparecen **Intercambiar** y **Combate**.
 5. En la primera, abre **Menú → Salas** y pulsa **Crear mundo**. La ventana entra a la sala y pasa a **Juego**.
@@ -97,7 +97,7 @@ En las dos ventanas (la app abre en **Cuenta**; al iniciar sesión pasa al **Men
 
 ## Alcance de la prueba
 
-La UI prepara (UPS) o abre la ROM resultante y la verifica. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas.
+La UI abre la ROM y la verifica. Los dos clientes locales prueban el flujo funcional, pero no sustituyen la validación desde dos redes distintas.
 
 ## Desde dos redes
 

@@ -26,12 +26,10 @@ private slots:
         const auto* emerald = findGameBySha256("A9DEC84DFE7F62AB2220BAFAEF7479DA0929D066ECE16A6885F6226DB19085AF");
         QVERIFY(emerald != nullptr);
         QCOMPARE(emerald->id, QString("pokemon_emerald"));
-        QVERIFY(emerald->baseSha256.isEmpty());
         QVERIFY(!emerald->memory.runsByDefault);
         const auto* unbound = findGameBySha256("7aa25bbf568f7cfcf6ee1cf2e9e6ff637350b3d0705c2375cabb6baa7d9739f7");
         QVERIFY(unbound != nullptr);
         QCOMPARE(unbound->savePrefix, QString("unbound")); // no perder partidas ya hechas
-        QCOMPARE(unbound->baseSha256.size(), 64);
         QVERIFY(findGameBySha256(QString(64, 'a')) == nullptr);
         QVERIFY(findGameBySha256(QString()) == nullptr);
     }

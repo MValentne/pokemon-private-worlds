@@ -8,9 +8,9 @@ Company ni los autores de los ROM hacks soportados. "Pokémon" y los nombres de
 los juegos pertenecen a sus respectivos titulares.
 
 Este repositorio **no contiene** ROMs comerciales, ROMs parcheadas, parches de
-juegos protegidos ni assets extraídos de videojuegos. El cliente solicita al
-usuario una copia obtenida legítimamente, aplica el parche en su equipo y
-verifica el SHA-256 del resultado antes de permitir el ingreso a una sala.
+juegos protegidos ni assets extraídos de videojuegos. El cliente abre el
+archivo que ya tiene el usuario y verifica su SHA-256 antes de permitir el
+ingreso a una sala.
 
 Este apartado no constituye asesoramiento jurídico. Antes de incorporar código,
 parches o recursos de terceros, revisar su licencia completa (ver §15 del

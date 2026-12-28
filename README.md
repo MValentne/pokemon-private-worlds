@@ -16,7 +16,7 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 ## Cómo se juega
 
 1. **Cuenta:** crea una cuenta o inicia sesión. El cliente se conecta solo al servidor; no hay que escribir ninguna dirección.
-2. **ROM:** abre tu ROM, o genérala con **Preparar ROM…** a partir de tu ROM base y tu parche `.ups`. Al cargarla vuelves al menú con un aviso.
+2. **ROM:** abre la ROM ya lista con **Abrir ROM…**. El cliente comprueba que sea la correcta y vuelves al menú con un aviso.
 3. **Salas:** crea un mundo o entra a uno del mismo juego.
 4. **Juego:** ves a los demás moverse en tu mapa, con su nombre sobre la cabeza. Al costado están la lista de jugadores de la sala y el chat, global o solo de la sala, que avisa quién entra y sale. El dueño de la sala puede silenciar o expulsar.
 
@@ -76,7 +76,7 @@ El cliente usa por defecto `wss://ppw-server-kexs.onrender.com/ws`, desplegado d
 | Cliente | C++ + Qt 6 + núcleo **libmgba** (MPL-2.0), Windows / Linux / macOS x86-64 |
 | Servidor | Go + WebSocket sobre TLS; SQLite en local y Postgres en el servidor público |
 | Protocolo | WebSocket + JSON en el MVP; Protobuf si hace falta optimizar |
-| Paquetes | Manifiestos YAML con SHA-256; parches y recursos distribuibles en repositorio externo |
+| Paquetes | Manifiestos YAML con el SHA-256 de cada ROM |
 | Hosting | Imagen Docker en Render gratis + Postgres gratis en Neon ([ADR 003](docs/architecture/003-hosting.md)) |
 
 El servidor **no ejecuta el juego**: la emulación ocurre localmente en cada cliente. El servidor no conoce direcciones de memoria; eso vive en los adaptadores.
@@ -93,7 +93,7 @@ pokemon-private-worlds/
 ├── server/                     # Servicio central en Go
 │   └── accounts/  api/  chat/  cmd/  directory/  packages/  persistence/
 ├── protocol/messages/          # Mensajes compartidos
-├── packages/                   # manifiestos/ y patches/ (sin ROMs)
+├── packages/                   # manifiestos/ (sin ROMs)
 ├── infrastructure/             # docker/ y deployment/
 ├── tools/                      # Búsqueda de tablas de gráficos en una ROM
 ├── tests/                      # Tests de cliente y adaptadores
@@ -124,7 +124,7 @@ pokemon-private-worlds/
 | 1 | Cliente Qt 6 + libmgba ejecutando GBA | Hecha |
 | 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado con cuentas y salas persistentes |
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
-| 4 | Manifiestos, SHA-256 y preparación de la ROM con `.ups` | Hecha |
+| 4 | Manifiestos y verificación SHA-256 de la ROM | Hecha |
 | 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales; falta probar bicicleta y surf en partida |
 | 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
 | 7 | Más juegos | Pokémon Emerald añadido; en él faltan probar correr, bicis, surf, pesca y el personaje femenino |

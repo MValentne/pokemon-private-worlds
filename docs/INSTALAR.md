@@ -23,19 +23,14 @@ Los tres paquetes están en el [último release](https://github.com/MValentne/po
 
 Da permiso de ejecución al archivo (clic derecho → Propiedades → Permisos) y ábrelo con doble clic. Si no abre, instala `libfuse2`.
 
-## Preparar tu juego
+## Tu juego
 
-El programa **no incluye juegos**. Necesitas tus propios archivos:
-
-- **Pokémon Unbound:** la ROM base (`.gba`) y el parche (`.ups`).
-- **Pokémon Emerald:** la ROM original (USA, Europe).
-
-Todos los jugadores de una sala necesitan exactamente la misma versión.
+El programa **no incluye juegos**: necesitas el archivo `.gba` ya listo para jugar (**Unbound** 2.1.1+ o **Emerald** USA, Europe). Todos los jugadores de una sala necesitan exactamente la misma versión.
 
 ## Jugar
 
 1. **Crear cuenta** (la primera vez). La conexión puede tardar un minuto si el servidor estaba dormido.
-2. **ROM → Preparar ROM…** y elige la ROM base y luego el parche. Si ya tienes la ROM lista, usa **Abrir ROM…**.
+2. **ROM → Abrir ROM…** y elige tu archivo `.gba`.
 3. **Salas:** crea un mundo o haz doble clic en el de un amigo.
 4. Haz clic en la imagen del juego para jugar.
 

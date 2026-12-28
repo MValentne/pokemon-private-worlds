@@ -39,7 +39,6 @@ struct GameProfile {
     QString name;    // nombre que ve el jugador
     QString version; // package_version
     QString sha256;  // ROM que se ejecuta
-    QString baseSha256; // ROM original, si se obtiene aplicando un parche
     QString savePrefix;
     QColor color;    // distintivo en la lista de salas
     GameMemory memory;

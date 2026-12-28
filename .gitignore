@@ -48,8 +48,6 @@ credentials.json
 *.ups
 *.xdelta
 *.xdelta3
-packages/patches/*
-!packages/patches/.gitkeep
 
 # Runtime / logs
 *.log

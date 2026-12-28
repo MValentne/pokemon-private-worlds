@@ -9,7 +9,6 @@ Los clientes deben descubrir mundos, entrar a salas con una versión exacta del 
 ## Decisión
 
 - **WebSocket sobre TLS** para la conexión persistente; **JSON** en el MVP y **Protobuf** solo si el volumen de mensajes lo justifica.
-- **HTTP/HTTPS** para catálogo y descarga de manifiestos y archivos distribuibles.
 - Mensajes definidos en `protocol/messages/`, separando tráfico de control, presencia e interacciones.
 - `PLAYER_STATE_UPDATE` conserva campos opcionales de presentación (`gender`, `avatar_mode`) además de mapa, posición y dirección. `avatar_mode` usa valores comunes (`walk`, `run`, `mach_bike`, `surf`, `field_move`, `fishing`); el cliente obtiene los sprites de su ROM local y el servidor solo reenvía JSON opaco. No se envían gráficos del juego por la red.
 - El servidor reenvía `PLAYER_STATE_UPDATE` sin interpretarlo salvo por `player_name`, que rellena con el nombre de la sesión autenticada (sobrescribe lo que mande el cliente). El cliente lo dibuja sobre la cabeza del jugador.
@@ -21,9 +20,9 @@ Los clientes deben descubrir mundos, entrar a salas con una versión exacta del 
 - WSS es obligatorio fuera de loopback. Se permite WS en loopback para desarrollo local. Detrás de un proxy que termina TLS, el modo proxy (`PPW_TRUST_PROXY`) acepta lo que este declare como `https` ([guía de despliegue](../../infrastructure/deployment/README.md)).
 - `ROOM_JOINED` incluye `players` (`player_id`, `name`) con quienes ya estaban en la sala, sin contar a quien entra. Después, `PLAYER_JOINED` y `PLAYER_LEFT` mantienen la lista; el cliente redacta con ellos los avisos del chat, que no se guardan en el historial.
 - La cuenta que crea una sala queda como propietaria persistente. `EDIT_ROOM` permite cambiar nombre y cupo; `DELETE_ROOM` la elimina. El servidor valida propiedad y no permite reducir el cupo por debajo de jugadores presentes. `ROOM_UPDATED`, `ROOM_DELETED` y `ROOM_LIST_CHANGED` mantienen la vista actualizada. Los nombres de sala son únicos por servidor, comparados sin distinguir mayúsculas/minúsculas; al cargar registros viejos duplicados, se conservan las salas y se renombran con sufijos estables.
-- **Manifiesto YAML versionado** por paquete con `package_id`, `package_version`, `sha256` de ROM base y ROM resultante, versión del adaptador y del core.
+- **Manifiesto YAML versionado** por paquete con `package_id`, `package_version`, `sha256` de la ROM, versión del adaptador y del core.
 - **Sin actualizaciones silenciosas:** una sala fija su `package_version`; una nueva versión del juego crea un paquete nuevo.
-- **ROM base aportada por el usuario**, parche aplicado localmente; el servidor no distribuye ROMs comerciales ni parcheadas.
+- **ROM aportada por el usuario**, lista para jugar: el cliente no parchea, solo verifica su SHA-256. El servidor no distribuye ROMs.
 
 ## Alternativas consideradas
 

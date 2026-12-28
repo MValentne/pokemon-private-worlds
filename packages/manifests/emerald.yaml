@@ -1,4 +1,3 @@
-# ROM original: no hay parche, así que base y resultado son el mismo archivo.
 # Ninguna ROM se distribuye en este repositorio.
 package_id: pokemon_emerald
 package_version: "1.0 (USA, Europe)"
@@ -6,7 +5,6 @@ platform: gba
 
 rom:
   filename: pokemon_emerald.gba
-  base_sha256: "a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af"
   result_sha256: "a9dec84dfe7f62ab2220bafaef7479da0929d066ece16a6885f6226db19085af"
 
 adapter:

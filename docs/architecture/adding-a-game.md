@@ -12,8 +12,7 @@ Todo lo específico vive en el cliente, en `client/games/catalog.json`.
 
 ## Pasos
 
-1. `sha256sum juego.gba`. Si se genera con un parche `.ups`, anota también el
-   hash de la ROM base (`baseSha256`).
+1. `sha256sum juego.gba`, sobre la ROM tal como se va a jugar.
 2. Elige la familia de partida: `emerald` para hacks sobre Emerald; `unbound`
    usa la disposición de FireRed. Un hack que no cambie los gráficos del jugador
    reutiliza la familia tal cual.
@@ -39,7 +38,6 @@ Estado al 2026-12-27 (v0.5.2). «Probado» significa usado con la ROM, normalmen
 | Función | Unbound 2.1.1+ | Emerald 1.0 |
 |---|---|---|
 | Reconocer la ROM por SHA-256 | Probado | Probado |
-| Preparar la ROM con `.ups` | Probado | No aplica |
 | Posición y mapa | Probado | Probado |
 | Caminar | Probado | Probado |
 | Correr | Probado | Sin probar |

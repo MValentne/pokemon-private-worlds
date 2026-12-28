@@ -136,4 +136,4 @@ libmgba (sonda C++ local) · Ghidra · ImHex · Python · Git
 - Límites actuales: los remotos usan la paleta por defecto (no reflejan el tono de piel o pelo elegido en el juego), se dibujan también encima de menús y combates, y en el menú pulsar direcciones puede verse como caminar en el sitio.
 - Todo cambio de versión de Unbound exige una nueva ficha y un nuevo `package_version`, con su propio SHA-256.
 - Copias locales de trabajo del usuario (fuera del repo, **nunca versionar**): `~/Games/Pokemon Private Worlds/roms/unbound-2.1.1-patched.gba`, `~/Games/Pokemon Private Worlds/roms/firered-base.gba`, `~/Games/Pokemon Private Worlds/patches/Pokemon Unbound Official.ups`. Ver `README.md` de esa carpeta para hashes e inventario.
-- El parche oficial de Unbound 2.1.1+ está en formato **UPS**; lo aplican `server/packages/manifest.go` y el botón **Preparar ROM…** del cliente.
+- El parche oficial de Unbound 2.1.1+ está en formato **UPS**; el proyecto no lo aplica: el cliente abre la ROM ya parcheada.

@@ -49,7 +49,6 @@ std::vector<GameProfile> parseGameCatalog(const QByteArray& json) {
         game.name = text("name");
         game.version = text("version");
         game.sha256 = text("sha256").toLower();
-        game.baseSha256 = text("baseSha256").toLower();
         game.savePrefix = text("savePrefix");
         game.color = QColor(text("color"));
         game.link = object.value(QLatin1String("link")).toBool(false);
