@@ -119,6 +119,10 @@ public:
     static std::optional<AvatarPose> readLocalPose(IMemoryReader& reader, const SpriteAtlas& atlas,
                                                    const std::string& gender);
 
+    // 1 en los píxeles (240x160) que pinta el personaje local y su montura, para
+    // que quien camine detrás de él quede detrás.
+    static std::vector<uint8_t> localPlayerMask(IMemoryReader& reader);
+
     // Lee DISPCNT, OAM, OBJ VRAM y paleta desde el lector de memoria del core.
     static SpriteSnapshot extractFromMemory(IMemoryReader& reader);
 

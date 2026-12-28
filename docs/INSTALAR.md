@@ -42,6 +42,9 @@ El programa no incluye juegos. Necesitas el archivo `.gba` ya listo para jugar (
 | `Enter` | Start |
 | `Retroceso` | Select |
 | `A` / `S` | L / R |
+| `T` | Abrir el chat (`Esc` vuelve al juego) |
+
+Se pueden cambiar con el botón **Controles**.
 
 Guarda **desde el menú del juego** antes de cerrar.
 
@@ -74,5 +77,5 @@ Unbound guarda la partida solo al terminar el combate, como el juego original.
 - **«No se reconoce mi cuenta».** Las cuentas creadas antes del 27 de diciembre de 2026 se perdieron al cambiar de base de datos. Créala otra vez **con el mismo nombre** y recuperarás tu partida, que está guardada en tu equipo. Desde entonces se conservan.
 - **Tarda en conectar.** El servidor gratuito se duerme si nadie lo usa; la primera conexión puede tardar un minuto.
 - **Vengo de la 0.5.0 o la 0.5.1.** Actualiza antes de intercambiar o combatir. En la 0.5.0, al terminar un combate se vaciaba la mochila; para recuperar los objetos, restaura la copia de tu partida. En las dos, si cerrabas sin guardar después, aparecías en otro lugar.
-- **Actualizar.** El menú avisa cuando hay una versión nueva. Descárgala e instala encima; no se pierden las partidas.
+- **Actualizar.** El menú avisa cuando hay una versión nueva. Pulsa **Actualizar ahora**: en Windows y en la AppImage de Linux se instala sola; en Mac se abre el `.dmg` para arrastrar la aplicación. No se pierden las partidas.
 - **Desinstalar.** En Windows, desde *Configuración → Aplicaciones*; las partidas quedan en `%APPDATA%\Pokemon Private Worlds`.

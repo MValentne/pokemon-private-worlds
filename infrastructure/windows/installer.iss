@@ -42,3 +42,5 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\ppw_client.exe"; Tasks: deskt
 
 [Run]
 Filename: "{app}\ppw_client.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
+; Actualización desde la aplicación: se vuelve a abrir sola.
+Filename: "{app}\ppw_client.exe"; Flags: nowait; Check: WizardSilent

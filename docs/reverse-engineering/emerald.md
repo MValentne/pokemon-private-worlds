@@ -45,3 +45,4 @@ Direcciones de `pokeemerald.sym` (pret/pokeemerald, rama `symbols`) comprobadas 
 | `LoadPlayerBag`, `gTrainerCards` (`0x64` cada una) | `0x08076ECC`, `0x02039B58` |
 | `SavePlayerParty`, `HealPlayerParty`, `OpenLink`, `CloseLink`, `SetCloseLinkCallback` | `0x08076D8C`, `0x080F9180`, `0x08009734`, `0x080097E8`, `0x0800AC34` |
 
+- Asiento del cable (2026-12-28): `LinkPlayer.id` (`+0x18`) va en `gLocalLinkPlayer` (`0x020229CC`) antes de `OpenLink`. Sin él, el combate lee el nombre del rival de `gLinkPlayers[4]`.

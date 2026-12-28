@@ -7,6 +7,8 @@
 #include <QComboBox>
 #include <QCryptographicHash>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QProcess>
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QElapsedTimer>
@@ -48,7 +50,8 @@
 
 #include <memory>
 
-#include <mgba/internal/gba/input.h>
+#include "client/application/controls.h"
+#include "client/application/updater.h"
 
 #include "client/rendering/camera.h"
 #include "client/rendering/name_labels.h"
@@ -329,6 +332,9 @@ private:
         updateNotice_->setObjectName(QStringLiteral("updateNotice"));
         updateNotice_->setOpenExternalLinks(true);
         updateNotice_->hide();
+        updateButton_ = addButton(layout, "updateButton", tr("Actualizar ahora"));
+        updateButton_->hide();
+        connect(updateButton_, &QPushButton::clicked, this, [this]() { downloadUpdate(); });
         auto* entries = new QVBoxLayout;
         entries->setSpacing(2);
         layout->addLayout(entries);
@@ -345,6 +351,10 @@ private:
         menuMyRooms_ = entry("menuMyRooms", tr("Mis salas"), ui_->pageMyRooms);
         menuChat_ = entry("menuChat", tr("Chat"), ui_->pageChat);
         entry("menuAccount", tr("Cuenta"), ui_->pageLogin);
+        auto* controls = addButton(entries, "menuControls", tr("Controles"));
+        controls->setProperty("menu", true);
+        controls->setProperty("primary", false);
+        connect(controls, &QPushButton::clicked, this, [this]() { showControls(); });
         layout->addSpacing(4);
         menuHint_ = addHint(layout);
         layout->addStretch(1);
@@ -426,7 +436,7 @@ private:
         players_->setObjectName(QStringLiteral("players"));
         // Sin foco: elegir un jugador no le quita el teclado al juego.
         players_->setFocusPolicy(Qt::NoFocus);
-        players_->setMaximumHeight(130);
+        players_->setFixedHeight(130);
         connect(players_, &QListWidget::itemClicked, this, [this](QListWidgetItem* item) { showPlayerMenu(item); });
         chat->addWidget(players_);
         chat->addWidget(chatLog_, 1);
@@ -456,37 +466,36 @@ private:
             sound->setText(on ? tr("Sonido: sí") : tr("Sonido: no"));
             if (!on) audio_.stop();
         });
-        layout->addWidget(cable_->bar());
+        auto* controls = addButton(gameHeader, "controlsButton", tr("Controles"));
+        controls->setFocusPolicy(Qt::NoFocus);
+        connect(controls, &QPushButton::clicked, this, [this]() { showControls(); });
         gameRow_ = new QHBoxLayout;
         layout->addLayout(gameRow_, 1);
         gameFrame_ = new QLabel(tr("Abre una ROM para jugar."), this);
         gameFrame_->setObjectName(QStringLiteral("gameFrame"));
         gameFrame_->setAlignment(Qt::AlignCenter);
         gameFrame_->setFocusPolicy(Qt::StrongFocus);
-        gameFrame_->setMinimumSize(480, 320);
+        gameFrame_->setMinimumSize(400, 266);
         // La imagen escalada no debe fijar el tamaño mínimo de la ventana.
         gameFrame_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
         gameFrame_->installEventFilter(this);
-        gameRow_->addWidget(gameFrame_, 3);
-        gameHint_ = new QLabel(this);
-        gameHint_->setObjectName(QStringLiteral("gameHint"));
-        gameHint_->setWordWrap(true);
-        layout->addWidget(gameHint_);
+        gameRow_->addWidget(gameFrame_, 1);
+        // Columna de ancho fijo: lo que aparece en ella (cable, jugadores, chat)
+        // no cambia el tamaño del juego.
+        auto* side = new QWidget(ui_->pageGame);
+        side->setObjectName(QStringLiteral("gameSide"));
+        side->setFixedWidth(280);
+        gameSide_ = new QVBoxLayout(side);
+        gameSide_->setContentsMargins(0, 0, 0, 0);
+        gameSide_->addWidget(cable_->bar());
+        gameRow_->addWidget(side);
         ui_->pageGame->findChild<QPushButton*>(QStringLiteral("backFromGame"))->setFocusPolicy(Qt::NoFocus);
-        updateGameHint(false);
-    }
-
-    void updateGameHint(bool playing) {
-        gameHint_->setText(playing
-            ? tr("Flechas para moverte, Z = A, X = B, Enter = Start, Retroceso = Select, A = L, S = R")
-            : tr("Haz clic en la imagen para jugar."));
     }
 
     void showPage(QWidget* page) {
         if (page != ui_->pageMenu) menuNotice_->hide();
         players_->setVisible(page == ui_->pageGame);
-        chatBox_->setMaximumWidth(page == ui_->pageGame ? 320 : QWIDGETSIZE_MAX);
-        if (page == ui_->pageGame) gameRow_->addWidget(chatBox_, 1);
+        if (page == ui_->pageGame) gameSide_->addWidget(chatBox_, 1);
         if (page == ui_->pageChat) chatPanel_->addWidget(chatBox_, 1);
         ui_->pages->setCurrentWidget(page);
         ui_->notice->setVisible(page != ui_->pageGame);
@@ -534,15 +543,10 @@ private:
             const auto* panel = page->findChild<QFrame*>(QStringLiteral("panel"));
             scene_.paint(page, panel ? panel->geometry().right() + 1 : 0);
         }
-        if (watched == gameFrame_ && (event->type() == QEvent::FocusIn || event->type() == QEvent::FocusOut)) {
-            updateGameHint(event->type() == QEvent::FocusIn);
-        }
-        // Jugando, Esc o Enter en el chat devuelven el teclado al juego.
+        // Jugando, Enter envía y deja escribir; Esc devuelve el teclado al juego.
         if (watched == chatInput_ && event->type() == QEvent::KeyPress &&
             ui_->pages->currentWidget() == ui_->pageGame) {
-            const int key = static_cast<QKeyEvent*>(event)->key();
-            if (key == Qt::Key_Escape || key == Qt::Key_Return || key == Qt::Key_Enter) {
-                if (key != Qt::Key_Escape) sendChat();
+            if (static_cast<QKeyEvent*>(event)->key() == Qt::Key_Escape) {
                 gameFrame_->setFocus();
                 return true;
             }
@@ -560,7 +564,12 @@ private:
             return;
         }
         if (!event->isAutoRepeat()) {
-            const uint32_t key = gbaKeyForQt(event->key());
+            if (event->key() == controls_.chatKey() && chatInput_->isEnabled()) {
+                chatInput_->setFocus();
+                event->accept();
+                return;
+            }
+            const uint32_t key = controls_.gbaMask(event->key());
             if (key) {
                 keys_ |= key;
                 emulator_.setKeys(keys_);
@@ -577,7 +586,7 @@ private:
             return;
         }
         if (!event->isAutoRepeat()) {
-            const uint32_t key = gbaKeyForQt(event->key());
+            const uint32_t key = controls_.gbaMask(event->key());
             if (key) {
                 keys_ &= ~key;
                 emulator_.setKeys(keys_);
@@ -588,20 +597,10 @@ private:
         QMainWindow::keyReleaseEvent(event);
     }
 
-    static uint32_t gbaKeyForQt(int key) {
-        switch (key) {
-        case Qt::Key_Right: return 1u << GBA_KEY_RIGHT;
-        case Qt::Key_Left: return 1u << GBA_KEY_LEFT;
-        case Qt::Key_Up: return 1u << GBA_KEY_UP;
-        case Qt::Key_Down: return 1u << GBA_KEY_DOWN;
-        case Qt::Key_Z: return 1u << GBA_KEY_A;
-        case Qt::Key_X: return 1u << GBA_KEY_B;
-        case Qt::Key_Return: return 1u << GBA_KEY_START;
-        case Qt::Key_Backspace: return 1u << GBA_KEY_SELECT;
-        case Qt::Key_A: return 1u << GBA_KEY_L;
-        case Qt::Key_S: return 1u << GBA_KEY_R;
-        default: return 0;
-        }
+    void showControls() {
+        ControlsDialog dialog(controls_, this);
+        dialog.exec();
+        if (ui_->pages->currentWidget() == ui_->pageGame) gameFrame_->setFocus();
     }
 
     void toggleConnection() {
@@ -844,8 +843,20 @@ private:
         const auto at = static_cast<qint64>(payload.value(QStringLiteral("timestamp_ms")).toDouble());
         QString line = at > 0 ? QDateTime::fromMSecsSinceEpoch(at).toString(QStringLiteral("HH:mm ")) : QString();
         if (payload.value(QStringLiteral("scope")).toString() == QStringLiteral("room")) line += tr("[Sala] ");
-        chatLog_->appendPlainText(line + QStringLiteral("%1: %2")
-            .arg(payload.value(QStringLiteral("user")).toString(), payload.value(QStringLiteral("text")).toString()));
+        const QString user = payload.value(QStringLiteral("user")).toString();
+        // Todo lo que viene de fuera va escapado: es texto, no formato.
+        chatLog_->appendHtml(QStringLiteral("<span style=\"white-space: pre-wrap\">%1<b style=\"color:%2\">%3</b>: %4</span>")
+            .arg(line.toHtmlEscaped(), nameColor(user), user.toHtmlEscaped(),
+                 payload.value(QStringLiteral("text")).toString().toHtmlEscaped()));
+    }
+
+    // El mismo nombre tiene siempre el mismo color, en todos los equipos.
+    static QString nameColor(const QString& name) {
+        static const char* const colors[] = {"#f29f99", "#f2c572", "#9fd98b", "#7fd4cf",
+                                             "#8fb8f6", "#c3a6f5", "#f2a3d0", "#d9d97a"};
+        uint32_t hash = 2166136261u;
+        for (const char byte : name.toLower().toUtf8()) hash = (hash ^ static_cast<uint8_t>(byte)) * 16777619u;
+        return QString::fromLatin1(colors[hash % 8]);
     }
 
     void setRoomChatAvailable(bool available) {
@@ -978,28 +989,80 @@ private:
 public:
     // Consulta el último release; se llama solo desde la aplicación, no en tests.
     void checkForUpdates() {
-        auto* manager = new QNetworkAccessManager(this);
+        auto* manager = &updates_;
         QNetworkRequest request(QUrl(QStringLiteral(
             "https://api.github.com/repos/MValentne/pokemon-private-worlds/releases/latest")));
         request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("ppw-client"));
         auto* reply = manager->get(request);
         connect(reply, &QNetworkReply::finished, this, [this, reply]() {
             if (reply->error() == QNetworkReply::NoError) {
-                showLatestVersion(QJsonDocument::fromJson(reply->readAll())
-                                      .object().value(QStringLiteral("tag_name")).toString());
+                const QJsonObject release = QJsonDocument::fromJson(reply->readAll()).object();
+                showLatestVersion(release.value(QStringLiteral("tag_name")).toString(), findUpdateAsset(release));
             }
             reply->deleteLater();
         });
     }
 
-    void showLatestVersion(const QString& tag) {
+    void showLatestVersion(const QString& tag, const UpdateAsset& asset = {}) {
         const QString latest = tag.startsWith(QLatin1Char('v')) ? tag.mid(1) : tag;
         if (QVersionNumber::fromString(latest) <= QVersionNumber::fromString(QCoreApplication::applicationVersion())) return;
         updateNotice_->setText(tr("Hay una versión nueva (%1): <a style=\"color:#e98a86\" href=\"%2\">descargar</a>")
                                    .arg(latest.toHtmlEscaped(), QStringLiteral(
                                        "https://github.com/MValentne/pokemon-private-worlds/releases/latest")));
         updateNotice_->show();
+        update_ = asset;
+        updateButton_->setVisible(asset.valid() && canSelfUpdate());
     }
+
+private:
+    void downloadUpdate() {
+        updateButton_->setEnabled(false);
+        updateButton_->setText(tr("Descargando…"));
+        QNetworkRequest request(update_.url);
+        request.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("ppw-client"));
+        auto* reply = updates_.get(request);
+        connect(reply, &QNetworkReply::downloadProgress, this, [this](qint64 done, qint64 total) {
+            if (total > 0) updateButton_->setText(tr("Descargando… %1 %").arg(done * 100 / total));
+        });
+        connect(reply, &QNetworkReply::finished, this, [this, reply]() {
+            reply->deleteLater();
+            if (reply->error() != QNetworkReply::NoError || !installUpdate(reply->readAll())) {
+                updateButton_->setEnabled(true);
+                updateButton_->setText(tr("Actualizar ahora"));
+                QMessageBox::warning(this, tr("No se pudo actualizar"),
+                                     tr("La descarga falló. Tu versión actual sigue igual."));
+            }
+        });
+    }
+
+    // Las partidas y los controles viven aparte: actualizar no los toca.
+    bool installUpdate(const QByteArray& data) {
+        const QString appImage = qEnvironmentVariable("APPIMAGE");
+#if defined(Q_OS_WIN) || defined(Q_OS_MACOS)
+        const QString target = QDir(QStandardPaths::writableLocation(QStandardPaths::TempLocation))
+                                   .filePath(update_.name);
+#else
+        const QString target = appImage;
+#endif
+        if (!writeUpdate(data, update_, target)) return false;
+#if defined(Q_OS_MACOS)
+        QDesktopServices::openUrl(QUrl::fromLocalFile(target));
+        close();
+#else
+        // Cerrar primero guarda la partida; si el jugador se arrepiente, no se reinicia.
+        if (close()) {
+#if defined(Q_OS_WIN)
+            QProcess::startDetached(target, {QStringLiteral("/SILENT"), QStringLiteral("/CLOSEAPPLICATIONS")});
+#else
+            QProcess::startDetached(target, {});
+#endif
+        }
+#endif
+        updateButton_->setText(tr("Actualizado: vuelve a abrir la aplicación"));
+        return true;
+    }
+
+public:
 
     // Público para los tests, que no tienen una ROM que cargar.
     void showRomLoaded(const QString& name) {
@@ -1221,7 +1284,11 @@ private:
     QPlainTextEdit* chatLog_ = nullptr;
     QLineEdit* chatInput_ = nullptr;
     QHBoxLayout* gameRow_ = nullptr;
-    QLabel* gameHint_ = nullptr;
+    QVBoxLayout* gameSide_ = nullptr;
+    Controls controls_;
+    QNetworkAccessManager updates_;
+    UpdateAsset update_;
+    QPushButton* updateButton_ = nullptr;
     QPushButton* createWorldButton_ = nullptr;
     QPushButton* offlineButton_ = nullptr;
     QPushButton* goToRom_ = nullptr;

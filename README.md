@@ -21,7 +21,7 @@ Windows, Mac y Linux: sigue la [guía de instalación](docs/INSTALAR.md).
 
 Pulsa a un jugador de la lista para intercambiar o combatir con él. No hace falta ir al Centro Pokémon. El dueño de la sala también puede silenciar o expulsar.
 
-Controles: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L y `S` = R.
+Controles por defecto: flechas, `Z` = A, `X` = B, `Enter` = Start, `Backspace` = Select, `A` = L, `S` = R y `T` para abrir el chat. Se cambian con el botón **Controles**.
 
 ## Cómo funciona
 

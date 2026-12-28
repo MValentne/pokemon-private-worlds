@@ -165,6 +165,10 @@ public:
         delay_ = delayFrames;
         bus.store16(game_.linkType, battle ? 0x2233 : 0x1133);
         bus.store16(game_.specialVar8004, 1); // combate individual
+        // El asiento, como al sentarse en la sala del cable: va en la ficha local
+        // (justo antes de gLinkPlayers), que cada enlace vuelve a enviar. Con los
+        // dos en 0, el combate lee el nombre del rival de una ficha que no existe.
+        bus.store16(game_.linkPlayers - kPlayerSize + kSeat, static_cast<uint16_t>(localId));
         // lockall, guardar el equipo, (copiar la mochila y curarlo), abrir el enlace y esperar.
         uint32_t at = game_.freeRam;
         bus.store8(at++, 0x69);
@@ -260,7 +264,7 @@ private:
     // que ya trajo el enlace. El juego usa el nombre al anotar el resultado y, si
     // no tiene final (0xFF), desborda la pila.
     void fillTrainerCards(GameBus& bus) const {
-        constexpr uint32_t kPlayerSize = 0x1C, kNameLength = 7;
+        constexpr uint32_t kNameLength = 7;
         for (uint32_t i = 0; i < 2; ++i) {
             const uint32_t player = game_.linkPlayers + kPlayerSize * i;
             const uint32_t card = game_.trainerCards + game_.trainerCardSize * i;
@@ -335,6 +339,7 @@ private:
     }
 
     static constexpr uint32_t kReturnPoint = 0x14; // dynamicWarp
+    static constexpr uint32_t kPlayerSize = 0x1C, kSeat = 0x18; // struct LinkPlayer
 
     DirectGame game_;
     uint32_t previousReturn_[2] = {};

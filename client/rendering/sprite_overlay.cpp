@@ -96,7 +96,9 @@ void drawAvatar(FrameBuffer& frame, int originX, int originY,
     }
 }
 
-void drawPixels(FrameBuffer& frame, int drawX, int drawY, const SpriteSnapshot& sprite) {
+// covered: píxeles del frame que no se pisan (el personaje local), o nullptr.
+void drawPixels(FrameBuffer& frame, int drawX, int drawY, const SpriteSnapshot& sprite,
+                const std::vector<uint8_t>* covered = nullptr) {
     for (int y = 0; y < sprite.height; ++y) {
         const int py = drawY + y;
         if (py < 0 || py >= frame.height) continue;
@@ -106,18 +108,21 @@ void drawPixels(FrameBuffer& frame, int drawX, int drawY, const SpriteSnapshot& 
             if (color == 0u) continue;
             const int px = drawX + x;
             if (px < 0 || px >= frame.width) continue;
+            const size_t at = static_cast<size_t>(py * frame.width + px);
+            if (covered && at < covered->size() && (*covered)[at]) continue;
             frame.pixels[static_cast<size_t>(py) * frame.stride + static_cast<size_t>(px)] = color;
         }
     }
 }
 
 void drawSnapshot(FrameBuffer& frame, int tileOriginX, int tileOriginY,
-                  const SpriteSnapshot& sprite, uint32_t badgeColor) {
+                  const SpriteSnapshot& sprite, uint32_t badgeColor,
+                  const std::vector<uint8_t>* covered = nullptr) {
     // Ancla la base del sprite al borde inferior del tile (16x32 / 32x32 en Gen III).
     const int drawX = tileOriginX + (SpriteOverlay::kTileSize - sprite.width) / 2;
     const int drawY = tileOriginY + SpriteOverlay::kTileSize - sprite.height;
 
-    drawPixels(frame, drawX, drawY, sprite);
+    drawPixels(frame, drawX, drawY, sprite, covered);
 }
 
 } // namespace
@@ -132,7 +137,8 @@ std::pair<int, int> SpriteOverlay::tileToScreen(double tileX, double tileY,
 
 void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& layer,
                                   double localX, double localY, uint64_t now_ms,
-                                  const SpriteAtlas& atlas) {
+                                  const SpriteAtlas& atlas,
+                                  const std::vector<uint8_t>* localMask) {
     if (!frame.pixels || frame.stride < static_cast<size_t>(frame.width) ||
         frame.width <= 0 || frame.height <= 0) {
         return;
@@ -162,6 +168,8 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
         const int y1 = std::min(frame.height, drawY + spriteH);
         if (x0 >= x1 || y0 >= y1) continue;
         const uint32_t color = playerColor(player.player_id);
+        // Como en el juego: quien está más arriba (o en la misma casilla) queda detrás.
+        const auto* covered = pos.second <= localY + 0.01 ? localMask : nullptr;
         if (useSnapshot) {
             // Surfeando no hay pasos: jinete y montura se mecen juntos (±1 px
             // cada 4 frames, como en FireRed).
@@ -175,10 +183,10 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
                 if (!mount) mount = atlas.animationFrame("mount", player.state.direction, "surf", now_ms);
                 if (mount) {
                     drawPixels(frame, origin.first + (kTileSize - mount->width) / 2,
-                               origin.second + kTileSize - mount->height + 8 + bob, *mount);
+                               origin.second + kTileSize - mount->height + 8 + bob, *mount, covered);
                 }
             }
-            drawSnapshot(frame, origin.first, origin.second + bob, *sprite, color);
+            drawSnapshot(frame, origin.first, origin.second + bob, *sprite, color, covered);
         } else {
             drawAvatar(frame, origin.first, origin.second, player.state.direction, color);
         }

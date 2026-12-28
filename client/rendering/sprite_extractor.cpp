@@ -187,6 +187,38 @@ SpriteSnapshot GbaSpriteExtractor::extractFromBuffers(uint16_t dispcnt,
     return bestSprite;
 }
 
+std::vector<uint8_t> GbaSpriteExtractor::localPlayerMask(IMemoryReader& reader) {
+    std::vector<uint8_t> mask(static_cast<size_t>(kGbaScreenW * kGbaScreenH), 0u);
+    for (uint32_t i = 0; i < kOamEntryCount; ++i) {
+        const uint32_t entry = kOamAddr + i * kOamEntryBytes;
+        const uint16_t attr0 = readReaderLE16(reader, entry);
+        const uint16_t attr1 = readReaderLE16(reader, entry + 2u);
+        if (((attr0 >> 8) & 0x3u) == 0x2u || (attr0 & 0x2000u) != 0u) continue; // oculto u 8bpp
+        const auto [width, height] = objDimensions(attr0, attr1);
+        if ((width != 16 && width != 32) || height != 32) continue;
+        // Centrado como el jugador (la montura del surf baja 8 px); un vecino
+        // está al menos a una casilla (16 px).
+        const int left = decodeScreenX(attr1), top = decodeScreenY(attr0);
+        if (std::abs(left + width / 2 - kGbaScreenW / 2) > 8 ||
+            std::abs(top + height - (kGbaScreenH / 2 + 8)) > 10) continue;
+        const uint32_t tile = readReaderLE16(reader, entry + 4u) & 0x3FFu;
+        const bool hFlip = (attr1 & 0x1000u) != 0u;
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const int sx = hFlip ? width - 1 - x : x;
+                const uint32_t at = kObjVramAddr + tile * 32u +
+                    static_cast<uint32_t>((y / 8 * (width / 8) + sx / 8) * 32 + (y % 8) * 4 + (sx % 8) / 2);
+                if (((reader.read8(at) >> ((sx & 1) * 4)) & 0xFu) == 0u) continue;
+                const int px = left + x, py = top + y;
+                if (px >= 0 && px < kGbaScreenW && py >= 0 && py < kGbaScreenH) {
+                    mask[static_cast<size_t>(py * kGbaScreenW + px)] = 1u;
+                }
+            }
+        }
+    }
+    return mask;
+}
+
 SpriteSnapshot GbaSpriteExtractor::extractFromMemory(IMemoryReader& reader) {
     const uint16_t dispcnt = readReaderLE16(reader, kDispcntAddr);
     if ((dispcnt & 0x1000u) == 0u) return SpriteSnapshot{};

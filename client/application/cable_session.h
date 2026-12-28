@@ -31,12 +31,15 @@ public:
         clock_.start();
         bar_ = new QFrame(window);
         bar_->setObjectName(QStringLiteral("cableBar"));
-        auto* row = new QHBoxLayout(bar_);
-        row->setContentsMargins(0, 0, 0, 0);
+        // Va en la columna lateral: el texto arriba y los botones debajo.
+        auto* column = new QVBoxLayout(bar_);
+        column->setContentsMargins(0, 0, 0, 0);
+        auto* row = new QHBoxLayout;
         status_ = new QLabel(bar_);
         status_->setObjectName(QStringLiteral("cableStatus"));
         status_->setWordWrap(true);
-        row->addWidget(status_, 1);
+        column->addWidget(status_);
+        column->addLayout(row);
         restart_ = button(row, "cableRestart", tr("Reiniciar juego"));
         action_ = button(row, "cableButton", {});
         connect(action_, &QPushButton::clicked, this, [this]() { actionClicked(); });

@@ -52,7 +52,8 @@ public:
 
     static void drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& layer,
                               double localX, double localY, uint64_t now_ms,
-                              const SpriteAtlas& atlas);
+                              const SpriteAtlas& atlas,
+                              const std::vector<uint8_t>* localMask = nullptr);
 };
 
 #endif // PPW_CLIENT_RENDERING_SPRITE_OVERLAY_H

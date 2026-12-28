@@ -281,7 +281,8 @@ FrameBuffer EmulatorCore::composeFrame(const RemotePlayerLayer& layer, double lo
         }
         uiMask_ = SpriteOverlay::uiLayerMask(*this, hofs, vofs);
         if (!layer.visiblePlayers().empty()) {
-            SpriteOverlay::drawWithAtlas(frame, layer, localX, localY, now_ms, spriteAtlas_);
+            const auto localMask = GbaSpriteExtractor::localPlayerMask(*this);
+            SpriteOverlay::drawWithAtlas(frame, layer, localX, localY, now_ms, spriteAtlas_, &localMask);
             // El texto y los menús quedan por encima de los demás.
             for (size_t i = 0; i < uiMask_.size() && i < composed_.size(); ++i) {
                 if (uiMask_[i]) composed_[i] = framebuffer_[i];

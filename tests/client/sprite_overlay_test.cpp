@@ -249,6 +249,53 @@ private slots:
         QCOMPARE(storage[static_cast<size_t>(drawY + 31) * frame.stride + (origin.first + 15)], 0xFF445566u);
     }
 
+    // Un remoto más arriba que el jugador local queda detrás; más abajo, delante.
+    void TestRemotesBehindTheLocalPlayerAreHiddenByThem() {
+        SpriteSnapshot sprite;
+        sprite.width = 16;
+        sprite.height = 32;
+        sprite.pixels.assign(16u * 32u, 0xFF00FF00u);
+        SpriteAtlas atlas;
+        atlas.store("male", "down", sprite);
+
+        // Objeto 16x32 centrado, como el jugador local, con un solo píxel opaco abajo.
+        std::vector<uint8_t> memory(0x400, 0u);
+        const auto put16 = [&](size_t at, uint16_t v) {
+            memory[at] = static_cast<uint8_t>(v & 0xFFu);
+            memory[at + 1] = static_cast<uint8_t>(v >> 8);
+        };
+        struct Video : IMemoryReader {
+            std::vector<uint8_t>* oam;
+            uint32_t read8(uint32_t a) override {
+                if (a >= 0x07000000u && a < 0x07000400u) return (*oam)[a - 0x07000000u];
+                return a == 0x06010000u + 7u * 32u + 7u * 4u + 3u ? 0x20u : 0u; // píxel (15,31)
+            }
+        } video;
+        video.oam = &memory;
+        for (size_t i = 0; i < 128; ++i) put16(i * 8, 0x0200u); // ocultos
+        put16(0, static_cast<uint16_t>(56u | (2u << 14)));
+        put16(2, static_cast<uint16_t>(112u | (2u << 14)));
+        put16(4, 0u);
+        const auto mask = GbaSpriteExtractor::localPlayerMask(video);
+        const size_t covered = 87u * 240u + 127u;
+        QCOMPARE(int(mask[covered]), 1);
+        QCOMPARE(int(std::count(mask.begin(), mask.end(), 1)), 1);
+
+        for (const int remoteY : {3, 4, 5}) {
+            std::vector<uint32_t> storage;
+            FrameBuffer frame = makeFrame(storage, 240, 160);
+            RemotePlayerLayer layer;
+            layer.updateLocal(GameState{5, 8, 4, "down", "idle", true, "male"});
+            layer.onPlayerStateUpdate(PlayerState{
+                "p", GameState{5, 8, static_cast<uint16_t>(remoteY), "down", "idle", true, "male"}, 1000});
+            std::vector<uint8_t> local(240u * 160u, 0u);
+            const size_t at = 75u * 240u + 120u; // dentro de los tres remotos
+            local[at] = 1u;
+            SpriteOverlay::drawWithAtlas(frame, layer, 8, 4, 1000, atlas, &local);
+            QCOMPARE(storage[at], remoteY <= 4 ? 0u : 0xFF00FF00u);
+        }
+    }
+
     void TestSpriteAtlasPreventsWrongGenderOrDirectionClone() {
         SpriteSnapshot femaleLeft;
         femaleLeft.width = 16;

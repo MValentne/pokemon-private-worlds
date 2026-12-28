@@ -136,6 +136,9 @@ private:
     }
 
 private slots:
+    // Los controles se guardan en disco: nunca en la carpeta real.
+    void initTestCase() { QStandardPaths::setTestModeEnabled(true); }
+
     void TestOfflineNavigationThroughMenus() {
         MainWindow window;
         QCOMPARE(page(window), QString("pageLogin"));
@@ -232,20 +235,87 @@ private slots:
         window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
         auto* game = window.findChild<QLabel*>("gameFrame");
         auto* chat = window.findChild<QLineEdit*>("chatInput");
-        auto* hint = window.findChild<QLabel*>("gameHint");
         QTRY_VERIFY(game->hasFocus());
-        QVERIFY(hint->text().contains("Z = A"));
 
-        chat->setFocus();
-        QVERIFY(hint->text().contains("Haz clic"));
+        QTest::keyClick(game, Qt::Key_T); // la tecla de abrir el chat
+        QVERIFY(chat->hasFocus());
+        QVERIFY(chat->text().isEmpty());
         QTest::keyClick(chat, Qt::Key_Escape);
         QVERIFY(game->hasFocus());
 
         chat->setFocus();
-        QTest::keyClick(chat, Qt::Key_Return); // enviar (o nada) devuelve al juego
-        QVERIFY(game->hasFocus());
+        QTest::keyClick(chat, Qt::Key_Return); // enviar deja seguir escribiendo
+        QVERIFY(chat->hasFocus());
         // Las flechas no deben saltar a ningún botón de la pantalla de juego.
         QCOMPARE(button(window, "backFromGame")->focusPolicy(), Qt::NoFocus);
+    }
+
+    void TestControlsCanBeRebound() {
+        Controls controls;
+        controls.restoreDefaults();
+        ControlsDialog dialog(controls, nullptr);
+        dialog.show();
+        auto* a = dialog.findChild<QPushButton*>("key_a");
+        a->click();
+        QTest::keyClick(a, Qt::Key_X); // la de B: se intercambian
+        QCOMPARE(a->text(), QString("X"));
+        QCOMPARE(dialog.findChild<QPushButton*>("key_b")->text(), QString("Z"));
+        QCOMPARE(Controls().gbaMask(Qt::Key_X), 1u << GBA_KEY_A); // quedó guardado
+        a->click();
+        QTest::keyClick(a, Qt::Key_Escape); // cancela sin cerrar
+        QCOMPARE(a->text(), QString("X"));
+        QVERIFY(dialog.isVisible());
+        controls.restoreDefaults();
+    }
+
+    void TestTheGameKeepsItsSizeWhileTheSideColumnChanges() {
+        MainWindow window;
+        window.resize(1000, 700);
+        window.show();
+        window.handleMessage("AUTHENTICATED", QJsonObject{{"player_name", "Ash"}, {"player_id", "1"}});
+        window.handleMessage("ROOM_JOINED", QJsonObject{{"room_id", "r1"}});
+        auto* game = window.findChild<QLabel*>("gameFrame");
+        QTest::qWait(50);
+        const QRect before = game->geometry();
+        window.findChild<QFrame*>("cableBar")->show();
+        window.findChild<QLabel*>("cableStatus")->setText(QString("Se cortó el cable con Misty. ").repeated(6));
+        window.handleMessage("PLAYER_JOINED", QJsonObject{{"player_id", "2"}, {"name", "Misty"}});
+        window.findChild<QLineEdit*>("chatInput")->setFocus();
+        QTest::qWait(50);
+        QCOMPARE(game->geometry(), before);
+    }
+
+    void TestChatNamesAreColouredAndEscaped() {
+        MainWindow window;
+        window.handleMessage("CHAT_MESSAGE", QJsonObject{{"user", "<i>Ash"}, {"text", "a  <b>b"}});
+        auto* log = window.findChild<QPlainTextEdit*>();
+        QVERIFY(log->toPlainText().contains("<i>Ash: a  <b>b"));
+        QVERIFY(log->document()->toHtml().contains("color:"));
+    }
+
+    void TestAnUpdateIsOnlyWrittenWhenItsHashMatches() {
+        const QByteArray data("paquete nuevo");
+        const QString url = "https://github.com/MValentne/pokemon-private-worlds/releases/download/v9/x";
+        QJsonObject asset{{"name", updatePackageName()}, {"browser_download_url", url},
+                          {"digest", "sha256:" + QString::fromLatin1(QCryptographicHash::hash(data, QCryptographicHash::Sha256).toHex())}};
+        const auto found = findUpdateAsset(QJsonObject{{"assets", QJsonArray{asset}}});
+        QVERIFY(found.valid());
+        asset["browser_download_url"] = "https://example.com/x";
+        QVERIFY(!findUpdateAsset(QJsonObject{{"assets", QJsonArray{asset}}}).valid());
+
+        QTemporaryDir dir;
+        const QString path = dir.filePath("app");
+        QFile old(path);
+        QVERIFY(old.open(QIODevice::WriteOnly));
+        old.write("viejo");
+        old.close();
+        QVERIFY(!writeUpdate("otra cosa", found, path));
+        QVERIFY(old.open(QIODevice::ReadOnly));
+        QCOMPARE(old.readAll(), QByteArray("viejo"));
+        old.close();
+        QVERIFY(writeUpdate(data, found, path));
+        QVERIFY(old.open(QIODevice::ReadOnly));
+        QCOMPARE(old.readAll(), data);
     }
 
     void TestGameScreenIsCompact() {

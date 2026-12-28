@@ -118,6 +118,8 @@ private slots:
         QCOMPARE(bus.load8(E.savedPlayerCount), uint8_t(2));
         QCOMPARE(bus.load8(E.savedMultiplayerId), uint8_t(1));
         QCOMPARE(bus.load8(E.savedLinkPlayers + 3), uint8_t(0x77));
+        // El asiento en la ficha local: el combate busca el nombre del rival por ahí.
+        QCOMPARE(bus.load16(E.linkPlayers - 0x1C + 0x18), uint16_t(1));
         const uint32_t task = E.tasks + 40;
         QCOMPARE(bus.load32(task), E.battleTask);
         QCOMPARE(bus.load8(task + 4), uint8_t(1));
