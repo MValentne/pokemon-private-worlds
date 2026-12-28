@@ -454,6 +454,27 @@ private slots:
         QVERIFY(pose->direction.empty());
     }
 
+    void TestTheTextLayerIsKnownPixelByPixel() {
+        AnimatedRom reader; // su RAM hace de registros y VRAM
+        const auto w = [&](uint32_t a, uint16_t v) { reader.ram[a] = v & 0xFF; reader.ram[a + 1] = v >> 8; };
+        w(0x04000000u, 0x0100u);   // BG0 encendido
+        w(0x04000008u, 0x1F08u);   // gráficos en 0x06008000, mapa en 0x0600F800
+        w(0x0600F800u + 2u * 33u, 1u); // casilla (1, 1): tile 1
+        reader.ram[0x06008000u + 32u] = 0x0Fu; // solo su primer píxel es opaco
+
+        auto mask = SpriteOverlay::uiLayerMask(reader, 0, 0);
+        QCOMPARE(mask.size(), static_cast<size_t>(240 * 160));
+        QCOMPARE(int(mask[8 * 240 + 8]), 1);
+        QCOMPARE(int(mask[8 * 240 + 9]), 0); // transparente: ahí sí se ve al jugador
+        QCOMPARE(int(mask[0]), 0);
+
+        mask = SpriteOverlay::uiLayerMask(reader, 8, 8); // el desplazamiento cuenta
+        QCOMPARE(int(mask[0]), 1);
+
+        w(0x04000000u, 0x0000u); // capa apagada
+        QCOMPARE(int(SpriteOverlay::uiLayerMask(reader, 0, 0)[8 * 240 + 8]), 0);
+    }
+
     void TestOverlayAnimatesMovingRemotePlayers() {
         AnimatedRom reader;
         SpriteAtlas atlas;

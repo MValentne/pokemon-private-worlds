@@ -155,6 +155,8 @@ public:
         }
         game_ = &game;
         savePath_ = savePath;
+        const DirectGame* addresses = directGame(game.id.toStdString());
+        emulator_.setMapCheck(addresses ? addresses->callback2 : 0, addresses ? addresses->overworld : 0);
         cable_->setGame(game_, savePath_);
         romPath_->setText(path);
         romLoaded_ = true;
@@ -459,7 +461,6 @@ private:
         gameFrame_->setAlignment(Qt::AlignCenter);
         gameFrame_->setFocusPolicy(Qt::StrongFocus);
         gameFrame_->setMinimumSize(480, 320);
-        gameFrame_->setToolTip(tr("Controles: flechas, Z=A, X=B, Enter=Start, Backspace=Select, A=L, S=R. Haz clic en el juego para jugar."));
         // La imagen escalada no debe fijar el tamaño mínimo de la ventana.
         gameFrame_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
         gameFrame_->installEventFilter(this);
@@ -1181,6 +1182,11 @@ private:
                 labels.push_back(SpriteOverlay::localNameLabel(playerName_->text().trimmed().toStdString(),
                                                                frame.width, frame.height));
             }
+            // Los nombres van por encima de la imagen: fuera los tapados.
+            const bool onMap = emulator_.onMap();
+            labels.erase(std::remove_if(labels.begin(), labels.end(), [&](const NameLabel& label) {
+                return !onMap || emulator_.coveredByUI(label.x, label.y - 1);
+            }), labels.end());
             QPainter painter(&scaled);
             paintNameLabels(painter, labels, static_cast<double>(scaled.width()) / frame.width);
             painter.end();

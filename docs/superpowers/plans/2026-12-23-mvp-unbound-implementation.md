@@ -415,3 +415,5 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Versión 0.6.0: sin preparación de ROMs. |
 | 2026-12-27 | Emerald: probados correr, bicis, surf, pesca y personaje femenino. Corregidos el remoto a pie con la rueda levantada y la montura de surf de la jugadora. Mac: se fija macOS 12 como mínimo en la compilación (falta comprobarlo en CI). `ctest` 11/11 PASS. |
 | 2026-12-27 | Versión 0.6.1. |
+| 2026-12-27 | Los demás jugadores y sus nombres ya no se dibujan sobre textos, menús, mochila ni combates (probado en Emerald; texto y menú en Unbound). Se quita la ayuda emergente sobre la pantalla del juego. `ctest` 11/11 PASS. |
+| 2026-12-27 | Versión 0.6.2. |

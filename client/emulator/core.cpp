@@ -272,8 +272,21 @@ FrameBuffer EmulatorCore::composeFrame(const RemotePlayerLayer& layer, double lo
             spriteAtlas_.store(localGender, localDirection, std::move(localSprite));
         }
     }
-    if (!layer.visiblePlayers().empty()) {
-        SpriteOverlay::drawWithAtlas(frame, layer, localX, localY, now_ms, spriteAtlas_);
+    uiMask_.clear();
+    if (onMap()) {
+        uint16_t hofs = 0, vofs = 0;
+        if (core_->rawRead16) {
+            hofs = static_cast<uint16_t>(core_->rawRead16(core_, 0x04000010u, -1) & 0x1FFu);
+            vofs = static_cast<uint16_t>(core_->rawRead16(core_, 0x04000012u, -1) & 0x1FFu);
+        }
+        uiMask_ = SpriteOverlay::uiLayerMask(*this, hofs, vofs);
+        if (!layer.visiblePlayers().empty()) {
+            SpriteOverlay::drawWithAtlas(frame, layer, localX, localY, now_ms, spriteAtlas_);
+            // El texto y los menús quedan por encima de los demás.
+            for (size_t i = 0; i < uiMask_.size() && i < composed_.size(); ++i) {
+                if (uiMask_[i]) composed_[i] = framebuffer_[i];
+            }
+        }
     }
     return frame;
 }

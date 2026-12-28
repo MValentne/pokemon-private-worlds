@@ -221,6 +221,39 @@ namespace {
 constexpr int kNameAboveTile = 16;
 } // namespace
 
+std::vector<uint8_t> SpriteOverlay::uiLayerMask(IMemoryReader& reader, uint16_t hofs, uint16_t vofs) {
+    constexpr int kWidth = 240, kHeight = 160;
+    std::vector<uint8_t> mask(static_cast<size_t>(kWidth * kHeight), 0u);
+    const auto read16 = [&](uint32_t a) { return (reader.read8(a) & 0xFFu) | ((reader.read8(a + 1u) & 0xFFu) << 8); };
+    if ((read16(0x04000000u) & 0x0100u) == 0u) return mask; // DISPCNT: BG0 apagado
+    const uint32_t control = read16(0x04000008u);
+    const uint32_t tiles = 0x06000000u + ((control >> 2) & 3u) * 0x4000u;
+    const uint32_t map = 0x06000000u + ((control >> 8) & 31u) * 0x800u;
+    const bool colors256 = (control & 0x80u) != 0u;
+    const uint32_t size = control >> 14;
+    const uint32_t mapWidth = (size & 1u) ? 512u : 256u, mapHeight = (size & 2u) ? 512u : 256u;
+    for (int y = 0; y < kHeight; ++y) {
+        const uint32_t my = (static_cast<uint32_t>(y) + vofs) % mapHeight;
+        uint32_t entry = 0, column = ~0u;
+        for (int x = 0; x < kWidth; ++x) {
+            const uint32_t mx = (static_cast<uint32_t>(x) + hofs) % mapWidth;
+            if (mx / 8u != column) {
+                column = mx / 8u;
+                const uint32_t block = (my / 256u) * (mapWidth / 256u) + mx / 256u;
+                entry = read16(map + block * 0x800u + ((my % 256u) / 8u * 32u + (mx % 256u) / 8u) * 2u);
+            }
+            const uint32_t tx = (entry & 0x400u) ? 7u - mx % 8u : mx % 8u;
+            const uint32_t ty = (entry & 0x800u) ? 7u - my % 8u : my % 8u;
+            const uint32_t tile = entry & 0x3FFu;
+            const uint32_t color = colors256
+                ? reader.read8(tiles + tile * 64u + ty * 8u + tx) & 0xFFu
+                : (reader.read8(tiles + tile * 32u + ty * 4u + tx / 2u) >> ((tx & 1u) * 4u)) & 0xFu;
+            mask[static_cast<size_t>(y * kWidth + x)] = color != 0u;
+        }
+    }
+    return mask;
+}
+
 std::vector<NameLabel> SpriteOverlay::nameLabels(const RemotePlayerLayer& layer, double localX, double localY,
                                                  uint64_t now_ms, int width, int height) {
     std::vector<NameLabel> labels;

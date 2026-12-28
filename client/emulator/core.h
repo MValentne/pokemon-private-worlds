@@ -54,6 +54,15 @@ public:
     std::optional<AvatarPose> localPose(const std::string& gender);
     // Scroll (HOFS, VOFS) del fondo del mapa que se ve en el frame actual.
     std::pair<uint16_t, uint16_t> mapScroll() const;
+    // Cómo saber que se ve el mapa: gMain.callback2 vale `overworld`.
+    void setMapCheck(uint32_t callback2, uint32_t overworld) { callback2_ = callback2; overworld_ = overworld; }
+    // false en pantallas completas (mochila, reloj, combate): ahí no hay nadie.
+    bool onMap() { return !callback2_ || load32(callback2_) == overworld_; }
+    // Si en el último frame compuesto el juego tapa ese píxel con texto o menú.
+    bool coveredByUI(int x, int y) const {
+        const size_t at = static_cast<size_t>(y) * 240u + static_cast<size_t>(x);
+        return x >= 0 && x < 240 && y >= 0 && at < uiMask_.size() && uiMask_[at];
+    }
     bool saveState(const std::string& path);
     bool closeROM();
     bool isLoaded() const;
@@ -67,6 +76,8 @@ private:
     bool loaded_ = false;
     std::vector<uint32_t> framebuffer_; // lo escribe mGBA
     std::vector<uint32_t> composed_;    // copia donde se dibujan los remotos
+    std::vector<uint8_t> uiMask_;
+    uint32_t callback2_ = 0, overworld_ = 0;
     bool framebufferReady_ = false;
     SpriteAtlas spriteAtlas_;
     double audioPosition_ = 0.0; // fracción de muestra entre dos lecturas
