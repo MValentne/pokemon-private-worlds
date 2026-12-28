@@ -1,8 +1,9 @@
 ## Novedades
 
-- **Unbound:** quien pesca ya no se ve de costado en la pantalla de los demás.
-- **Unbound:** la moto de los demás avanza a su velocidad real, sin tirones.
-- En **ROM**, el botón **Ver ROMs soportados** muestra los juegos y sus versiones.
+- **Nuevo juego: Radical Red 4.1.** Con lo mismo que Emerald y Unbound: ver a los demás en tu mapa, chat, intercambios y combates.
+- **Radical Red:** cada jugador se ve con el personaje que eligió, también los 12 extra.
+- **Radical Red:** al terminar un combate, los dos vuelven al mapa. El juego original dejaba a uno esperando.
+- Para jugar juntos en Radical Red, todos necesitan esta versión.
 - Desde la 0.7.0 puedes actualizar con el botón **Actualizar ahora**. Si tienes una versión anterior, instala esta a mano.
 - Las partidas y las cuentas no cambian.
 
