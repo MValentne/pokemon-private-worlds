@@ -86,6 +86,8 @@ GameState Gen3Adapter::readGameState() {
         state.gender = "unknown";
     }
 
+    if (addresses_.look) state.look = read16(addresses_.look);
+
     (void)warpId;
     state.valid = true;
     return state;

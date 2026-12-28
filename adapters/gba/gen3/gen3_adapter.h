@@ -17,6 +17,8 @@ struct GameState {
     // Estado visual independiente de las coordenadas: walk/run/mach_bike/
     // surf/field_move/fishing.
     std::string avatar_mode = "walk";
+    // Aspecto elegido en los juegos que ofrecen varios; 0 = el de su género.
+    uint16_t look = 0;
 };
 
 class IGameAdapter {
@@ -41,6 +43,7 @@ struct GameMemory {
     uint32_t saveBlock2Ptr = 0; // gSaveBlock2Ptr (IWRAM)
     uint32_t heldKeys = 0;      // gMain.heldKeys
     bool runsByDefault = false; // con true, B hace caminar en vez de correr
+    uint32_t look = 0;          // u16 con el aspecto elegido; 0 si el juego no lo tiene
 };
 
 // Disposición común a la 3.ª generación:

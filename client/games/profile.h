@@ -23,6 +23,13 @@ struct PlayerModeSprites {
     uint32_t anim = 0; // animación hacia abajo; le siguen arriba, izquierda y derecha
     bool directional = true;
     StandFrames stand = StandFrames::Sheet;
+    uint32_t lookEntry = 0; // puesto de este modo dentro de cada aspecto elegible
+};
+
+// Un aspecto elegible además de los dos géneros (Radical Red).
+struct PlayerLook {
+    uint16_t value = 0; // lo que guarda el juego al elegirlo
+    uint32_t gfx = 0;   // primer puntero de sus gráficos, uno por lookEntry
 };
 
 struct PlayerSprites {
@@ -32,6 +39,7 @@ struct PlayerSprites {
     uint16_t surfMountPaletteTag = 0; // 0: la que diga la plantilla
     uint16_t surfMountFemalePaletteTag = 0; // 0: la misma que él
     std::vector<PlayerModeSprites> modes;
+    std::vector<PlayerLook> looks;
 };
 
 // Todo lo que el cliente necesita saber de una ROM concreta.

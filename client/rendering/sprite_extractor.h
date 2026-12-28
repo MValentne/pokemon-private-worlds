@@ -49,6 +49,9 @@ public:
     const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction) const;
     const SpriteSnapshot* resolve(const std::string& gender, const std::string& direction,
                                   const std::string& avatarMode) const;
+    // Clave de sus gráficos: el aspecto elegido si se conoce; si no, el género.
+    std::string characterOf(const GameState& state) const;
+    static std::string lookKey(uint16_t look) { return "look_" + std::to_string(look); }
     bool hasPreloaded() const { return preloaded_; }
 
     void storeAnimation(const std::string& gender, const std::string& direction,

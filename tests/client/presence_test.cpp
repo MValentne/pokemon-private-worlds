@@ -73,6 +73,10 @@ private slots:
         QCOMPARE(obj.value("gender").toString().toStdString(), std::string("female"));
         QCOMPARE(obj.value("avatar_mode").toString().toStdString(), std::string("surf"));
         QCOMPARE(obj.value("timestamp_ms").toDouble(), 1200.0);
+        QVERIFY(!obj.contains("look")); // solo en los juegos con aspectos elegibles
+        moved.look = 0x205;
+        const std::string chosen = session.serializeStateUpdate(PlayerState{"p1", moved, 1300});
+        QCOMPARE(QJsonDocument::fromJson(QByteArray::fromStdString(chosen)).object().value("look").toInt(), 0x205);
     }
 
     void TestPlayerLeftRemovesPresence() {
@@ -117,9 +121,9 @@ private slots:
     }
 
     void TestTheBikeAdvancesAtThePaceOfEachGame() {
-        for (const char* id : {"pokemon_emerald", "pokemon_unbound"}) {
-            // Unbound: 6 cuadros por casilla, medidos en el juego. Emerald: 4, el valor original.
-            const uint64_t step = QString(id) == "pokemon_unbound" ? 96 : 64;
+        for (const char* id : {"pokemon_emerald", "pokemon_unbound", "pokemon_radical_red"}) {
+            // Unbound y Radical Red: 6 cuadros por casilla, medidos en el juego. Emerald: 4, el valor original.
+            const uint64_t step = QString(id) == "pokemon_emerald" ? 64 : 96;
             RemotePlayerLayer layer;
             layer.setBikeStep(findGameById(id)->bikeStepMs);
             layer.updateLocal(makeState(3, 10, 20));

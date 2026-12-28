@@ -57,6 +57,10 @@ struct DirectGame {
     uint32_t trainerCards; // fichas de los dos jugadores
     uint32_t trainerCardSize;
     uint32_t saveBlock1; // puntero a la partida en memoria
+    // Solo en los juegos que borran el tipo de combate antes de avisar por el
+    // cable que terminó (ver keepBattleLinked).
+    uint32_t battleType = 0;
+    uint32_t battleOutcome = 0;
 };
 
 // Pokémon Emerald (USA, Europe)
@@ -133,10 +137,19 @@ inline constexpr DirectGame kUnboundDirect{
     /*saveBlock1*/ 0x03005008,
 };
 
+// Pokémon Radical Red 4.1: las mismas direcciones, con el cierre del combate roto
+inline constexpr DirectGame kRadicalRedDirect = [] {
+    DirectGame game = kUnboundDirect;
+    game.battleType = 0x02022B4C;
+    game.battleOutcome = 0x02023E8A;
+    return game;
+}();
+
 // nullptr si ese juego no admite empezar desde cualquier lugar.
 inline const DirectGame* directGame(const std::string& id) {
     if (id == "pokemon_emerald") return &kEmeraldDirect;
     if (id == "pokemon_unbound") return &kUnboundDirect;
+    if (id == "pokemon_radical_red") return &kRadicalRedDirect;
     return nullptr;
 }
 
@@ -206,6 +219,7 @@ public:
             if (phase_ == Phase::Linking && frames_ > 1800) giveUp(bus);
         } else if (phase_ == Phase::Playing) {
             const bool onMap = bus.load32(game_.callback2) == game_.overworld;
+            if (battle_ && !onMap) keepBattleLinked(bus);
             left_ = left_ || !onMap;
             const bool back = left_ && onMap && !bus.load8(game_.controlsLocked) &&
                               bus.load8(game_.scriptStatus) == kScriptStopped;
@@ -233,6 +247,22 @@ private:
         frames_ = 0;
         settled_ = 0;
         left_ = false;
+        battleType_ = 0;
+    }
+
+    // Radical Red pone a 0 el tipo de combate al decidirse el resultado, antes de
+    // avisar al otro jugador: el aviso no sale y el secundario queda esperando
+    // para siempre. Se repone una vez, para que el juego lo envíe.
+    void keepBattleLinked(GameBus& bus) {
+        if (!game_.battleType) return;
+        constexpr uint32_t kLink = 2;
+        const uint32_t type = bus.load32(game_.battleType);
+        if (type & kLink) {
+            battleType_ = type;
+        } else if (type == 0 && battleType_ && bus.load8(game_.battleOutcome)) {
+            bus.store32(game_.battleType, battleType_);
+            battleType_ = 0;
+        }
     }
 
     static uint32_t native(GameBus& bus, uint32_t at, uint32_t function) {
@@ -347,6 +377,7 @@ private:
     Phase phase_ = Phase::Idle;
     bool battle_ = false;
     bool left_ = false;
+    uint32_t battleType_ = 0; // último tipo de combate por cable visto
     int localId_ = 0;
     int delay_ = 2;
     int frames_ = 0;

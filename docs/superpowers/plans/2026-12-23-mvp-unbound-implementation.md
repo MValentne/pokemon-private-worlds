@@ -425,3 +425,5 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-28 | Versión 0.7.1. |
 | 2026-12-28 | Unbound comprobado función por función contra lo que ya andaba en Emerald, con dos ventanas sin pantalla: moto, surf, pesca, movimiento de campo, personaje femenino, ocultación en texto, menú, mochila y combate, intercambio y combate desde la lista de jugadores. **Corregidos dos fallos solo de Unbound:** el que pescaba se veía de costado y la moto avanzaba a tirones. La pantalla ROM ya no enumera los juegos: botón **Ver ROMs soportados**, que sale del catálogo. Documentación al día. `ctest` 11/11 PASS. |
 | 2026-12-28 | Versión 0.7.2. |
+| 2026-12-28 | **Radical Red 4.1** añadido con lo mismo que Unbound y Emerald: presencia en todos los modos, chico, chica y los 12 personajes extra (campo `look`), guardado, intercambio y combate. Se corrige desde el cliente un fallo del juego que dejaba al secundario colgado al terminar un combate por cable. Probado con dos emuladores y con dos ventanas contra un servidor local; faltan equipos de seis y dos redes. `ctest` 11/11 PASS. |
+| 2026-12-28 | Versión 0.8.0. |

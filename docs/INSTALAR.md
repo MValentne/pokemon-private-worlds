@@ -58,7 +58,7 @@ Guarda **desde el menú del juego** antes de cerrar.
 
 ## Intercambiar Pokémon
 
-Funciona en Emerald y en Unbound, y no hace falta ir al Centro Pokémon:
+Funciona en Emerald, Unbound y Radical Red, y no hace falta ir al Centro Pokémon:
 
 1. En la lista de la sala, pulsa a tu amigo y elige **Intercambiar**. Tu amigo pulsa **Aceptar**.
 2. En cuanto los dos puedan caminar libremente (sin menús, diálogos ni combates), se abre solo el menú de intercambio.
@@ -70,9 +70,9 @@ Antes de conectar el cable se copia tu partida (se guardan las últimas 5 copias
 
 ## Combatir
 
-Funciona en Emerald y en Unbound. Pulsa a tu amigo y elige **Combate**. Cuando los dos puedan caminar libremente empieza un combate individual, con los equipos curados. Al terminar, cada equipo queda como estaba y vuelven al mapa.
+Funciona en Emerald, Unbound y Radical Red. Pulsa a tu amigo y elige **Combate**. Cuando los dos puedan caminar libremente empieza un combate individual, con los equipos curados. Al terminar, cada equipo queda como estaba y vuelven al mapa.
 
-Unbound guarda la partida solo al terminar el combate, como el juego original.
+Unbound y Radical Red guardan la partida solos al terminar el combate, como el juego original.
 
 ## Preguntas frecuentes
 

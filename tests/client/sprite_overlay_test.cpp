@@ -453,6 +453,27 @@ private slots:
         QVERIFY(atlas.animationFrame("unknown", "down", "walk", 0) == nullptr);
     }
 
+    void TestAChosenLookReplacesTheGenderGraphics() {
+        AnimatedRom reader;
+        PlayerSprites sprites = unboundSprites(AnimatedRom::kGfx, AnimatedRom::kPal);
+        // Un aspecto cuyos gráficos son los de ella, en el orden de sus entradas.
+        sprites.looks = {{0x205, AnimatedRom::kGfx + 7u * 4u}};
+        for (auto& mode : sprites.modes) mode.lookEntry = mode.femaleEntry - 7u;
+        SpriteAtlas atlas;
+        QVERIFY(GbaSpriteExtractor::loadPlayerModesFromROM(reader, sprites, atlas));
+
+        GameState state{5, 9, 4, "down", "idle", true, "male"};
+        QCOMPARE(atlas.characterOf(state), std::string("male"));
+        state.look = 0x999; // desconocido: se dibuja según su género
+        QCOMPARE(atlas.characterOf(state), std::string("male"));
+        state.look = 0x205;
+        const std::string who = atlas.characterOf(state);
+        QVERIFY(who != "male");
+        QCOMPARE(atlas.resolve(who, "down", "surf")->pixels, atlas.resolve("female", "down", "surf")->pixels);
+        reader.showPlayer(8, 0, false);
+        QCOMPARE(GbaSpriteExtractor::readLocalPose(reader, atlas, who)->mode, std::string("mach_bike"));
+    }
+
     void TestSurfAndFieldMoveUseTheirOwnGraphicsEntries() {
         AnimatedRom reader;
         SpriteAtlas atlas;

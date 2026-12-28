@@ -25,6 +25,7 @@ std::vector<PlayerModeSprites> readModes(const QJsonArray& list) {
         mode.maleEntry = number(object, "male");
         mode.femaleEntry = number(object, "female");
         mode.anim = number(object, "anim");
+        mode.lookEntry = number(object, "look");
         mode.directional = object.value(QLatin1String("directional")).toBool(true);
         const QString stand = object.value(QLatin1String("stand")).toString();
         mode.stand = stand == QLatin1String("none") ? StandFrames::None
@@ -33,6 +34,18 @@ std::vector<PlayerModeSprites> readModes(const QJsonArray& list) {
         if (!mode.mode.empty()) modes.push_back(mode);
     }
     return modes;
+}
+
+// El byte alto del aspecto elige la tabla de gráficos y el bajo, la entrada.
+std::vector<PlayerLook> readLooks(const QJsonObject& object) {
+    const auto tables = object.value(QLatin1String("tables")).toObject();
+    std::vector<PlayerLook> looks;
+    for (const auto& entry : object.value(QLatin1String("values")).toArray()) {
+        const uint32_t value = entry.toString().toUInt(nullptr, 0);
+        const uint32_t table = number(tables, QByteArray::number(value >> 8).constData());
+        if (value && table) looks.push_back({static_cast<uint16_t>(value), table + (value & 0xFFu) * 4u});
+    }
+    return looks;
 }
 
 } // namespace
@@ -55,7 +68,8 @@ std::vector<GameProfile> parseGameCatalog(const QByteArray& json) {
         game.link = object.value(QLatin1String("link")).toBool(false);
         const auto memory = object.value(QLatin1String("memory")).toObject();
         game.memory = {number(memory, "saveBlock1Ptr"), number(memory, "saveBlock2Ptr"),
-                       number(memory, "heldKeys"), object.value(QLatin1String("runsByDefault")).toBool(false)};
+                       number(memory, "heldKeys"), object.value(QLatin1String("runsByDefault")).toBool(false),
+                       number(memory, "look")};
         const auto sprites = object.value(QLatin1String("sprites")).toObject();
         game.sprites.gfxTable = number(sprites, "gfxTable");
         game.sprites.paletteTable = number(sprites, "paletteTable");
@@ -64,6 +78,7 @@ std::vector<GameProfile> parseGameCatalog(const QByteArray& json) {
         game.sprites.surfMountFemalePaletteTag =
             static_cast<uint16_t>(number(sprites, "surfMountFemalePaletteTag"));
         game.sprites.modes = readModes(families.value(text("family")).toArray());
+        game.sprites.looks = readLooks(sprites.value(QLatin1String("looks")).toObject());
         const bool complete = !game.id.isEmpty() && !game.name.isEmpty() && game.sha256.size() == 64 &&
                               !game.savePrefix.isEmpty() && game.memory.saveBlock1Ptr &&
                               game.memory.saveBlock2Ptr && game.memory.heldKeys && game.sprites.gfxTable &&

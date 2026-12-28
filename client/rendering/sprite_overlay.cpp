@@ -148,15 +148,16 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
         const auto origin = tileToScreen(pos.first, pos.second, localX, localY,
                                          frame.width, frame.height);
         const std::string& mode = player.state.avatar_mode;
+        const std::string who = atlas.characterOf(player.state);
         const PlayerMotion motion = layer.motion(player.player_id, now_ms);
         const SpriteSnapshot* sprite = nullptr;
         if (motion.moving) {
             // Sin avanzar (contra una pared) el juego camina en el sitio.
             const bool slow = mode == "run" && !motion.stepping;
-            sprite = atlas.animationFrame(player.state.gender, player.state.direction,
+            sprite = atlas.animationFrame(who, player.state.direction,
                                           slow ? std::string("walk") : mode, motion.elapsed_ms);
         }
-        if (!sprite) sprite = atlas.resolve(player.state.gender, player.state.direction, mode);
+        if (!sprite) sprite = atlas.resolve(who, player.state.direction, mode);
         const bool useSnapshot = sprite && sprite->valid();
         const int spriteW = useSnapshot ? sprite->width : kTileSize;
         const int spriteH = useSnapshot ? sprite->height : kTileSize;
@@ -177,9 +178,7 @@ void SpriteOverlay::drawWithAtlas(FrameBuffer& frame, const RemotePlayerLayer& l
             if (mode == "surf") {
                 const int phase = static_cast<int>((now_ms * 60u / 1000u / 4u) % 8u);
                 bob = phase < 4 ? phase : 8 - phase;
-                const auto* mount = player.state.gender == "female"
-                    ? atlas.animationFrame("mount_female", player.state.direction, "surf", now_ms)
-                    : nullptr;
+                const auto* mount = atlas.animationFrame("mount_" + who, player.state.direction, "surf", now_ms);
                 if (!mount) mount = atlas.animationFrame("mount", player.state.direction, "surf", now_ms);
                 if (mount) {
                     drawPixels(frame, origin.first + (kTileSize - mount->width) / 2,

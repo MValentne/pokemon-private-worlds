@@ -1,0 +1,23 @@
+# Manifiesto verificado con una copia local del usuario (2026-12-28).
+# Ninguna ROM ni parche se distribuye en este repositorio.
+package_id: pokemon_radical_red
+package_version: "4.1"
+platform: gba
+
+rom:
+  filename: pokemon_radical_red.gba
+  result_sha256: "679d112cdfe699c2793d82c7e7999ac9dfca9e222ad5a85d4f8f1e457cd0283f"
+
+adapter:
+  id: pokemon_radical_red
+  version: "0.1.0-dev"
+
+emulator:
+  core: mgba
+  version: "d77f1f6"
+
+compatibility:
+  presence: true
+  movement: true
+  trading: experimental
+  battles: experimental

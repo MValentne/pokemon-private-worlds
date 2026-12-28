@@ -601,7 +601,7 @@ private slots:
     }
 
     void TestTradeIsOfferedOnlyForTestedGames() {
-        for (const char* id : {"pokemon_emerald", "pokemon_unbound"}) {
+        for (const char* id : {"pokemon_emerald", "pokemon_unbound", "pokemon_radical_red"}) {
             CableSetup s(id);
             QCOMPARE(s.menu(), QStringList({"Intercambiar", "Combate"}));
         }
@@ -712,7 +712,7 @@ private slots:
     // Con los dos caminando libres la actividad empieza sola en el juego.
     void TestTheActivityStartsWhenBothPlayersAreFree_data() {
         QTest::addColumn<QString>("id");
-        for (const char* id : {"pokemon_emerald", "pokemon_unbound"}) QTest::newRow(id) << id;
+        for (const char* id : {"pokemon_emerald", "pokemon_unbound", "pokemon_radical_red"}) QTest::newRow(id) << id;
     }
     void TestTheActivityStartsWhenBothPlayersAreFree() {
         QFETCH(QString, id);

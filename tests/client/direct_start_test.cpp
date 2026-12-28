@@ -234,11 +234,33 @@ private slots:
         QCOMPARE(scriptNative(bus, 0), E.closeLink);
         QCOMPARE(bus.load8(E.scriptContext + 1), uint8_t(1)); // en ejecución: al terminar libera
     }
+
+    void TestTheBattleStaysLinkedUntilTheOtherPlayerIsTold() {
+        if (!E.battleType) QSKIP("Este juego no borra el tipo de combate antes de tiempo.");
+        FakeBus bus = walking();
+        DirectStart direct(E);
+        direct.start(bus, true, 0, 2);
+        link(direct, bus);
+        QCOMPARE(direct.phase(), DirectStart::Phase::Playing);
+        bus.store32(E.callback2, 0x08011101); // en el combate
+        bus.store32(E.battleType, 0x2E);
+        direct.step(bus, false);
+        bus.store32(E.battleType, 0); // sin resultado todavía: no se toca
+        direct.step(bus, false);
+        QCOMPARE(bus.load32(E.battleType), 0u);
+        bus.store8(E.battleOutcome, 2);
+        direct.step(bus, false);
+        QCOMPARE(bus.load32(E.battleType), 0x2Eu);
+        bus.store32(E.battleType, 0); // la limpieza final del juego se respeta
+        direct.step(bus, false);
+        QCOMPARE(bus.load32(E.battleType), 0u);
+    }
 };
 
 int main(int argc, char** argv) {
     int failures = 0;
-    for (const DirectGame* game : {directGame("pokemon_emerald"), directGame("pokemon_unbound")}) {
+    for (const DirectGame* game : {directGame("pokemon_emerald"), directGame("pokemon_unbound"),
+                                   directGame("pokemon_radical_red")}) {
         DirectStartTest test(*game);
         failures += QTest::qExec(&test, argc, argv);
     }

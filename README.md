@@ -2,7 +2,7 @@
 
 ![Icono de Pokémon Private Worlds](assets/icon.png)
 
-Juega Pokémon Emerald o Unbound con tus amigos y véanse caminar por el mismo mapa. Cada quien tiene su propia partida, su equipo y su progreso. Desde el mapa pueden chatear, intercambiar y combatir.
+Juega Pokémon Emerald, Unbound o Radical Red con tus amigos y véanse caminar por el mismo mapa. Cada quien tiene su propia partida, su equipo y su progreso. Desde el mapa pueden chatear, intercambiar y combatir.
 
 Funciona en Windows, Mac y Linux. No incluye juegos: cada jugador pone su propia ROM.
 
@@ -106,6 +106,7 @@ pokemon-private-worlds/
 - [Plan de implementación del MVP (Unbound)](docs/superpowers/plans/2026-12-23-mvp-unbound-implementation.md)
 - [Ficha de ingeniería inversa: Unbound](docs/reverse-engineering/unbound.md)
 - [Ficha de ingeniería inversa: Emerald](docs/reverse-engineering/emerald.md)
+- [Ficha de ingeniería inversa: Radical Red](docs/reverse-engineering/radical-red.md)
 - [Añadir un juego y matriz de funciones](docs/architecture/adding-a-game.md)
 - [Guía de despliegue](infrastructure/deployment/README.md)
 - [ADR 001: Stack y emulador](docs/architecture/001-stack-y-emulador.md)
@@ -123,14 +124,14 @@ pokemon-private-worlds/
 | 2 | Servicio central: WebSocket, cuentas, catálogo y salas | Hecha; desplegado con cuentas y salas persistentes |
 | 3 | Chat global y de sala, avisos de entrada y salida, silenciar y expulsar | Hecha |
 | 4 | Manifiestos y verificación SHA-256 de la ROM | Hecha |
-| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales en los dos juegos, con todos los modos de movimiento |
-| 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald y Unbound |
-| 7 | Más juegos | Pokémon Emerald añadido, con lo mismo probado que en Unbound ([matriz](docs/architecture/adding-a-game.md#matriz-de-funciones)) |
+| 5 | Presencia: jugadores remotos con los sprites de la ROM local | Probada con dos clientes locales en los tres juegos, con todos los modos de movimiento |
+| 6 | Guardados individuales | `.sav` por perfil; guardar y reabrir comprobado en Emerald, Unbound y Radical Red |
+| 7 | Más juegos | Emerald y Radical Red añadidos, con lo mismo que Unbound ([matriz](docs/architecture/adding-a-game.md#matriz-de-funciones)) |
 | | Sonido | Hecho; falta escucharlo en los tres sistemas |
-| | Intercambios y combates | Hechos en los dos juegos, desde cualquier lugar del mapa ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); falta probarlos entre dos redes |
+| | Intercambios y combates | Hechos en los tres juegos, desde cualquier lugar del mapa ([plan](docs/superpowers/plans/2026-12-26-cable-virtual.md)); falta probarlos entre dos redes |
 | | Distribución | [Paquetes](docs/INSTALAR.md) para Windows, Linux y macOS, sin probar aún en equipos reales |
 
-Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. Falta probarlo desde dos redes. El ciclo de guardado está comprobado en los dos juegos.
+Criterio de éxito del MVP: dos personas en redes distintas se conectan al servicio público, crean o entran a una sala de Unbound con el mismo hash, chatean y se ven moverse en el mismo mapa, cada una con su propia partida. Falta probarlo desde dos redes. El ciclo de guardado está comprobado en los tres juegos.
 
 ## Legal
 

@@ -52,6 +52,16 @@ class Gen3AdapterTest : public QObject {
     Q_OBJECT
 
 private slots:
+    void TestTheChosenLookIsReadOnlyWhereTheGameHasOne() {
+        FixtureMemory mem;
+        GameMemory memory = kUnbound;
+        mem.set32(memory.saveBlock1Ptr, 0x02025A00);
+        mem.set16(0x0203B3B2, 0x205);
+        QCOMPARE(Gen3Adapter(mem, memory, kHash).readGameState().look, uint16_t(0));
+        memory.look = 0x0203B3B2;
+        QCOMPARE(Gen3Adapter(mem, memory, kHash).readGameState().look, uint16_t(0x205));
+    }
+
     void TestEmeraldUsesItsOwnAddressesAndRunsOnlyWithB() {
         FixtureMemory mem;
         mem.set32(kEmerald.saveBlock1Ptr, 0x02025A00);

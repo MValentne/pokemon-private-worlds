@@ -109,7 +109,7 @@ Cada equipo ejecuta `./build/ppw_client` sin `PPW_SERVER_URL`, así usa el servi
 2. En **Salas**, cada una debe mostrar su juego. La del otro juego no deja entrar y el botón dice qué ROM necesita.
 3. Carga la ROM que pide: la ventana sale de su sala anterior y ahora puede entrar.
 
-## Cable virtual (Emerald y Unbound)
+## Cable virtual (Emerald, Unbound y Radical Red)
 
 1. Con dos clientes en la misma sala y la misma ROM, pulsar al otro jugador → **Intercambiar** → **Aceptar**. Debe aparecer «Cable conectado» en los dos.
 2. Subir al Centro Pokémon con ambos personajes, hacer un intercambio completo y comprobar que los Pokémon cambiaron de partida.
@@ -117,9 +117,9 @@ Cada equipo ejecuta `./build/ppw_client` sin `PPW_SERVER_URL`, así usa el servi
 4. Repetir y cerrar una ventana a mitad: la otra debe avisar y ofrecer **Reiniciar juego**.
 5. Comprobar que en la carpeta de partidas hay copias `.sav.cable.*`, como máximo 5.
 
-## Desde cualquier lugar (Emerald y Unbound)
+## Desde cualquier lugar (Emerald, Unbound y Radical Red)
 
-0. Hacerlo en Emerald y en Unbound. Anotar el contenido de la mochila: tras el combate debe ser el mismo.
+0. Hacerlo en los tres juegos. Anotar el contenido de la mochila: tras el combate debe ser el mismo.
 1. Con los dos caminando por el mapa, **Intercambiar** y **Aceptar**: debe abrirse el menú de intercambio en ambos. Cancelar y comprobar que vuelven al mismo sitio y pueden caminar y abrir el menú.
 2. Repetir completando un intercambio, guardar, cerrar y reabrir. Repetir cerrando **sin** guardar: el personaje debe reaparecer donde estaba.
 3. **Combate:** debe empezar solo y, al terminar, el equipo queda como antes.

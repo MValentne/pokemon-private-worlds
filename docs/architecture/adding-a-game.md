@@ -22,7 +22,7 @@ Todo lo específico vive en el cliente, en `client/games/catalog.json`.
 4. Direcciones `saveBlock1Ptr`, `saveBlock2Ptr` y `heldKeys`: los hacks suelen
    conservar las de su juego base, pero hay que comprobarlo jugando (la posición
    debe cambiar una casilla por paso y el mapa al cruzar una puerta).
-5. Si la hoja de pesca empieza por los cuadros de costado, como en los dos juegos
+5. Si la hoja de pesca empieza por los cuadros de costado, como en los juegos
    actuales, el modo `fishing` de la familia lleva `"stand": "anim"`; si falta,
    quien pesca se ve mirando a otro lado.
 6. Mide cuántos cuadros tarda la bici por casilla. Si no son 4, pon
@@ -33,6 +33,14 @@ Todo lo específico vive en el cliente, en `client/games/catalog.json`.
    [guía de prueba](../testing/manual-smoke-test.md)): entrar a una sala,
    moverse y ver al otro con su animación.
 
+Si el hack deja elegir personaje más allá de chico o chica, añade `look` en
+`memory` (dirección del valor), `looks` en `sprites` (tablas y valores) y `look`
+en cada modo de la familia (desplazamiento de su entrada). Ejemplo: Radical Red.
+
+Para el cable, comprueba un combate **hasta volver al mapa en los dos lados**: el
+juego puede borrar el tipo de combate antes de avisar al otro (`battleType` y
+`battleOutcome` en `client/link/direct_start.h`).
+
 Un juego con una estructura de guardado distinta (no descendiente de FireRed o
 Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.
 
@@ -40,22 +48,23 @@ Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.
 
 Estado al 2026-12-28. «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
 
-| Función | Unbound 2.1.1+ | Emerald 1.0 |
-|---|---|---|
-| Reconocer la ROM por SHA-256 | Probado | Probado |
-| Posición y mapa | Probado | Probado |
-| Caminar | Probado | Probado |
-| Correr | Probado | Probado |
-| Bicicleta (en Unbound, la moto), surf, pesca y movimientos de campo | Probado | Probado |
-| Bicicleta acrobática | El juego no la tiene | Probado |
-| Personaje femenino | Probado | Probado |
-| Los demás no tapan textos, menús, mochila ni combates | Probado | Probado |
-| Guardar y reabrir | Probado | Probado |
-| Intercambio y combate | Probado | Probado |
+| Función | Unbound 2.1.1+ | Emerald 1.0 | Radical Red 4.1 |
+|---|---|---|---|
+| Reconocer la ROM por SHA-256 | Probado | Probado | Probado |
+| Posición y mapa | Probado | Probado | Probado |
+| Caminar | Probado | Probado | Probado |
+| Correr | Probado | Probado | Probado |
+| Bicicleta (en Unbound, la moto), surf, pesca y movimientos de campo | Probado | Probado | Probado |
+| Bicicleta acrobática | El juego no la tiene | Probado | El juego no la tiene |
+| Personaje femenino | Probado | Probado | Probado |
+| Personajes extra | No se reflejan | El juego no los tiene | Probado (12) |
+| Los demás no tapan textos, menús, mochila ni combates | Probado | Probado | Probado |
+| Guardar y reabrir | Probado | Probado | Probado |
+| Intercambio y combate | Probado | Probado | Probado |
 
 La orientación y el modo salen del gráfico que el juego tiene cargado; el movimiento, de las teclas.
 
-Límites comunes a los dos juegos:
+Límites comunes a todos los juegos:
 
 - Si alguien pulsa direcciones en un menú o un combate, los demás lo ven caminar en el sitio.
 - Los demás jugadores no toman el tono de la noche, la lluvia o las cuevas: se ven más claros que el resto.

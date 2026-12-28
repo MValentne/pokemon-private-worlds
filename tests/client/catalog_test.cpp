@@ -37,6 +37,18 @@ private slots:
     void TestOnlyTestedGamesOfferTheCable() {
         QVERIFY(findGameById("pokemon_emerald")->link);
         QVERIFY(findGameById("pokemon_unbound")->link);
+        QVERIFY(findGameById("pokemon_radical_red")->link);
+    }
+
+    void TestRadicalRedDescribesItsSelectableLooks() {
+        const auto* game = findGameBySha256("679d112cdfe699c2793d82c7e7999ac9dfca9e222ad5a85d4f8f1e457cd0283f");
+        QVERIFY(game != nullptr);
+        QCOMPARE(game->memory.look, 0x0203B3B2u);
+        QCOMPARE(game->sprites.looks.size(), size_t(12));
+        QCOMPARE(game->sprites.looks[0].value, uint16_t(0x1E1));
+        QCOMPARE(game->sprites.looks[0].gfx, 0x0934FD7Cu + 0xE1u * 4u);
+        QCOMPARE(game->sprites.looks[3].gfx, 0x0934FCB8u);
+        QVERIFY(findGameById("pokemon_emerald")->sprites.looks.empty());
     }
 
     void TestAnIncompleteEntryIsIgnored() {

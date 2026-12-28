@@ -1212,6 +1212,7 @@ public:
             player.state.gender = gender.isEmpty() ? "unknown" : gender.toStdString();
             const QString avatarMode = payload.value(QStringLiteral("avatar_mode")).toString().trimmed();
             player.state.avatar_mode = avatarMode.isEmpty() ? "walk" : avatarMode.toStdString();
+            player.state.look = static_cast<uint16_t>(payload.value(QStringLiteral("look")).toInt());
             player.state.valid = true;
             // Usa tiempo local de recepción para timeout/interpolación: el reloj del otro cliente
             // puede tener un desfase distinto aunque el payload incluya su timestamp.
@@ -1265,7 +1266,7 @@ private:
         cable_->afterFrame(advanced);
         if (!advanced) return; // esperando al otro jugador
         auto state = adapter_->readGameState();
-        const auto pose = emulator_.localPose(state.gender);
+        const auto pose = emulator_.localPose(state);
         if (pose) {
             if (!pose->direction.empty()) state.direction = pose->direction;
             state.avatar_mode = pose->mode;

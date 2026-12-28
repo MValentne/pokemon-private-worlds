@@ -256,6 +256,22 @@ SpriteSnapshot SpriteSnapshot::flippedHorizontal() const {
     return out;
 }
 
+namespace {
+
+bool isCharacter(const std::string& key) {
+    return key == "male" || key == "female" || key.rfind("look_", 0) == 0;
+}
+
+} // namespace
+
+std::string SpriteAtlas::characterOf(const GameState& state) const {
+    if (state.look) {
+        std::string key = lookKey(state.look);
+        if (frames_.count(makeKey(key, "down", "walk"))) return key;
+    }
+    return state.gender;
+}
+
 std::string SpriteAtlas::makeKey(const std::string& gender, const std::string& direction,
                                  const std::string& avatarMode) {
     return gender + ":" + avatarMode + ":" + direction;
@@ -285,7 +301,7 @@ const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std:
 
 const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std::string& direction,
                                            const std::string& avatarMode) const {
-    if (gender != "male" && gender != "female") return nullptr;
+    if (!isCharacter(gender)) return nullptr;
     const std::string dir = (direction == "down" || direction == "up" ||
                              direction == "left" || direction == "right")
                                 ? direction
@@ -316,7 +332,7 @@ const SpriteSnapshot* SpriteAtlas::resolve(const std::string& gender, const std:
 void SpriteAtlas::storePreloaded(const std::string& gender, const std::string& direction,
                                  SpriteSnapshot sprite, const std::string& avatarMode) {
     if (!sprite.valid()) return;
-    if (gender != "male" && gender != "female") return;
+    if (!isCharacter(gender)) return;
     if (direction != "down" && direction != "up" && direction != "left" && direction != "right") return;
     const std::string key = makeKey(gender, direction, avatarMode);
     frames_[key] = std::move(sprite);
@@ -393,7 +409,7 @@ uint32_t readReaderLE32(IMemoryReader& reader, uint32_t addr) {
 bool findPaletteByTag(IMemoryReader& reader, uint32_t paletteTableAddr,
                       uint16_t targetTag, std::vector<uint8_t>& outPalette) {
     if (!isValidRomPtr(paletteTableAddr)) return false;
-    for (uint32_t i = 0; i < 256u; ++i) {
+    for (uint32_t i = 0; i < 1024u; ++i) {
         const uint32_t entryAddr = paletteTableAddr + i * 8u;
         const uint32_t palPtr = readReaderLE32(reader, entryAddr);
         const uint16_t tag = readReaderLE16(reader, entryAddr + 4u);
@@ -522,23 +538,38 @@ void loadModeAnimations(IMemoryReader& reader, uint32_t gfxTableAddr, uint32_t i
     }
 }
 
+// Un personaje dibujable: los dos géneros y, si el juego los tiene, los aspectos.
+struct Character {
+    std::string key;
+    uint32_t gfxTable = 0;
+    bool female = false;
+    bool look = false;
+
+    uint32_t entry(const PlayerModeSprites& mode) const {
+        return look ? mode.lookEntry : female ? mode.femaleEntry : mode.maleEntry;
+    }
+};
+
+std::vector<Character> characters(const PlayerSprites& sprites) {
+    std::vector<Character> all{{"male", sprites.gfxTable, false, false}, {"female", sprites.gfxTable, true, false}};
+    for (const auto& look : sprites.looks) all.push_back({SpriteAtlas::lookKey(look.value), look.gfx, false, true});
+    return all;
+}
+
 // Cuadros que ninguna animación normal usa (rueda levantada, saltos): se
 // reconoce el modo, no la orientación. Cada hoja termina donde empieza otra.
-void registerRemainingFrames(IMemoryReader& reader, uint32_t gfxTableAddr, uint32_t paletteTableAddr,
-                             const std::vector<PlayerModeSprites>& modes, SpriteAtlas& atlas) {
+void registerRemainingFrames(IMemoryReader& reader, const PlayerSprites& sprites, SpriteAtlas& atlas) {
     constexpr uint32_t kMaxFrames = 64u;
     struct Sheet {
-        const char* gender;
+        std::string gender;
         std::string mode;
         CharacterGraphics gfx;
     };
     std::vector<Sheet> sheets;
-    for (const char* gender : {"male", "female"}) {
-        const bool male = std::string(gender) == "male";
-        for (const auto& mode : modes) {
-            Sheet sheet{gender, mode.mode, {}};
-            if (readGraphics(reader, gfxTableAddr, male ? mode.maleEntry : mode.femaleEntry, paletteTableAddr,
-                             sheet.gfx)) {
+    for (const auto& character : characters(sprites)) {
+        for (const auto& mode : sprites.modes) {
+            Sheet sheet{character.key, mode.mode, {}};
+            if (readGraphics(reader, character.gfxTable, character.entry(mode), sprites.paletteTable, sheet.gfx)) {
                 sheets.push_back(std::move(sheet));
             }
         }
@@ -595,26 +626,25 @@ bool GbaSpriteExtractor::loadPairFromROM(IMemoryReader& reader,
 
 bool GbaSpriteExtractor::loadPlayerModesFromROM(IMemoryReader& reader, const PlayerSprites& sprites,
                                                  SpriteAtlas& atlas) {
-    const uint32_t gfxTable = sprites.gfxTable, palTable = sprites.paletteTable;
-    if (!isValidRomPtr(gfxTable) || !isValidRomPtr(palTable)) return false;
+    const uint32_t palTable = sprites.paletteTable;
+    if (!isValidRomPtr(sprites.gfxTable) || !isValidRomPtr(palTable)) return false;
     SpriteAtlas loaded;
-    for (const char* gender : {"male", "female"}) {
-        const bool male = std::string(gender) == "male";
+    for (const auto& character : characters(sprites)) {
         // Las poses quietas se registran antes que los pasos: comparten cuadros
         // y deben contar como "walk".
         for (const auto& mode : sprites.modes) {
             if (mode.stand != StandFrames::Sheet) continue;
-            const bool ok = loadCharacterDirections(reader, gfxTable, male ? mode.maleEntry : mode.femaleEntry,
-                                                    palTable, gender, mode.mode, loaded);
+            const bool ok = loadCharacterDirections(reader, character.gfxTable, character.entry(mode),
+                                                    palTable, character.key, mode.mode, loaded);
             // Sin caminar no hay nada que mostrar; el resto es opcional.
-            if (!ok && mode.mode == "walk") return false;
+            if (!ok && mode.mode == "walk" && !character.look) return false;
         }
         for (const auto& mode : sprites.modes) {
-            loadModeAnimations(reader, gfxTable, male ? mode.maleEntry : mode.femaleEntry, palTable, gender,
+            loadModeAnimations(reader, character.gfxTable, character.entry(mode), palTable, character.key,
                                mode, loaded);
         }
     }
-    registerRemainingFrames(reader, gfxTable, palTable, sprites.modes, loaded);
+    registerRemainingFrames(reader, sprites, loaded);
     atlas = std::move(loaded);
     return true;
 }

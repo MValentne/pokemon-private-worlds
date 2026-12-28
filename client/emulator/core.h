@@ -51,7 +51,7 @@ public:
                              double localY, uint64_t now_ms,
                              const std::string& localGender = {},
                              const std::string& localDirection = {});
-    std::optional<AvatarPose> localPose(const std::string& gender);
+    std::optional<AvatarPose> localPose(const GameState& state);
     // Scroll (HOFS, VOFS) del fondo del mapa que se ve en el frame actual.
     std::pair<uint16_t, uint16_t> mapScroll() const;
     // Cómo saber que se ve el mapa: gMain.callback2 vale `overworld`.

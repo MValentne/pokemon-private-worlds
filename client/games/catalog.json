@@ -16,6 +16,14 @@
       {"mode": "surf", "male": 2, "female": 92, "anim": 0},
       {"mode": "field_move", "male": 3, "female": 93, "anim": 0, "directional": false},
       {"mode": "fishing", "male": 137, "female": 138, "anim": 0, "stand": "anim"}
+    ],
+    "radical_red": [
+      {"mode": "walk", "male": 0, "female": 7, "look": 0, "anim": 4},
+      {"mode": "run", "male": 0, "female": 7, "look": 0, "anim": 20, "stand": "none"},
+      {"mode": "mach_bike", "male": 1, "female": 8, "look": 3, "anim": 8},
+      {"mode": "surf", "male": 2, "female": 9, "look": 2, "anim": 0},
+      {"mode": "field_move", "male": 3, "female": 10, "look": 1, "anim": 0, "directional": false},
+      {"mode": "fishing", "male": 4, "female": 11, "look": 4, "anim": 0, "stand": "anim"}
     ]
   },
   "games": [
@@ -45,6 +53,27 @@
       "runsByDefault": false,
       "memory": {"saveBlock1Ptr": "0x03005D8C", "saveBlock2Ptr": "0x03005D90", "heldKeys": "0x030022EC"},
       "sprites": {"gfxTable": "0x08505620", "paletteTable": "0x0850BBC8", "surfMountTemplate": "0x0850CBC4", "surfMountPaletteTag": "0x1100", "surfMountFemalePaletteTag": "0x1110"}
+    },
+    {
+      "id": "pokemon_radical_red",
+      "name": "Radical Red",
+      "version": "4.1",
+      "family": "radical_red",
+      "sha256": "679d112cdfe699c2793d82c7e7999ac9dfca9e222ad5a85d4f8f1e457cd0283f",
+      "savePrefix": "radical_red",
+      "link": true,
+      "color": "#e0a04f",
+      "runsByDefault": false,
+      "bikeStepMs": 96,
+      "memory": {"saveBlock1Ptr": "0x03005008", "saveBlock2Ptr": "0x0300500C", "heldKeys": "0x03003118", "look": "0x0203B3B2"},
+      "sprites": {
+        "gfxTable": "0x08EB1000", "paletteTable": "0x0835CCC8",
+        "surfMountTemplate": "0x083A556C", "surfMountPaletteTag": "0x1100",
+        "looks": {
+          "tables": {"1": "0x0934FD7C", "2": "0x0934FCB8"},
+          "values": ["0x1E1", "0x1E6", "0x1EB", "0x200", "0x205", "0x20A", "0x20F", "0x214", "0x219", "0x21E", "0x223", "0x228"]
+        }
+      }
     }
   ]
 }
