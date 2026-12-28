@@ -423,4 +423,5 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-28 | Versión 0.7.0. |
 | 2026-12-28 | Toda la aplicación se maneja con el teclado (flechas, Enter y Esc). Recorrido automático en `ui_test`. |
 | 2026-12-28 | Versión 0.7.1. |
-| 2026-12-28 | Unbound comprobado función por función contra lo que ya andaba en Emerald, con dos ventanas sin pantalla: moto, surf, pesca, movimiento de campo, personaje femenino, ocultación en texto, menú, mochila y combate, intercambio y combate desde la lista de jugadores. **Corregidos dos fallos solo de Unbound:** el que pescaba se veía de costado y la moto avanzaba a tirones. La pantalla ROM ya no enumera los juegos: botón **Ver ROMs soportados**, que sale del catálogo. Documentación al día. `ctest` 11/11 PASS. Sin publicar. |
+| 2026-12-28 | Unbound comprobado función por función contra lo que ya andaba en Emerald, con dos ventanas sin pantalla: moto, surf, pesca, movimiento de campo, personaje femenino, ocultación en texto, menú, mochila y combate, intercambio y combate desde la lista de jugadores. **Corregidos dos fallos solo de Unbound:** el que pescaba se veía de costado y la moto avanzaba a tirones. La pantalla ROM ya no enumera los juegos: botón **Ver ROMs soportados**, que sale del catálogo. Documentación al día. `ctest` 11/11 PASS. |
+| 2026-12-28 | Versión 0.7.2. |

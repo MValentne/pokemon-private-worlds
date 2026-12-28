@@ -1,7 +1,8 @@
 ## Novedades
 
-- Toda la aplicación se maneja con el teclado: flechas para moverte, `Enter` para elegir y `Esc` para volver.
-- Jugando, `Esc` salta a los botones y otra vez `Esc` vuelve al juego.
+- **Unbound:** quien pesca ya no se ve de costado en la pantalla de los demás.
+- **Unbound:** la moto de los demás avanza a su velocidad real, sin tirones.
+- En **ROM**, el botón **Ver ROMs soportados** muestra los juegos y sus versiones.
 - Desde la 0.7.0 puedes actualizar con el botón **Actualizar ahora**. Si tienes una versión anterior, instala esta a mano.
 - Las partidas y las cuentas no cambian.
 
