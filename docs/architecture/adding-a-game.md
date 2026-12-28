@@ -33,7 +33,7 @@ Emerald) necesitaría además un adaptador nuevo que implemente `IGameAdapter`.
 
 ## Matriz de funciones
 
-Estado al 2026-12-27 (v0.5.2). «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
+Estado al 2026-12-27 (v0.6.0). «Probado» significa usado con la ROM, normalmente con dos emuladores en un mismo equipo; nada se probó todavía entre dos redes.
 
 | Función | Unbound 2.1.1+ | Emerald 1.0 |
 |---|---|---|

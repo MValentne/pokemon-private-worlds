@@ -412,3 +412,4 @@ Chat por sala, lista de amigos, invitaciones, salas privadas, intercambios, comb
 | 2026-12-27 | Combates de Unbound con equipos avanzados, entre dos emuladores: dos de seis contra seis hasta el final, objetos, cambios de forma, megaevolución y movimientos Z, sin desincronizarse. **Corregido un fallo de la 0.5.0 y la 0.5.1: al reabrir la partida tras un intercambio o un combate sin guardar antes, el jugador aparecía en otro mapa.** Comprobado en Emerald y Unbound, con intercambio y combate. `ctest` 12/12 PASS. Sale en la 0.5.2. |
 | 2026-12-27 | Documentación puesta al día y revisión de los issues de GitHub contra el código. `go test ./...` en verde y `ctest` 12/12 PASS. |
 | 2026-12-27 | Retirada la preparación de ROMs (botón, parcheo UPS/IPS en cliente y servidor, `base_sha256`). El cliente solo abre la ROM lista y verifica su SHA-256. |
+| 2026-12-27 | Versión 0.6.0: sin preparación de ROMs. |
